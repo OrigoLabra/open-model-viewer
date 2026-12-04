@@ -17,7 +17,7 @@ DATA;
 #61=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53OA6',$,$,$,#30,(#40));
 #62=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53OA7',$,$,$,#40,(#52,#50));
 #63=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53OA8',$,$,$,#52,(#200));
-#64=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53OA9',$,$,$,(#100,#110,#120,#130,#140,#150,#160,#170,#9999),#52);
+#64=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53OA9',$,$,$,(#100,#110,#120,#130,#140,#150,#152,#160,#170,#9999),#52);
 #65=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53OB0',$,$,$,(#180,#190,#100,#185),#50);
 #66=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53OB1',$,$,$,#170,(#171,#172));
 /* elements */
@@ -28,6 +28,7 @@ DATA;
 #140=IFCDOOR('2YvctVUKr0kugbFTf53OB6',$,'Ovi',$,$,$,$,'D1',2100.,900.,.DOOR.,$,$);
 #150=IFCCOVERING('2YvctVUKr0kugbFTf53OB7',$,$,$,$,$,$,$,.CLADDING.);
 #151=IFCCOVERING('2YvctVUKr0kugbFTf53OB8',$,'Rappaus',$,$,$,$,$,.CLADDING.);
+#152=IFCCOVERING('2YvctVUKr0kugbFTf53OH3',$,'Askelmapinnoite',$,$,$,$,$,.FLOORING.);
 #160=IFCDUCTSEGMENT('2YvctVUKr0kugbFTf53OB9',$,'Kanava',$,$,$,$,$,.RIGIDSEGMENT.);
 #170=IFCSTAIR('2YvctVUKr0kugbFTf53OC0',$,'Porras',$,$,$,$,$,.STRAIGHT_RUN_STAIR.);
 #171=IFCSTAIRFLIGHT('2YvctVUKr0kugbFTf53OC1',$,'Sy\S\vksy 1',$,$,$,$,$,8,7,175.,280.,.STRAIGHT.);
@@ -131,5 +132,20 @@ DATA;
 /* a type whose class name the word list alone would misspell */
 #704=IFCAIRTOAIRHEATRECOVERYTYPE('2YvctVUKr0kugbFTf53OH1',$,'LTO-1',$,$,$,$,$,$,.FIXEDPLATECOUNTERFLOWEXCHANGER.);
 #705=IFCRELDEFINESBYTYPE('2YvctVUKr0kugbFTf53OH2',$,$,$,(#185),#704);
+/* hosts: a door in its wall's opening, a part nested in an element, a covering on a stair's flight */
+#800=IFCOPENINGELEMENT('2YvctVUKr0kugbFTf53OH4',$,'Aukko',$,$,$,$,$,.OPENING.);
+#801=IFCRELVOIDSELEMENT('2YvctVUKr0kugbFTf53OH5',$,$,$,#100,#800);
+#802=IFCRELFILLSELEMENT('2YvctVUKr0kugbFTf53OH6',$,$,$,#800,#140);
+#803=IFCRELNESTS('2YvctVUKr0kugbFTf53OH7',$,$,$,#180,(#185));
+#804=IFCRELCOVERSBLDGELEMENTS('2YvctVUKr0kugbFTf53OH8',$,$,$,#171,(#152));
+/* systems above systems: TK01 is in Ilmanvaihto, Ilmanvaihto in Kaikki, Kaikki in TK01 (a loop) */
+#605=IFCDISTRIBUTIONSYSTEM('2YvctVUKr0kugbFTf53OH9',$,'Ilmanvaihto',$,$,$,.VENTILATION.);
+#606=IFCGROUP('2YvctVUKr0kugbFTf53OI0',$,'Kaikki',$,$);
+#615=IFCRELASSIGNSTOGROUP('2YvctVUKr0kugbFTf53OI1',$,$,$,(#600),$,#605);
+#616=IFCRELASSIGNSTOGROUP('2YvctVUKr0kugbFTf53OI2',$,$,$,(#605),$,#606);
+#617=IFCRELASSIGNSTOGROUP('2YvctVUKr0kugbFTf53OI3',$,$,$,(#606),$,#600);
+#630=IFCPROPERTYSET('2YvctVUKr0kugbFTf53OI4',$,'FI_J\X2\00E4\X0\rjestelm\X2\00E4\X0\',$,(#631));
+#631=IFCPROPERTYSINGLEVALUE('04 J\X2\00E4\X0\rjestelm\X2\00E4\X0\tyyppi',$,IFCLABEL('Ilmanvaihto'),$);
+#632=IFCRELDEFINESBYPROPERTIES('2YvctVUKr0kugbFTf53OI5',$,$,$,(#605),#630);
 ENDSEC;
 END-ISO-10303-21;

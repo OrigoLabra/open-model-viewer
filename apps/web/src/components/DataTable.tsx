@@ -139,7 +139,7 @@ export function DataTable({
                 role="columnheader"
                 aria-sort={sorted === 1 ? "ascending" : sorted === -1 ? "descending" : "none"}
                 className={`th${c.num ? " num" : ""}${drag?.col === c.key ? " dragging" : ""}${drag?.over === c.key ? (drag.after ? " drop-after" : " drop-before") : ""}`}
-                title={`${c.set ? `${c.set}: ${c.label}\n` : ""}${canSum(c) ? `${t(c.noSum ? "table.valueMark" : "table.sumMark")}\n` : ""}${t("table.headerHint")}`}
+                title={`${c.set ? `${c.set}${c.via ? ` (${t(`inspector.kind.${c.via}`)})` : ""}: ${c.label}\n` : ""}${canSum(c) ? `${t(c.noSum ? "table.valueMark" : "table.sumMark")}\n` : ""}${t("table.headerHint")}`}
                 draggable={real}
                 data-col={c.key}
                 onClick={() =>

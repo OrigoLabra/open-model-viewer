@@ -4,6 +4,7 @@
 // 3D view and the tables live outside React in the session (session.ts); a counter here tells React that they changed.
 import { OPEN_DEFAULTS, type OpenAnswer, type OpenSettings } from "@open-model-viewer/core";
 import { type Agg, type Filters, type Lang, loadAggregate, storeAggregate } from "@open-model-viewer/takeoff";
+import { CULLING_DEFAULTS, type Culling } from "@open-model-viewer/viewer";
 import { create } from "zustand";
 
 export type Theme = "light" | "dark";
@@ -75,6 +76,8 @@ interface Remembered {
   /** Desktop: open models of `nativeMB` and more with the native engine (settings menu). */
   native: boolean;
   nativeMB: number;
+  /** What the 3D view leaves out to stay smooth (the viewer's defaults; no control in the interface). */
+  culling: Culling;
 }
 
 /** The warning before a large model is opened: the user decides. */
@@ -132,6 +135,7 @@ const DEFAULTS: Remembered = {
   columns: {},
   classesOpen: true,
   ...OPEN_DEFAULTS,
+  culling: CULLING_DEFAULTS,
 };
 const REMEMBERED = Object.keys(DEFAULTS) as (keyof Remembered)[];
 
@@ -159,6 +163,8 @@ function initial(defaultLang: () => Lang): Remembered {
     right: !narrow,
     ...saved,
     langSet,
+    // a value added in a later version keeps its default
+    culling: { ...CULLING_DEFAULTS, ...saved?.culling },
   };
 }
 

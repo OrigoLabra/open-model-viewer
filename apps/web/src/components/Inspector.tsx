@@ -2,7 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The right panel: one element's sets, a selection's summary by class, or a table group's sums.
 import type { PropSet, Value } from "@open-model-viewer/core";
-import { classLabel, inspectorSets, unitLabel } from "@open-model-viewer/takeoff";
+import { classLabel, inspectorHosts, inspectorSets, unitLabel } from "@open-model-viewer/takeoff";
 import type { TFunction } from "i18next";
 import { figure } from "../format.ts";
 import { formatNumber, setName, useT } from "../i18n/index.ts";
@@ -55,7 +55,11 @@ const KINDS = ["qto", "type", "material", "class", "rel", "system", "pset", "att
 type Kind = (typeof KINDS)[number];
 const isKind = (k: string): k is Kind => (KINDS as readonly string[]).includes(k);
 
-function kindTag(ps: Pick<PropSet, "kind" | "fromType" | "fromGroup">, t: TFunction): { text: string; tone: string } {
+function kindTag(
+  ps: Pick<PropSet, "kind" | "fromType" | "fromGroup" | "via">,
+  t: TFunction,
+): { text: string; tone: string } {
+  if (ps.via) return { text: t("inspector.kind.up"), tone: "neutral" };
   if (ps.fromGroup || ps.kind === "group") return { text: t("inspector.kind.system"), tone: "info" };
   if (ps.kind === "pset")
     return ps.fromType
@@ -68,11 +72,11 @@ function kindTag(ps: Pick<PropSet, "kind" | "fromType" | "fromGroup">, t: TFunct
   };
 }
 
-function SetView({ ps }: { ps: PropSet }) {
+function SetView({ ps, open = true }: { ps: PropSet; open?: boolean }) {
   const { t } = useT();
   const tag = kindTag(ps, t);
   return (
-    <details className="set" open>
+    <details className="set" open={open}>
       <summary>
         <span className="set-name">{setName(ps)}</span>
         <span className={`tag tag-${tag.tone}`}>{tag.text}</span>
@@ -99,7 +103,10 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
   if (!m || !e) return <p className="hint">#{id}</p>;
   const st = e.storey;
   // type, material, classification, systems, relations first; then quantities, own sets, the type's sets
-  const sets = inspectorSets(m, id, (a, b) => a.localeCompare(b, L.locale));
+  const compare = (a: string, b: string) => a.localeCompare(b, L.locale);
+  const sets = inspectorSets(m, id, compare);
+  // what its hosts say (the pipe an insulation covers, the wall a door is in), each apart from the element's own
+  const hosts = inspectorHosts(m, id, compare);
   const cl = classLabel(L, e.cls);
   return (
     <>
@@ -135,6 +142,23 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
       ) : (
         <p className="hint">{t("inspector.noSets")}</p>
       )}
+      {hosts.map((h) => (
+        <div key={h.from} className="insp-host" data-host={h.from}>
+          <div className="insp-head">
+            <span className="insp-sub">{h.via.map((v) => t(`inspector.via.${v}`)).join(" › ")}</span>
+            <button type="button" className="insp-title link" onClick={() => session.select({ ids: [h.from] })}>
+              {m.label(h.from) || t("common.unnamed")}
+            </button>
+            <span className="insp-sub">
+              {classLabel(L, m.cls(h.from))} · {t("inspector.kind.host")}
+            </span>
+          </div>
+          {h.sets.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: set names repeat, the order is fixed
+            <SetView key={`${i}:${s.name}`} ps={s} open={false} />
+          ))}
+        </div>
+      ))}
     </>
   );
 }

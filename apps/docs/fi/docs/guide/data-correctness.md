@@ -63,6 +63,18 @@ tai summa, joka ei täsmää, kaataa testin.
   järjestyksessä, jossa malli järjestelmät liittää (`06 Järjestelmän nimi`: "Tuloilma (T7) / Poistoilma (P7)").
   Ryhmät, jotka eivät ole järjestelmiä, toimivat samoin. Joukko, joka on sekä osan järjestelmällä että ryhmällä, on
   osalla kerran.
+- **Järjestelmät järjestelmissä**: järjestelmä tai ryhmä voi itse kuulua toiseen (ilmanvaihtojärjestelmä
+  talotekniikan ryhmään, tuoteryhmä tuoteosakoodiston puuhun). *Järjestelmä*- ja *Ryhmä*-joukot nimeävät ylemmät,
+  lähin ensin (*Part of*: "Ilmanvaihto › Kaikki"), mihin syvyyteen tahansa (mallin silmukka päättyy, kun se kohtaa jo
+  nimetyn). Niiden omat joukot näytetään viimeisinä merkinnällä *ylempi ryhmä*, ja ne ovat omia sarakkeitaan: niitä ei
+  koskaan sekoiteta osan oman järjestelmän samannimiseen joukkoon.
+- **Isännän kautta**: mitä sanoo osa, jota pinnoite tai eriste peittää (eristeen putki), seinä, jonka aukossa ovi tai
+  ikkuna on, osa, johon osa on liitetty (nests), tai kokoonpano, johon osa kuuluu, ja edelleen näiden isännät, lähin
+  ensin. Indeksiin tallennetaan vain viitteet (osa, relaatio, isäntä); isännän joukot haetaan, kun tarkastelija tai
+  sarake niitä pyytää. Tarkastelija näyttää jokaisen isännän osan omien joukkojen jälkeen relaatioineen, ja
+  Sarakkeet-valikossa ne ovat joukkoja merkinnällä *isännän kautta*. Isännän tietoa ei koskaan summata osan riveillä
+  (eristeen rivi summaisi putken pituuden), eikä se täytä osan omia sarakkeita. Tilarakenne (kerros, rakennus,
+  tontti) ei ole isäntä: valitse se rakenteesta.
 
 ## Golden-ajo omilla malleilla
 
@@ -97,7 +109,8 @@ järjestelmätyypeittäin ja järjestelmittäin sekä SHA-256 jokaisen osan norm
 mukaan lajiteltuna. Jos osien tarkistussumma eroaa, testi nimeää ensimmäiset eroavat osat ja arvot.
 
 Testit tarkistavat jokaisesta mallista myös yllä luetellut invariantit ja sen, että näyttö näyttää koko indeksin
-(Sarakkeet-valikko, tarkastelija ja sarakkeiden arvot, kuten yllä). Ilman malleja ne ohitetaan.
+(Sarakkeet-valikko, tarkastelija ja sarakkeiden arvot, kuten yllä), myös isäntien ja ylempien järjestelmien joukot.
+Ilman malleja ne ohitetaan.
 
 ### Toinen moottori samaa golden-yhteenvetoa vasten
 

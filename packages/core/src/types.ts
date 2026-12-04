@@ -22,6 +22,17 @@ export interface Prop {
  */
 export type SetKind = "attr" | "type" | "material" | "class" | "system" | "group" | "rel" | "pset" | "qto";
 
+/**
+ * A relation along which an element takes what another object says, from the element towards that object:
+ * - covers: a covering (insulation, cladding) → the element it covers
+ * - fills: a door or window → the element its opening is in (a wall, a roof)
+ * - nests: a part → the element it is nested in
+ * - aggregates: a part → its assembly (a stair, a curtain wall), not the spatial structure
+ * - group: a system or group → the system or group it is assigned to in turn
+ */
+export type Via = "covers" | "fills" | "nests" | "aggregates" | "group";
+export const VIAS: readonly Via[] = ["covers", "fills", "nests", "aggregates", "group"];
+
 export interface PropSet {
   name: string;
   kind: SetKind;
@@ -30,6 +41,9 @@ export interface PropSet {
   /** A set of a system or group the element is in (e.g. FI_Järjestelmä), not of the element itself. */
   fromGroup?: boolean;
   props: Prop[];
+  /** A set of an object further away than the element's own systems and groups: the relations from those to it
+   *  (["group"]: a system or group its system or group is in). Never one of the element's own sets. */
+  via?: Via[];
 }
 
 /** A node of the spatial tree (project → site → building → storey → elements). */
@@ -79,4 +93,7 @@ export interface ModelIndexData {
   elements: ElementData[];
   /** Storey express id → elevation in metres (for ordering storeys). */
   elevations: Record<number, number>;
+  /** The elements' hosts as references only: [element, relation, host], by element, relation and host. What a host
+   *  says is looked up when needed (ModelIndex.inherited), not copied to the element. */
+  hosts?: [number, Via, number][];
 }

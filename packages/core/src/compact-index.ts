@@ -4,7 +4,16 @@
 // (crates/native-engine/src/index.rs): every text once in a string table, each distinct prop list once, sets once,
 // elements by index. Expanding it gives the same ModelIndexData the browser's reader builds, with every repeated text
 // one shared string and equal prop lists one shared array.
-import type { ElementData, ModelIndexData, Prop, PropSet, SetKind, TreeNode, Value } from "./types.ts";
+import {
+  type ElementData,
+  type ModelIndexData,
+  type Prop,
+  type PropSet,
+  type SetKind,
+  type TreeNode,
+  type Value,
+  VIAS,
+} from "./types.ts";
 
 /** Set kinds in the order the format numbers them. */
 export const COMPACT_KINDS: readonly SetKind[] = [
@@ -24,8 +33,9 @@ export const COMPACT_UNITS: readonly string[] = ["m", "m²", "m³", "pcs", "kg",
 /** A value: a string index, a number wrapped in an array, yes/no, or null. */
 type CompactValue = number | [number] | boolean | null;
 type CompactTree = [number, number, number, CompactTree[]];
-/** name, kind, flags (1 fromType, 2 fromGroup), index into `props`. */
-type CompactSet = [number, number, number, number];
+/** name, kind, flags (1 fromType, 2 fromGroup), index into `props`, and for a set further away its relations
+ *  (indexes into VIAS). */
+type CompactSet = [number, number, number, number, number[]?];
 type CompactElement = [
   number,
   number,
@@ -52,6 +62,8 @@ export interface CompactIndex {
   sets: CompactSet[];
   elements: CompactElement[];
   elevations: [number, number][];
+  /** [element, relation (index into VIAS), host]. */
+  hosts?: [number, number, number][];
 }
 
 export function isCompactIndex(x: unknown): x is CompactIndex {
@@ -84,9 +96,10 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
   });
   // sets with equal props share one array, as the TS reader's copies of a set do
   const lists = c.props.map(props);
-  const sets: PropSet[] = c.sets.map(([name, kind, flags, p]) => {
+  const sets: PropSet[] = c.sets.map(([name, kind, flags, p, via]) => {
     const s: PropSet = { name: S[name], kind: COMPACT_KINDS[kind], fromType: (flags & 1) !== 0, props: lists[p] };
     if (flags & 2) s.fromGroup = true;
+    if (via?.length) s.via = via.map((v) => VIAS[v]);
     return s;
   });
   const elements: ElementData[] = c.elements.map((e) => ({
@@ -105,5 +118,6 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
   }));
   const elevations: Record<number, number> = {};
   for (const [id, z] of c.elevations) elevations[id] = z;
-  return { version: 1, schema: c.schema, tree: node(c.tree), sets, elements, elevations };
+  const hosts: ModelIndexData["hosts"] = (c.hosts ?? []).map(([e, v, h]) => [e, VIAS[v], h]);
+  return { version: 1, schema: c.schema, tree: node(c.tree), sets, elements, elevations, hosts };
 }

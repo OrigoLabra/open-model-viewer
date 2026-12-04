@@ -27,6 +27,7 @@ export function offsetIndex(data: ModelIndexData, slot: number): ModelIndexData 
     tree: tree(data.tree),
     elements: data.elements.map((e) => ({ ...e, id: e.id + o, storey: e.storey == null ? null : e.storey + o })),
     elevations,
+    ...(data.hosts ? { hosts: data.hosts.map(([e, v, h]) => [e + o, v, h + o] as [number, typeof v, number]) } : {}),
   };
 }
 
@@ -47,6 +48,7 @@ export function mergeIndexes(parts: readonly FederatedPart[]): ModelIndexData {
   const elements: ModelIndexData["elements"] = [];
   const elevations: ModelIndexData["elevations"] = {};
   const children: TreeNode[] = [];
+  const hosts: NonNullable<ModelIndexData["hosts"]> = [];
   const schemas = new Set<string>();
   for (const { data, label } of parts) {
     const base = sets.length;
@@ -54,6 +56,7 @@ export function mergeIndexes(parts: readonly FederatedPart[]): ModelIndexData {
     for (const e of data.elements)
       elements.push(base ? { ...e, sets: e.sets.map((i) => i + base), psets: e.psets.map((i) => i + base) } : e);
     Object.assign(elevations, data.elevations);
+    for (const h of data.hosts ?? []) hosts.push(h);
     children.push({ ...data.tree, name: label || data.tree.name });
     schemas.add(data.schema);
   }
@@ -64,5 +67,6 @@ export function mergeIndexes(parts: readonly FederatedPart[]): ModelIndexData {
     sets,
     elements,
     elevations,
+    hosts,
   };
 }

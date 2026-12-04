@@ -33,6 +33,11 @@ await viewer.fit();
   the vertex shader looks up (4 bytes a part): selection and hiding write only that. The page keeps no copy once the
   GPU has a tile: `source.pick` answers the ray for its triangles (the desktop app: Rust, on the tiles on disk) and
   `source.load` reads a tile again when the GPU drops the view.
+- **Culling** (geometry tiles): tiles out of view are not drawn, and a tile's elements are drawn only down to those
+  that would be under `stillPx` pixels (0.5). Tiles keep their elements largest first, so this is one index range a
+  tile. While the camera moves, the limit is `movingPx` (2) and is raised until at most `movingTriangles` (4 M) are
+  drawn. `settleMs` (150) after it stops, the view is drawn once in full. The defaults are `CULLING_DEFAULTS`; the
+  `culling` option and `setCulling(partial)` change them.
 - **Several models:** each has a slot; an element's id is `slot × 2^28 + express id` (`globalId()` of
   `@open-model-viewer/core`), slot 0 keeps the express ids. `removeModel(slot)` takes one model out, `clear()` all.
   Vertices are stored relative to the first mesh's origin, so float32 stays precise far from IFC's origin.
@@ -50,7 +55,7 @@ await viewer.fit();
 
 Main methods: `addMeshes(slot, meshes)`, `addInstanced(slot, templates)`, `addTile(slot, index, buffer, source)`, `removeModel(slot)`, `clear()`, `fit(ids?)`, `select(ids)`,
 `setVisible(ids, on)`, `isVisible(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
-`setHighlight(color)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `forceWebGL`.
+`setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `forceWebGL`, `culling`.
 
 ## License
 

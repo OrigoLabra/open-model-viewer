@@ -120,7 +120,16 @@
       "rel": "relaatio",
       "system": "järjestelmä",
       "pset": "ominaisuudet",
-      "attr": "attribuutit"
+      "attr": "attribuutit",
+      "up": "ylempi ryhmä",
+      "host": "isännän kautta"
+    },
+    "via": {
+      "covers": "Peittää",
+      "fills": "Aukossa",
+      "nests": "Osana",
+      "aggregates": "Kokoonpanossa",
+      "group": "Ylempi ryhmä"
     },
     "set": {
       "Attributes": "Attribuutit",

@@ -25,8 +25,10 @@ import {
   type ModelIndexData,
   type Prop,
   type PropSet,
+  SPATIAL,
   type TreeNode,
   type Value,
+  type Via,
 } from "@open-model-viewer/core";
 
 type Raw = unknown;
@@ -101,6 +103,8 @@ export class IfcLiteReader {
   private groupsOf = new Map<number, number[]>();
   private coveringsOf = new Map<number, number[]>();
   private coveredBy = new Map<number, number>();
+  /** [element, relation, host] candidates; read() keeps those whose two ends are elements of the index. */
+  private hostLinks: [number, Via, number][] = [];
   private psetCache = new Map<number, PropSet | null>();
   private systemTypeCache = new Map<number, string>();
   /** Shared sets by a key of what they are: stored once in the index. */
@@ -132,7 +136,15 @@ export class IfcLiteReader {
       for (const c of n.children) walk(c);
     };
     walk(tree);
-    return { version: 1, schema: this.schema, tree, sets: this.sets, elements, elevations };
+    return {
+      version: 1,
+      schema: this.schema,
+      tree,
+      sets: this.sets,
+      elements,
+      elevations,
+      hosts: this.hosts(elements),
+    };
   }
 
   private entity(id: number): EntityRef | undefined {
@@ -250,6 +262,30 @@ export class IfcLiteReader {
         this.coveredBy.set(c, host);
       }
     }
+    // hosts: a door or window fills an opening, the opening voids its host; nested and aggregated parts
+    const openingHost = new Map<number, number>();
+    for (const r of this.ids("IFCRELVOIDSELEMENT")) {
+      const l = this.line(r);
+      const host = ref(l?.RelatingBuildingElement);
+      const o = ref(l?.RelatedOpeningElement);
+      if (host != null && o != null && !openingHost.has(o)) openingHost.set(o, host);
+    }
+    for (const r of this.ids("IFCRELFILLSELEMENT")) {
+      const l = this.line(r);
+      const host = openingHost.get(ref(l?.RelatingOpeningElement) ?? -1);
+      const e = ref(l?.RelatedBuildingElement);
+      if (host != null && e != null) this.hostLinks.push([e, "fills", host]);
+    }
+    for (const [host, cs] of this.coveringsOf) for (const c of cs) this.hostLinks.push([c, "covers", host]);
+    for (const [rel, via] of [
+      ["IFCRELNESTS", "nests"],
+      ["IFCRELAGGREGATES", "aggregates"],
+    ] as const)
+      for (const r of this.ids(rel)) {
+        const l = this.line(r);
+        const whole = ref(l?.RelatingObject);
+        if (whole != null) for (const part of refs(l?.RelatedObjects)) this.hostLinks.push([part, via, whole]);
+      }
     for (const r of this.ids("IFCRELASSOCIATESCLASSIFICATION")) {
       const l = this.line(r);
       const c = ref(l?.RelatingClassification);
@@ -341,6 +377,8 @@ export class IfcLiteReader {
       // a set a system and a group of the element both have is the element's once
       for (const i of this.groupSets(gs)) if (!own.includes(i)) own.push(i);
     }
+    // the sets of the systems and groups those are in, marked as theirs
+    for (const i of this.ancestorSets(groups)) if (!own.includes(i)) own.push(i);
     const covers = this.coveringsOf.get(id);
     const host = this.coveredBy.get(id);
     if (covers?.length || host != null) {
@@ -441,6 +479,61 @@ export class IfcLiteReader {
     return k;
   }
 
+  /** The host links whose element and host are both elements of the index (not its spatial structure), each once,
+   *  by element, relation and host. */
+  private hosts(elements: ElementData[]): [number, Via, number][] {
+    const isElement = new Set(elements.filter((e) => !SPATIAL.has(e.cls)).map((e) => e.id));
+    const order: Via[] = ["covers", "fills", "nests", "aggregates"];
+    const seen = new Set<string>();
+    return this.hostLinks
+      .filter(([e, v, h]) => {
+        const k = `${e}:${v}:${h}`;
+        if (e === h || !isElement.has(e) || !isElement.has(h) || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .sort((a, b) => a[0] - b[0] || order.indexOf(a[1]) - order.indexOf(b[1]) || a[2] - b[2]);
+  }
+
+  /** The systems and groups the given ones are assigned to in turn, nearest first, to any depth, each once (not the
+   *  given ones): [group, steps from the given ones]. */
+  private ancestors(gs: number[]): [number, number][] {
+    const seen = new Set(gs);
+    const out: [number, number][] = [];
+    let level = gs;
+    for (let d = 1; level.length; d++) {
+      const next: number[] = [];
+      for (const g of level)
+        for (const a of this.groupsOf.get(g) ?? []) {
+          if (seen.has(a)) continue;
+          seen.add(a);
+          next.push(a);
+          out.push([a, d]);
+        }
+      level = next;
+    }
+    return out;
+  }
+
+  /** The sets of the systems and groups an element's systems and groups are in, each marked with the way there
+   *  (["group"], ["group", "group"] …): theirs, not the element's, so each stays a set of its own. */
+  private ancestorSets(gs: number[]): number[] {
+    const out: number[] = [];
+    for (const [a, d] of this.ancestors(gs))
+      for (const def of this.defs.get(a) ?? []) {
+        const ps = this.readSet(def.id);
+        if (!ps) continue;
+        const i = this.shared(`up:${d}:${def.id}`, () => ({
+          ...ps,
+          fromType: false,
+          fromGroup: true,
+          via: Array<Via>(d).fill("group"),
+        }));
+        if (!out.includes(i)) out.push(i);
+      }
+    return out;
+  }
+
   private typeSet(t: number): PropSet {
     const tl = this.line(t);
     return {
@@ -513,6 +606,17 @@ export class IfcLiteReader {
         { name: "Code", value: join((g) => val(this.line(g)?.LongName) ?? val(this.line(g)?.Description)) },
         { name: "Type", value: join((g) => val(this.line(g)?.PredefinedType) ?? val(this.line(g)?.ObjectType)) },
         { name: "IFC class", value: join((g) => this.className(g)) },
+        // the systems and groups each is in in turn, nearest first
+        {
+          name: "Part of",
+          value: join(
+            (g) =>
+              this.ancestors([g])
+                .map(([a]) => this.name(a))
+                .filter((n) => n !== "")
+                .join(" › ") || null,
+          ),
+        },
       ].filter((p) => p.value !== null && p.value !== ""),
     };
   }

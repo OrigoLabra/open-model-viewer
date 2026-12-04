@@ -44,12 +44,37 @@ use crate::model::Model;
 /// Bumped whenever the output for the same file changes (a fix here or in reader.ts): cached indexes then miss.
 /// 2: every direct attribute from the schema, a set or system related twice counted once.
 /// 3: the sets of every system and group an element is in (merged by name), type classes in schema spelling.
-pub const INDEX_FORMAT_VERSION: u32 = 3;
+/// 4: the elements' hosts (covers, fills, nests, aggregates), the systems and groups above an element's own (their
+///    names, their sets marked as theirs).
+pub const INDEX_FORMAT_VERSION: u32 = 4;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
 pub const KINDS: &[&str] = &["attr", "type", "material", "class", "system", "group", "rel", "pset", "qto"];
 pub const UNITS: &[&str] = &["m", "m²", "m³", "pcs", "kg", "s"];
+/// `VIAS` of packages/core: the relations from an element to a host, in the order the wire format numbers them.
+pub const VIAS: &[&str] = &["covers", "fills", "nests", "aggregates", "group"];
+const V_COVERS: u8 = 0;
+const V_FILLS: u8 = 1;
+const V_NESTS: u8 = 2;
+const V_AGGREGATES: u8 = 3;
+const V_GROUP: u8 = 4;
+/// `SPATIAL` of packages/core: the spatial structure, never a host or an element with one.
+const SPATIAL: &[&str] = &[
+    "IfcProject",
+    "IfcSite",
+    "IfcBuilding",
+    "IfcBuildingStorey",
+    "IfcSpace",
+    "IfcFacility",
+    "IfcBridge",
+    "IfcRoad",
+    "IfcRailway",
+    "IfcFacilityPart",
+    "IfcBuildingSection",
+    "IfcMarineFacility",
+    "IfcTunnel",
+];
 
 const K_TYPE: u8 = 1;
 const K_MATERIAL: u8 = 2;
@@ -414,6 +439,9 @@ struct Set {
     kind: u8,
     from_type: bool,
     from_group: bool,
+    /// A set of a system or group this many assignments above the element's own systems and groups (`via`:
+    /// ["group", …] in packages/core); 0: the element's.
+    up: u8,
     /// Index into the prop lists: sets with equal props share one list (as reader.ts's spread copies do).
     props: u32,
 }
@@ -427,6 +455,7 @@ enum Key {
     Group(Vec<u32>),
     Grp(Vec<u32>),
     Set(u32, bool),
+    Up(u8, u32),
 }
 
 struct Node {
@@ -517,6 +546,8 @@ struct Reader<'a> {
     groups_of: HashMap<u32, Vec<u32>>,
     coverings_of: HashMap<u32, Vec<u32>>,
     covered_by: HashMap<u32, u32>,
+    /// [element, relation, host] candidates; `hosts` keeps those whose two ends are elements of the index.
+    host_links: Vec<(u32, u8, u32)>,
     pset_cache: HashMap<u32, Option<Rc<Set>>>,
     system_type_cache: HashMap<u32, String>,
     name_cache: HashMap<u32, String>,
@@ -557,6 +588,7 @@ impl<'a> Reader<'a> {
             groups_of: HashMap::new(),
             coverings_of: HashMap::new(),
             covered_by: HashMap::new(),
+            host_links: Vec::new(),
             pset_cache: HashMap::new(),
             system_type_cache: HashMap::new(),
             name_cache: HashMap::new(),
@@ -740,7 +772,8 @@ impl<'a> Reader<'a> {
             strings: self.strings.len(),
             prop_lists: self.lists.len(),
         };
-        let out = self.write(&tree, &elements, &elevations);
+        let hosts = self.hosts(&order);
+        let out = self.write(&tree, &elements, &elevations, &hosts);
         self.status.set(1.0);
         Ok((out, counts))
     }
@@ -845,6 +878,38 @@ impl<'a> Reader<'a> {
             for c in refs(get(l.as_ref(), "RelatedCoverings")) {
                 push(&mut self.coverings_of, host, c);
                 self.covered_by.insert(c, host);
+            }
+        }
+        // hosts: a door or window fills an opening, the opening voids its host; nested and aggregated parts
+        let mut opening_host: HashMap<u32, u32> = HashMap::new();
+        for &r in self.ids("IFCRELVOIDSELEMENT") {
+            let l = self.line(r);
+            if let (Some(host), Some(o)) =
+                (ref_(get(l.as_ref(), "RelatingBuildingElement")), ref_(get(l.as_ref(), "RelatedOpeningElement")))
+            {
+                opening_host.entry(o).or_insert(host);
+            }
+        }
+        for &r in self.ids("IFCRELFILLSELEMENT") {
+            let l = self.line(r);
+            let host = ref_(get(l.as_ref(), "RelatingOpeningElement")).and_then(|o| opening_host.get(&o).copied());
+            if let (Some(host), Some(e)) = (host, ref_(get(l.as_ref(), "RelatedBuildingElement"))) {
+                self.host_links.push((e, V_FILLS, host));
+            }
+        }
+        for (&host, cs) in &self.coverings_of {
+            for &c in cs {
+                self.host_links.push((c, V_COVERS, host));
+            }
+        }
+        for (rel, via) in [("IFCRELNESTS", V_NESTS), ("IFCRELAGGREGATES", V_AGGREGATES)] {
+            for &r in self.ids(rel) {
+                let l = self.line(r);
+                if let Some(whole) = ref_(get(l.as_ref(), "RelatingObject")) {
+                    for part in refs(get(l.as_ref(), "RelatedObjects")) {
+                        self.host_links.push((part, via, whole));
+                    }
+                }
             }
         }
         for &r in self.ids("IFCRELASSOCIATESCLASSIFICATION") {
@@ -966,7 +1031,7 @@ impl<'a> Reader<'a> {
             let from_type = !self.material_of.contains_key(&id);
             own.push(self.shared(Key::Mat(mat, from_type), |r| {
                 let props = r.material(mat);
-                Set { name: r.s("Material"), kind: K_MATERIAL, from_type, from_group: false, props: r.pool(props) }
+                Set { name: r.s("Material"), kind: K_MATERIAL, from_type, from_group: false, up: 0, props: r.pool(props) }
             }));
         }
         let mut cls2 = self.class_of.get(&id).cloned().unwrap_or_default();
@@ -978,7 +1043,7 @@ impl<'a> Reader<'a> {
             let c = cls2.clone();
             own.push(self.shared(Key::Cls(cls2, from_type), |r| {
                 let props = r.classification(&c);
-                Set { name: r.s("Classification"), kind: K_CLASS, from_type, from_group: false, props: r.pool(props) }
+                Set { name: r.s("Classification"), kind: K_CLASS, from_type, from_group: false, up: 0, props: r.pool(props) }
             }));
         }
         for (kind, gs) in [(K_SYSTEM, &systems), (K_GROUP, &others)] {
@@ -992,6 +1057,12 @@ impl<'a> Reader<'a> {
                 if !own.contains(&i) {
                     own.push(i);
                 }
+            }
+        }
+        // the sets of the systems and groups those are in, marked as theirs
+        for i in self.ancestor_sets(&groups) {
+            if !own.contains(&i) {
+                own.push(i);
             }
         }
         let covers = self.coverings_of.get(&id).cloned();
@@ -1028,6 +1099,7 @@ impl<'a> Reader<'a> {
                 kind: K_REL,
                 from_type: false,
                 from_group: false,
+                up: 0,
                 props: self.pool(props),
             };
             own.push(self.add(s));
@@ -1171,7 +1243,7 @@ impl<'a> Reader<'a> {
         // then every direct attribute it gives (PredefinedType, OperationType, ElementType …)
         let kw = self.kw(t);
         props.extend(self.attributes(&kw, tl.as_ref(), TYPE_SKIP));
-        Set { name: self.s("Type"), kind: K_TYPE, from_type: true, from_group: false, props: self.pool(props) }
+        Set { name: self.s("Type"), kind: K_TYPE, from_type: true, from_group: false, up: 0, props: self.pool(props) }
     }
 
     /// The own sets of the systems (or groups) an element is in, as reader.ts `groupSets`: one set per name, in the
@@ -1230,15 +1302,71 @@ impl<'a> Reader<'a> {
                     });
                 }
                 let first = &sets[0];
-                Set { name: first.name, kind: first.kind, from_type: false, from_group: true, props: r.pool(props) }
+                Set { name: first.name, kind: first.kind, from_type: false, from_group: true, up: 0, props: r.pool(props) }
             });
             out.push(i);
         }
         out
     }
 
+    /// The systems and groups the given ones are assigned to in turn, nearest first, to any depth, each once (not the
+    /// given ones): (group, steps from the given ones). reader.ts `ancestors`.
+    fn ancestors(&self, gs: &[u32]) -> Vec<(u32, u8)> {
+        let mut seen: HashSet<u32> = gs.iter().copied().collect();
+        let mut out = Vec::new();
+        let mut level = gs.to_vec();
+        let mut d: u8 = 1;
+        while !level.is_empty() {
+            let mut next = Vec::new();
+            for g in level {
+                for &a in self.groups_of.get(&g).map(Vec::as_slice).unwrap_or_default() {
+                    if seen.insert(a) {
+                        next.push(a);
+                        out.push((a, d));
+                    }
+                }
+            }
+            level = next;
+            d = d.saturating_add(1);
+        }
+        out
+    }
+
+    /// The sets of the systems and groups an element's systems and groups are in, each marked as theirs.
+    /// reader.ts `ancestorSets`.
+    fn ancestor_sets(&mut self, gs: &[u32]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for (a, d) in self.ancestors(gs) {
+            for (def, _) in self.defs.get(&a).cloned().unwrap_or_default() {
+                let Some(ps) = self.read_set(def) else { continue };
+                let i = self.shared(Key::Up(d, def), |_| Set { from_type: false, from_group: true, up: d, ..(*ps).clone() });
+                if !out.contains(&i) {
+                    out.push(i);
+                }
+            }
+        }
+        out
+    }
+
+    /// The host links whose element and host are both elements of the index (not its spatial structure), each once,
+    /// by element, relation and host. reader.ts `hosts`.
+    fn hosts(&self, order: &[(u32, u32)]) -> Vec<(u32, u8, u32)> {
+        let spatial: HashSet<u32> = SPATIAL.iter().filter_map(|c| self.string_index.get(*c).copied()).collect();
+        let elements: HashSet<u32> =
+            order.iter().filter(|(_, cls)| !spatial.contains(cls)).map(|&(id, _)| id).collect();
+        let mut out: Vec<(u32, u8, u32)> = self
+            .host_links
+            .iter()
+            .copied()
+            .filter(|&(e, _, h)| e != h && elements.contains(&e) && elements.contains(&h))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     fn group_set(&mut self, kind: u8, gs: &[u32]) -> Set {
-        let mut cols: [Vec<V>; 4] = Default::default();
+        let mut cols: [Vec<V>; 5] = Default::default();
         for &g in gs {
             let l = self.line(g);
             let or = |a: V, b: V| if a == V::Null { b } else { a };
@@ -1246,16 +1374,20 @@ impl<'a> Reader<'a> {
             cols[1].push(or(val(get(l.as_ref(), "LongName"), true), val(get(l.as_ref(), "Description"), true)));
             cols[2].push(or(val(get(l.as_ref(), "PredefinedType"), true), val(get(l.as_ref(), "ObjectType"), true)));
             cols[3].push(V::Str(self.class_text(g)));
+            // the systems and groups it is in in turn, nearest first
+            let names: Vec<String> =
+                self.ancestors(&[g]).into_iter().map(|(a, _)| self.name(a)).filter(|n| !n.is_empty()).collect();
+            cols[4].push(if names.is_empty() { V::Null } else { V::Str(names.join(" › ")) });
         }
         let mut props = Vec::new();
-        for (name, col) in ["Name", "Code", "Type", "IFC class"].iter().zip(cols) {
+        for (name, col) in ["Name", "Code", "Type", "IFC class", "Part of"].iter().zip(cols) {
             let joined = join(&dedupe(col.into_iter().filter(|v| !v.is_empty())), " / ");
             if !joined.is_empty() {
                 props.push(self.prop(name, &V::Str(joined), 0));
             }
         }
         let name = self.s(if kind == K_SYSTEM { "System" } else { "Group" });
-        Set { name, kind, from_type: false, from_group: false, props: self.pool(props) }
+        Set { name, kind, from_type: false, from_group: false, up: 0, props: self.pool(props) }
     }
 
     /// FI_Järjestelmä's "Järjestelmätyyppi" (Tuloilma …), else its PredefinedType or ObjectType, else its name
@@ -1444,14 +1576,14 @@ impl<'a> Reader<'a> {
             self.take_quantities(&items, "", &mut props);
             let n = text(get(l.as_ref(), "Name"));
             let name = self.s(if n.is_empty() { "Quantities" } else { &n });
-            Some(Set { name, kind: K_QTO, from_type: false, from_group: false, props: self.pool(props) })
+            Some(Set { name, kind: K_QTO, from_type: false, from_group: false, up: 0, props: self.pool(props) })
         } else if truthy(get(l.as_ref(), "HasProperties")) {
             let mut props = Vec::new();
             let items = refs(get(l.as_ref(), "HasProperties"));
             self.take_properties(&items, "", &mut props);
             let n = text(get(l.as_ref(), "Name"));
             let name = self.s(if n.is_empty() { "Properties" } else { &n });
-            Some(Set { name, kind: K_PSET, from_type: false, from_group: false, props: self.pool(props) })
+            Some(Set { name, kind: K_PSET, from_type: false, from_group: false, up: 0, props: self.pool(props) })
         } else {
             None
         };
@@ -1536,7 +1668,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn write(&self, tree: &Node, elements: &[u8], elevations: &[(u32, f64)]) -> Vec<u8> {
+    fn write(&self, tree: &Node, elements: &[u8], elevations: &[(u32, f64)], hosts: &[(u32, u8, u32)]) -> Vec<u8> {
         use std::io::Write;
         let mut out = Vec::with_capacity(elements.len() + self.strings.len() * 24 + self.sets.len() * 64 + 1024);
         let _ = write!(out, "{{\"format\":\"omv-index\",\"version\":{WIRE_VERSION},\"schema\":");
@@ -1563,7 +1695,18 @@ impl<'a> Reader<'a> {
                 out.push(b',');
             }
             let flags = u8::from(s.from_type) | (u8::from(s.from_group) << 1);
-            let _ = write!(out, "[{},{},{},{}]", s.name, s.kind, flags, s.props);
+            let _ = write!(out, "[{},{},{},{}", s.name, s.kind, flags, s.props);
+            if s.up > 0 {
+                out.extend_from_slice(b",[");
+                for i in 0..s.up {
+                    if i > 0 {
+                        out.push(b',');
+                    }
+                    let _ = write!(out, "{V_GROUP}");
+                }
+                out.push(b']');
+            }
+            out.push(b']');
         }
         out.extend_from_slice(b"],\"elements\":[");
         out.extend_from_slice(elements);
@@ -1575,6 +1718,13 @@ impl<'a> Reader<'a> {
             let _ = write!(out, "[{id},");
             write_num(&mut out, *z);
             out.push(b']');
+        }
+        out.extend_from_slice(b"],\"hosts\":[");
+        for (i, (e, v, h)) in hosts.iter().enumerate() {
+            if i > 0 {
+                out.push(b',');
+            }
+            let _ = write!(out, "[{e},{v},{h}]");
         }
         out.extend_from_slice(b"]}");
         out

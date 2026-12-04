@@ -137,7 +137,10 @@ export function checkInvariants(m: ModelIndex, opts: InvariantOptions = {}): str
 /** The elements table with the model's figure properties as columns (a sample of them in a large model). */
 function withFigureColumns(m: ModelIndex, ids: number[], agg: Agg): { ds: Dataset; keys: string[] } {
   const ds = elementsDataset(m, ids, L);
-  const figures = catalogOf(m, ids).flatMap((s) => s.props.filter((p) => p.num).map((p) => ({ set: s.name, p })));
+  // the element's own figures (what others say of it is never summed: display coverage checks that)
+  const figures = catalogOf(m, ids)
+    .filter((s) => !s.via)
+    .flatMap((s) => s.props.filter((p) => p.num).map((p) => ({ set: s.name, p })));
   const every = Math.max(1, Math.ceil(figures.length / 12));
   const keys: string[] = [];
   for (let i = 0; i < figures.length; i += every) {
@@ -386,11 +389,12 @@ function checkXlsx(ds: Dataset, keys: string[], total: Record<string, number | n
   });
 }
 
-/** Every property an element has is a column, and the column holds its value. */
+/** Every property an element has is a column, and the column holds its value (its own sets; the hosts' and the
+ *  systems above's: display coverage). */
 function checkColumns(m: ModelIndex, ids: number[], bad: Bad): void {
   const cols = new Map<string, { set: string; prop: CatalogProp }>();
   for (const s of catalogOf(m, ids))
-    for (const p of s.props) cols.set(`${s.name}\u0001${p.name}`, { set: s.name, prop: p });
+    if (!s.via) for (const p of s.props) cols.set(`${s.name}\u0001${p.name}`, { set: s.name, prop: p });
   // independently: per element each set name and property once, and whether any set of that name gives it a value
   const has = new Map<string, number>();
   const filled = new Map<string, number>();
@@ -399,7 +403,7 @@ function checkColumns(m: ModelIndex, ids: number[], bad: Bad): void {
     const val = new Set<string>();
     for (const s of m.allSets(id))
       for (const p of s.props) {
-        if (!p.name) continue;
+        if (!p.name || s.via) continue;
         const k = `${s.name}\u0001${p.name}`;
         if (!seen.has(k)) has.set(k, (has.get(k) ?? 0) + 1);
         seen.add(k);

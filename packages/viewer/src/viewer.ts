@@ -42,6 +42,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as THREE from "three/webgpu";
 import { packNormal, srgb8, vertexNormals } from "./attributes.ts";
 import { pivotShift, type RayHit, raycastElements, wheelPixels, wheelScale, zoomStep } from "./camera.ts";
+import { type Culling, type CullTile, cullingFrom, planCull, type SizeOrder, sizeOrder } from "./cull.ts";
 import {
   type ChunkBytes,
   chunkBytes,
@@ -118,6 +119,8 @@ export interface ViewerOptions {
   hiddenClasses?: string[];
   /** WebGL 2 even where WebGPU is available. */
   forceWebGL?: boolean;
+  /** How much of a geometry tile is drawn (cull.ts); what is not given keeps its default (`CULLING_DEFAULTS`). */
+  culling?: Partial<Culling>;
   /** Drawing variants for measurements only (see debug.ts); without it the view draws as it always does. */
   debug?: ViewerDebug;
 }
@@ -150,6 +153,8 @@ export interface ViewerDebugStats {
   pixelRatio: number;
   /** The canvas in device pixels. */
   canvas: [number, number];
+  /** The geometry tiles' culling the last frame: the pixel size it left out below, and the triangles it kept. */
+  cull: { px: number; triangles: number };
 }
 
 /**
@@ -243,6 +248,10 @@ interface TileMesh {
   rgb: Uint8Array;
   /** Its meshes' arrays are here (not yet on the GPU, or read again after the GPU dropped the view). */
   loaded: boolean;
+  /** Its meshes' elements by size (largest first), for leaving out what is too small to see (cull.ts). */
+  orders: SizeOrder[];
+  /** Its box in the view's frame. */
+  box: THREE.Box3;
 }
 
 /** An element's part in a tile. */
@@ -332,6 +341,7 @@ const NO_COLOURS = new Uint8Array(0);
 const NO_U16 = new Uint16Array(0);
 
 const _box = new THREE.Box3();
+const _m4 = new THREE.Matrix4();
 const _hit = new THREE.Vector3();
 
 export class Viewer {
@@ -363,6 +373,15 @@ export class Viewer {
   private unreleasedTiles = new Set<TileMesh>();
   /** The tiles' sources, by model. */
   private sources = new Map<number, TileSource>();
+  /** How much of a tile is drawn (cull.ts). */
+  private culling: Culling;
+  /** The camera as last drawn (matrices), when it last moved, and whether the last frame was drawn while moving. */
+  private lastView = new Float32Array(32);
+  private movedAt = Number.NEGATIVE_INFINITY;
+  private drawnMoving = false;
+  private frustum = new THREE.Frustum();
+  /** What the culling left the last frame: the pixel size it left out below, and the triangles drawn of the tiles. */
+  private lastCull = { px: 0, triangles: 0 };
   /** One material per transparency for the tiles. */
   private tileMaterials = new Map<number, THREE.NodeMaterial>();
   private highlight: THREE.Color;
@@ -416,6 +435,7 @@ export class Viewer {
     this.forceWebGL = opts.forceWebGL ?? false;
     this.debug = opts.debug;
     this.variant = opts.debug?.variant ?? DEFAULT_VARIANT;
+    this.culling = cullingFrom(opts.culling);
     this.renderer = this.makeRenderer();
     host.appendChild(this.renderer.domElement);
     this.controls = new Controls(this.camera, this.renderer.domElement);
@@ -440,8 +460,15 @@ export class Viewer {
       if (this.glide) this.glideStep();
       // damping keeps the camera moving after the pointer is released
       if (this.controls.update()) this.dirty = true;
+      const now = performance.now();
+      if (this.cameraMoved()) this.movedAt = now;
+      const moving = now - this.movedAt < this.culling.settleMs;
+      // the camera stopped: once more, with all the detail
+      if (this.drawnMoving && !moving) this.dirty = true;
       if (this.dirty && this.initialized) {
         this.dirty = false;
+        this.cull(moving);
+        this.drawnMoving = moving;
         this.renderer.render(this.scene, this.camera);
         this.viewCube.orient(this.camera.quaternion);
         this.onRender?.();
@@ -518,6 +545,53 @@ export class Viewer {
   /** Asks for a frame. */
   private changed(): void {
     this.dirty = true;
+  }
+
+  /** How much of a geometry tile is drawn: the user's settings (what is not given keeps its default). */
+  setCulling(culling: Partial<Culling>): void {
+    this.culling = cullingFrom(culling);
+    this.changed();
+  }
+
+  /** Whether the camera moved since it was last looked at (its matrices compared). */
+  private cameraMoved(): boolean {
+    this.camera.updateMatrixWorld();
+    const a = this.camera.matrixWorld.elements;
+    const b = this.camera.projectionMatrix.elements;
+    const last = this.lastView;
+    let moved = false;
+    for (let i = 0; i < 16; i++) {
+      if (last[i] !== Math.fround(a[i]) || last[16 + i] !== Math.fround(b[i])) moved = true;
+      last[i] = a[i];
+      last[16 + i] = b[i];
+    }
+    return moved;
+  }
+
+  /**
+   * What of each tile this frame draws: elements under the setting's pixel size left out, and while the camera moves
+   * fewer until the tiles in view fit the triangle budget (cull.ts). The view's frustum culls whole tiles as before.
+   */
+  private cull(moving: boolean): void {
+    if (!this.tiles.length) return;
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(_m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    // pixels per metre at a distance of one metre (CSS pixels, as the settings are)
+    const focal = (this.host.clientHeight || 1) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    const tiles: CullTile[] = this.tiles.map((t) => ({
+      orders: t.orders,
+      distance: t.box.distanceToPoint(cam.position),
+      inView: this.frustum.intersectsBox(t.box),
+    }));
+    const c = this.culling;
+    const plan = planCull(tiles, focal, moving ? c.movingPx : c.stillPx, moving ? c.movingTriangles : 0);
+    this.tiles.forEach((t, i) => {
+      t.meshes.forEach((m, j) => {
+        m.geometry.setDrawRange(0, plan.counts[i][j]);
+      });
+    });
+    this.lastCull = { px: plan.px, triangles: plan.triangles };
   }
 
   private resize(): void {
@@ -729,6 +803,8 @@ export class Viewer {
       ids: new Array(n),
       rgb: new Uint8Array(n * 3),
       loaded: true,
+      orders: [],
+      box: new THREE.Box3(),
     };
     const hiddenNow = new Set<number>();
     for (let k = 0; k < n; k++) {
@@ -752,7 +828,12 @@ export class Viewer {
       new THREE.Vector3(tb[0], tb[1], tb[2]).sub(new THREE.Vector3(...t.origin)).divideScalar(size),
       new THREE.Vector3(tb[3], tb[4], tb[5]).sub(new THREE.Vector3(...t.origin)).divideScalar(size),
     );
-    for (const g of t.groups) {
+    tile.box.set(new THREE.Vector3(tb[0], tb[1], tb[2]).add(d), new THREE.Vector3(tb[3], tb[4], tb[5]).add(d));
+    const diagonal = (b: Float32Array) => Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+    for (const [gi, g] of t.groups.entries()) {
+      // the group's elements in index order (the tile has them largest first)
+      const own = t.parts.filter((p) => p.group === gi).sort((a, b) => a.i0 - b.i0);
+      tile.orders.push(sizeOrder(own.map((p) => ({ i0: p.i0, in: p.in, size: diagonal(p.bbox) }))));
       const geom = new THREE.BufferGeometry();
       geom.setAttribute("position", new THREE.BufferAttribute(g.positions, 4, true));
       geom.setAttribute("normal", new THREE.BufferAttribute(g.normals, 4, true));
@@ -770,9 +851,7 @@ export class Viewer {
     }
     this.tiles.push(tile);
     this.unreleasedTiles.add(tile);
-    (this.bounds ??= new THREE.Box3()).union(
-      _box.set(new THREE.Vector3(tb[0], tb[1], tb[2]).add(d), new THREE.Vector3(tb[3], tb[4], tb[5]).add(d)),
-    );
+    (this.bounds ??= new THREE.Box3()).union(tile.box);
     this.viewCube.el.hidden = false;
     if (hiddenNow.size) this.onVisibility();
     this.changed();
@@ -1738,6 +1817,7 @@ export class Viewer {
       frameTriangles: f.triangles,
       pixelRatio: this.renderer.getPixelRatio(),
       canvas: [el.width, el.height],
+      cull: { ...this.lastCull },
     };
   }
 

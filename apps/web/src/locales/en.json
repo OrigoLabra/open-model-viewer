@@ -120,7 +120,16 @@
       "rel": "relation",
       "system": "system",
       "pset": "properties",
-      "attr": "attributes"
+      "attr": "attributes",
+      "up": "parent group",
+      "host": "via host"
+    },
+    "via": {
+      "covers": "Covers",
+      "fills": "In the opening of",
+      "nests": "Nested in",
+      "aggregates": "Part of",
+      "group": "Parent group"
     },
     "set": {
       "Attributes": "Attributes",

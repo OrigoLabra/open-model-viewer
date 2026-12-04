@@ -59,6 +59,18 @@ and the hand-written test model in `test-models/`:
   property all its systems give the same value keeps that value, different values are joined with " / " in the
   order the model assigns the systems (`06 Järjestelmän nimi`: "Tuloilma (T7) / Poistoilma (P7)"). Groups that are
   not systems work the same way. A set that a system and a group of the element both have is the element's once.
+- **Systems above systems**: a system or group can itself be in another one (a ventilation system in a building
+  services group, a product group in a product code tree). The *System* and *Group* sets name the ones above,
+  nearest first (*Part of*: "Ilmanvaihto › Kaikki"), to any depth (a loop in a model ends where it meets one already
+  named). Their own sets are shown last, marked *parent group*, and are columns of their own: never mixed with the
+  element's own system's set of the same name.
+- **Through a host**: what the element a covering covers (an insulation's pipe), the wall a door or window is in
+  (through its opening), the element a part is nested in, or the assembly a part belongs to says of it, and those
+  hosts' hosts in turn, nearest first. The index keeps only the references (element, relation, host); the host's
+  sets are looked up when the inspector or a column asks. The inspector shows each host after the element's own
+  sets, with the relations to it; the Columns menu has them as sets marked *via host*. What a host says is never
+  summed in the element's rows (an insulation's row would add its pipe's length) and never fills the element's own
+  columns. The spatial structure (storey, building, site) is not a host: select it in the tree.
 
 ## Golden runs on your own models
 
@@ -93,7 +105,7 @@ system type and system, and a SHA-256 of every element's normalised data, sorted
 differs, the test names the first elements that differ and the values that differ.
 
 The suite also checks the invariants above on each model, and that the display shows its whole index (the Columns
-menu, the inspector and the columns' values, as above). Without models it is skipped.
+menu, the inspector and the columns' values, as above), its hosts' and the systems above's sets included. Without models it is skipped.
 
 ### Another engine against the same golden
 

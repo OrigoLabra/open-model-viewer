@@ -11,12 +11,16 @@
 /// Default budget: what a large (~1 GB) MEP model peaked at in the benchmark, plus headroom, well inside an 8 GB machine.
 pub const DEFAULT_BUDGET_BYTES: u64 = 2 << 30;
 const MIB: u64 = 1 << 20;
+
+/// Edge of the cubes the geometry is grouped by into tiles (metres; IFClite's renderer groups by 32 m too). A setting:
+/// `OMV_TILE_CELL_M`. A model already in the cache keeps its tiles until the cache is cleared.
+pub const DEFAULT_CELL_M: f32 = 32.0;
 /// Fixed part we keep for IFClite's index and lookups before giving anything to threads.
 const BASE_BYTES: u64 = 768 * MIB;
 /// What one meshing thread costs at peak (its chunk of meshes plus CSG scratch).
 const PER_THREAD_BYTES: u64 = 160 * MIB;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Budget {
     pub bytes: u64,
     pub threads: usize,
@@ -25,6 +29,10 @@ pub struct Budget {
     pub shard_bytes: usize,
     /// Finished shards that may wait for the writer before meshing blocks.
     pub queue: usize,
+    /// Edge of the cubes tiles are grouped by (metres).
+    pub cell_m: f32,
+    /// Bytes of meshes the cubes still filling may hold (1/16 of the budget); past it the fullest goes early.
+    pub cells_bytes: usize,
 }
 
 impl Budget {
@@ -36,16 +44,25 @@ impl Budget {
         // The queue is at most 1/16 of the budget.
         let queue = ((bytes / 16) / shard_bytes as u64).clamp(2, 32) as usize;
         let chunk = if bytes >= 1 << 30 { 256 } else { 96 };
-        Self { bytes, threads, chunk, shard_bytes, queue }
+        let cells_bytes = (bytes / 16).max(shard_bytes as u64) as usize;
+        Self { bytes, threads, chunk, shard_bytes, queue, cell_m: DEFAULT_CELL_M, cells_bytes }
     }
 
-    /// From `OMV_NATIVE_MEMORY_MB` when set, else [`DEFAULT_BUDGET_BYTES`].
+    /// From `OMV_NATIVE_MEMORY_MB` when set, else [`DEFAULT_BUDGET_BYTES`]; the cube edge from `OMV_TILE_CELL_M`,
+    /// else [`DEFAULT_CELL_M`].
     pub fn from_env() -> Self {
         let bytes = std::env::var("OMV_NATIVE_MEMORY_MB")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .map_or(DEFAULT_BUDGET_BYTES, |mb| mb * MIB);
-        Self::new(bytes, std::thread::available_parallelism().map_or(4, |n| n.get()))
+        let mut b = Self::new(bytes, std::thread::available_parallelism().map_or(4, |n| n.get()));
+        if let Some(cell) = std::env::var("OMV_TILE_CELL_M").ok().and_then(|v| v.parse::<f32>().ok())
+            && cell.is_finite()
+            && cell > 0.0
+        {
+            b.cell_m = cell;
+        }
+        b
     }
 }
 

@@ -24,7 +24,7 @@ export function storeAggregate(choices: Readonly<Record<string, Agg>>): StoredAg
   const columns: AggregateChoice[] = [];
   for (const [k, as] of Object.entries(choices)) {
     const p = parsePropKey(k);
-    if (p && (as === "sum" || as === "value")) columns.push({ set: p.set, property: p.prop, as });
+    if (p && !p.via && (as === "sum" || as === "value")) columns.push({ set: p.set, property: p.prop, as });
   }
   columns.sort((a, b) => a.set.localeCompare(b.set) || a.property.localeCompare(b.property));
   return { version: AGGREGATE_VERSION, columns };

@@ -322,9 +322,9 @@ Rakentaminen tehdään yhdessä sessiossa (isojen mallien 3D, haara `claude/big-
 | Muisti sivulla | Normaalit ja värit tavuina, 16-bittiset indeksit, vapautus kun näytönohjain on saanut ne; natiivi-indeksi puretaan workerissa | Tehty (`f26b94f`, mainissa) |
 | Tiiliformaatti ja muistibudjetti | Oma tiilitiedosto, jako sijainnin mukaan, LOD ja LRU-pohja (`tile-format.ts`, `residency.ts`) | Mainissa (`25ff32a`), ei vielä kytketty näkymään |
 | Toisto ja instansointi | Toistuva geometria tunnistetaan välimuistia kirjoitettaessa ja piirretään instansseina | Web-polulla mainissa (`feea05a`); natiivipolku jonossa |
-| Sijaintiin perustuvat tiilet | Oktaalipuu; näkymän ulkopuoliset tiilet pois | Jonossa |
-| Tiivis verteksi | Kvantisoidut sijainnit (u16), oktaedrinormaalit, RGBA8 | Jonossa |
-| Kevennetyt tasot ja karsinta | LOD, alle pikselin osat pois, liikkeessä kevyempi kuva | Jonossa |
+| Sijaintiin perustuvat tiilet | Natiivivälimuistin tiilet 32 m:n kuutioista (`OMV_TILE_CELL_M`), näkymän ulkopuoliset tiilet pois | C2: mainissa |
+| Tiivis verteksi | Kvantisoidut sijainnit (u16), normaalit tavuina, väri osaa kohden; ei JS-kopioita | C1: mainissa |
+| Kevennetyt tasot ja karsinta | Alle pikselin osat pois (levossa 0,5 px, liikkeessä 2 px) ja liikkeen aikainen kolmiobudjetti; LOD myöhemmin | C2: karsinta mainissa, LOD jonossa |
 | Muistibudjetti | LRU; oletus 12 % koneen muistista, asetus, ei kovakoodattu | Jonossa |
 
 Tavoite: webview-prosessi enintään 2–2,5 Gt ja kierto vähintään 30 fps isolla mallilla. Askelten järjestystä
@@ -334,6 +334,41 @@ ratkaisevat, tehdäänkö muisti- vai piirtotyö ensin.
 Muistisession ilmoituksen mukaan (ei raporttia repossa) geometriavaiheen muisti putosi muutoksella `f26b94f` alle
 puoleen, mutta indeksin lukuvaihe vie yhä selvästi eniten. Suurin muistinkuluttaja on siis mallin indeksi ja
 taulukot, ei geometria; se on oma tehtävänsä (ks. Avoimet tehtävät).
+
+### Toistomittaus: instansoinnin (C4) ehto
+
+Päätetty 2026-12-04, koska toiston mitannut sessio on jo suljettu. Instansointi rakennetaan natiivipolulle vain,
+jos toisto on mitattu ja sitä on selvästi.
+
+- **Työkalu:** `cargo run --release -p omv-native-engine --example geometry_stats -- <malli.ifc | välimuistin kansio>`.
+  Sen `reuse`-rivi kertoo toistuvien kolmioiden osuuden kahdella avaimella:
+  - `moved_shape_key`: täsmälleen sama muoto siirrettynä;
+  - `turned_shape_key`: sama muoto kierrettynä tai peilattuna. Tämä on yläraja, joka sallii myös kierron ja peilauksen.
+- **Repossa ja raporteissa** käytetään vain generoituja malleja (`node scripts/gen-ifc.mjs <tiedosto> --mep <N>`).
+  Niiden toisto on keinotekoisen suurta, joten ne testaavat työkalun eivätkä päätä mitään.
+- **Oikeat mallit** mitataan paikallisesti samalla työkalulla. Lukuja ei kirjata repoon, commit-viesteihin eikä
+  haaraan; päätökseen merkitään vain "ylittyi" tai "ei ylittynyt".
+- **Raja:** C4 aloitetaan, jos kierron ja peilauksen sallivan toiston osuus oikean ison mallin kolmioista on
+  vähintään 30 %. Lisäksi jäykän sovituksen (SVD, toleranssi 0,5 mm) on vahvistettava, että muodot ovat todella samoja
+  eivätkä vain saman avaimen saaneita. Muuten C4 jätetään pois.
+
+### Karsinta (C2)
+
+- **Natiivivälimuisti:** jakaa elementit 32 m:n kuutioihin rajauslaatikon keskipisteen mukaan
+  (`crates/native-engine/src/cells.rs`).
+  - Täysi kuutio lähtee tiileksi heti.
+  - Kesken olevien kuutioiden muisti on rajattu (1/16 tiilibudjetista).
+  - Lopuksi vierekkäiset vajaat kuutiot pakataan yhteen Morton-järjestyksessä.
+  - Tiilen osat ovat suurimmasta pienimpään.
+- **Näkymä:**
+  - Tiili piirretään vain, jos se on näkymässä.
+  - Tiilestä piirretään vain osat, jotka näkyvät vähintään `stillPx` (0,5) pikselin kokoisina. Koska osat ovat
+    kokojärjestyksessä, tämä on yksi indeksiväli.
+  - Kameran liikkuessa raja on `movingPx` (2). Lisäksi rajaa kasvatetaan, kunnes kolmioita on enintään
+    `movingTriangles` (4 M).
+  - `settleMs` (150) ms liikkeen jälkeen piirretään kerran täysi kuva.
+- **Oletusarvot:** kaikki ovat `CULLING_DEFAULTS`-vakiossa (`packages/viewer/src/cull.ts`). Sovellus tallentaa ne
+  asetuksiin, eikä niille ole säädintä käyttöliittymässä.
 
 ### Avoimet tehtävät
 
