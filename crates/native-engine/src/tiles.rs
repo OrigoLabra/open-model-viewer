@@ -23,6 +23,24 @@ impl TileMesh {
     pub fn input_len(&self) -> usize {
         (self.positions.len() + self.normals.len() + self.indices.len()) * 4
     }
+
+    /// Its box: min x, y, z, max x, y, z.
+    pub fn bbox(&self) -> [f32; 6] {
+        let mut b = [f32::MAX, f32::MAX, f32::MAX, f32::MIN, f32::MIN, f32::MIN];
+        for p in self.positions.as_chunks::<3>().0 {
+            for k in 0..3 {
+                b[k] = b[k].min(p[k]);
+                b[k + 3] = b[k + 3].max(p[k]);
+            }
+        }
+        b
+    }
+
+    /// Its box's diagonal (metres): how large it is on the screen at a distance.
+    pub fn size(&self) -> f32 {
+        let b = self.bbox();
+        ((b[3] - b[0]).powi(2) + (b[4] - b[1]).powi(2) + (b[5] - b[2]).powi(2)).sqrt()
+    }
 }
 
 /// Collects meshes until a tile is full. A mesh larger than the target gets a tile of its own.
@@ -45,6 +63,11 @@ impl TileBuilder {
         self.meshes.len()
     }
 
+    /// The input bytes collected so far.
+    pub fn bytes(&self) -> usize {
+        self.bytes
+    }
+
     /// Adds a mesh; returns the finished tile's meshes when this one would overflow a non-empty tile.
     pub fn push(&mut self, mesh: TileMesh) -> Option<Vec<TileMesh>> {
         let add = mesh.input_len();
@@ -62,10 +85,14 @@ impl TileBuilder {
     }
 }
 
-/// The tile of some meshes (no LOD: a tile in file order mixes far-apart elements).
+/// The tile of some meshes, the largest first: the view drops a tile's elements too small to see by drawing only the
+/// first of its triangles (contribution culling as one index range, nothing per element). No LOD yet.
 pub fn encode_tile(meshes: &[TileMesh]) -> Vec<u8> {
-    let input: Vec<MeshIn> = meshes
-        .iter()
+    let mut order: Vec<(f32, &TileMesh)> = meshes.iter().map(|m| (m.size(), m)).collect();
+    order.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let input: Vec<MeshIn> = order
+        .into_iter()
+        .map(|(_, m)| m)
         .map(|m| MeshIn {
             express_id: m.express_id,
             positions: &m.positions,
@@ -148,5 +175,17 @@ mod tests {
     fn meshes_go_into_the_tile_format() {
         let t = decode(&encode_tile(&[mesh(7, 3), mesh(8, 2)])).unwrap();
         assert_eq!(t.parts.iter().map(|p| (p.express_id, p.n)).collect::<Vec<_>>(), vec![(7, 9), (8, 6)]);
+    }
+
+    #[test]
+    fn a_tile_has_its_largest_elements_first() {
+        // mesh(id, tris) grows with its triangles: written small to large, stored large to small
+        let t = decode(&encode_tile(&[mesh(1, 1), mesh(2, 5), mesh(3, 3)])).unwrap();
+        assert_eq!(t.parts.iter().map(|p| p.express_id).collect::<Vec<_>>(), vec![2, 3, 1]);
+        let i0: Vec<u32> = t.parts.iter().map(|p| p.i0).collect();
+        assert!(i0.is_sorted(), "their triangles in the same order: {i0:?}");
+        let back = decode_meshes(&encode_tile(&[mesh(1, 1), mesh(2, 5)])).unwrap();
+        assert_eq!(back[0].express_id, 2);
+        assert_eq!(back[0].indices.len(), 15);
     }
 }

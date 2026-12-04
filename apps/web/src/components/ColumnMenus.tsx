@@ -67,7 +67,7 @@ export function GroupMenu({ d, folded, onFoldAll }: { d: Dataset; folded: boolea
               />
               <span className="nm">
                 {c.label}
-                {c.set && <small> {c.set}</small>}
+                {c.set && <small> {c.via ? `${c.set} (${t(`inspector.kind.${c.via}`)})` : c.set}</small>}
               </span>
               {on && <span className="level">{at + 1}</span>}
             </label>
@@ -197,7 +197,7 @@ export function ColumnsMenu({ d }: { d: Dataset }) {
                     />
                     <span className="nm">
                       {c.label}
-                      {c.set && <small> {c.set}</small>}
+                      {c.set && <small> {c.via ? `${c.set} (${t(`inspector.kind.${c.via}`)})` : c.set}</small>}
                     </span>
                     {c.unit && <span className="unit">{unitLabel(L, c.unit)}</span>}
                     <AggMark c={c} />
@@ -245,8 +245,9 @@ export function ColumnsMenu({ d }: { d: Dataset }) {
       {!catalog.length && <p className="none">{t("table.noProps")}</p>}
       {sets.map(({ s, props }) => {
         const chosen = s.props.filter((x) => p.props.includes(x.key)).length;
-        const tag =
-          s.fromGroup || s.kind === "group"
+        const tag = s.via
+          ? t(`inspector.kind.${s.via}`)
+          : s.fromGroup || s.kind === "group"
             ? t("inspector.kind.system")
             : s.kind !== "pset"
               ? t(`inspector.kind.${s.kind}`)
@@ -254,14 +255,9 @@ export function ColumnsMenu({ d }: { d: Dataset }) {
                 ? t("inspector.kind.type")
                 : "";
         return (
-          <div key={s.name} className="acc">
-            <button
-              type="button"
-              className="acc-head"
-              aria-expanded={isOpen(s.name)}
-              onClick={() => toggleOpen(s.name)}
-            >
-              {isOpen(s.name) ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <div key={s.key} className="acc">
+            <button type="button" className="acc-head" aria-expanded={isOpen(s.key)} onClick={() => toggleOpen(s.key)}>
+              {isOpen(s.key) ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               <span className="acc-title">{setName(s)}</span>
               {tag && <span className={`tag tag-${s.kind === "qto" ? "ok" : "neutral"}`}>{tag}</span>}
               {chosen > 0 && <span className="tag tag-info">{t("table.chosen", { count: chosen })}</span>}
@@ -269,7 +265,7 @@ export function ColumnsMenu({ d }: { d: Dataset }) {
                 {s.count}
               </span>
             </button>
-            {isOpen(s.name) && (
+            {isOpen(s.key) && (
               <div className="acc-body">
                 {props.map((x) => (
                   <label

@@ -718,6 +718,24 @@ button.twisty:hover {
   color: var(--muted);
   font-size: 12px;
 }
+/* a host's sets (the pipe an insulation covers): apart from the element's own */
+.insp-host .insp-head {
+  border-top: 2px solid var(--line);
+}
+.insp-title.link {
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  font-size: 14px;
+  cursor: pointer;
+}
+.insp-title.link:hover {
+  text-decoration: underline;
+}
 .set {
   border-bottom: 1px solid var(--line);
 }

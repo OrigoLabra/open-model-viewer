@@ -2,9 +2,10 @@
 // distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! One geometry run: IFClite's native pipeline (`ifc_lite_processing::process`) over the mmapped file, in a worker
-//! pool sized by the [`Budget`], with every batch packed into geometry tiles (crate::tiles) that a writer thread puts
-//! in the [`GeometryCache`]. Nothing is kept: a batch lives until it is packed, a tile until it is on disk. The queue
-//! to the writer is bounded, so a slow disk slows meshing down instead of filling memory. The page reads finished
+//! pool sized by the [`Budget`], with every batch packed into geometry tiles (crate::tiles) by where it is
+//! (crate::cells), which a writer thread puts in the [`GeometryCache`]. Nothing is kept but the cubes still filling
+//! (capped by the budget): a tile lives until it is on disk. The queue to the writer is bounded, so a slow disk slows
+//! meshing down instead of filling memory. The page reads finished
 //! tiles from disk at its own pace (IFClite's pull protocol), so it can never be flooded either.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -20,7 +21,8 @@ use serde::Serialize;
 
 use crate::budget::Budget;
 use crate::cache::{GeometryCache, Manifest};
-use crate::tiles::{TileBuilder, TileMesh, encode_tile};
+use crate::cells::CellTiler;
+use crate::tiles::{TileMesh, encode_tile};
 
 /// What `get_native_geometry_cache_stream_status` reports while a run writes tiles (the shape of IFClite's
 /// `NativeGeometryCacheStreamStatus`: its "shards" are our tiles).
@@ -107,7 +109,7 @@ pub fn bake(mesh: &MeshData) -> Option<TileMesh> {
 type Finished = (u32, Vec<u8>, u64);
 
 struct CacheSink<'a> {
-    builder: TileBuilder,
+    tiler: CellTiler,
     tx: SyncSender<Finished>,
     cancel: &'a AtomicBool,
     status: &'a StreamStatus,
@@ -152,10 +154,10 @@ impl ProcessingSink for CacheSink<'_> {
             self.meshes += 1;
             self.vertices += (mesh.positions.len() / 3) as u64;
             self.triangles += (mesh.indices.len() / 3) as u64;
-            if let Some(full) = self.builder.push(mesh) {
-                // the mesh just pushed waits for the next tile
-                let processed = self.meshes - self.builder.len() as u64;
-                self.send(full, processed);
+            for tile in self.tiler.push(mesh) {
+                // meshes still in a cube that is filling are not in any tile yet
+                let processed = self.meshes - self.tiler.held_meshes() as u64;
+                self.send(tile, processed);
             }
         }
     }
@@ -236,7 +238,7 @@ fn run(
             }
         });
         let mut sink = CacheSink {
-            builder: TileBuilder::new(budget.shard_bytes),
+            tiler: CellTiler::new(budget.cell_m, budget.shard_bytes, budget.cells_bytes),
             tx,
             cancel: &cancel,
             status,
@@ -257,9 +259,11 @@ fn run(
             .features(Features::default().properties(false).presentation_layers(false))
             .cancel(cancel.clone());
         let result = pool.install(|| process(bytes, &request, &mut sink));
-        let rest = sink.builder.take();
+        let tiler = std::mem::replace(&mut sink.tiler, CellTiler::new(1.0, 1, 1));
         let processed = sink.meshes;
-        sink.send(rest, processed);
+        for tile in tiler.finish() {
+            sink.send(tile, processed);
+        }
         let stats =
             (sink.meshes, sink.vertices, sink.triangles, sink.next_shard, sink.first_chunk_ms, sink.origin_shift);
         drop(sink); // drops the sender: the writer drains the queue and ends
@@ -291,7 +295,7 @@ fn run(
         origin_shift,
     };
     let manifest = Manifest {
-        version: 2,
+        version: 3,
         total_meshes: meshes,
         total_vertices: vertices,
         total_triangles: triangles,

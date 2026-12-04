@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Bumped when the tile content for the same input changes (our baking, IFClite's version), so old entries miss.
-pub const CACHE_FORMAT: &str = "omv-native-2/ifc-lite-31.3.0";
+pub const CACHE_FORMAT: &str = "omv-native-3/ifc-lite-31.3.0";
 const SAMPLE: u64 = 1 << 20;
 pub const MANIFEST: &str = "manifest.json";
 

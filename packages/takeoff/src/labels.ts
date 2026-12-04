@@ -12,6 +12,8 @@ export interface Labels {
   empty: string;
   yes: string;
   no: string;
+  /** A column of what others say of the element: its hosts', the systems and groups above its own. */
+  via: { host: string; up: string };
   wallsComputed: string;
   /** Excel sheet name when the table has none. */
   sheet: string;
@@ -32,6 +34,7 @@ export const LABELS: Record<Lang, Labels> = {
     empty: "(empty)",
     yes: "Yes",
     no: "No",
+    via: { host: "via host", up: "parent group" },
     wallsComputed: "walls = perimeter × height",
     sheet: "Table",
     csvSep: ",",
@@ -134,6 +137,7 @@ export const LABELS: Record<Lang, Labels> = {
     empty: "(tyhjä)",
     yes: "Kyllä",
     no: "Ei",
+    via: { host: "isännän kautta", up: "ylempi ryhmä" },
     wallsComputed: "seinät = piiri × korkeus",
     sheet: "Taulukko",
     csvSep: ";",

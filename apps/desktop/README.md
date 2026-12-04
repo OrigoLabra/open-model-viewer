@@ -218,6 +218,12 @@ could keep, so the geometry goes to disk and the page takes it a piece at a time
   (`native_pick`: the page sends the elements whose box the ray meets, Rust tries their triangles on the tiles on
   disk); a tile is read again when the GPU drops the view. The model's frame offset is in the stats and manifest
   (`originShift`) for lining up federated models.
+- **Tiles follow space, not the file.** Elements go to 32 m cubes by their box's centre
+  (`crates/native-engine/src/cells.rs`; `OMV_TILE_CELL_M` sets the size). A full cube is written as a tile at once.
+  The cubes still filling are held up to 1/16 of the memory budget. At the end, neighbouring part-filled cubes are
+  packed together in Morton order. A tile's elements are largest first, so the view can drop a tile that is out of
+  sight and stop a tile's draw at the elements too small to see. A new cell size applies to models meshed after
+  **File → Clear Geometry Cache**.
 - **Back-pressure both ways.** Rust meshes into a bounded queue that a writer thread drains to disk, so a slow disk
   slows meshing, not memory. The page pulls tiles one by one when it wants the next, so it is never flooded.
 - **Memory budget:** `OMV_NATIVE_MEMORY_MB` (default 2048) sets worker threads, chunk and tile size and the queue

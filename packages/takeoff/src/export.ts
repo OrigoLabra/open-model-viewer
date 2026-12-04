@@ -9,9 +9,10 @@ import { type SheetRow, xlsx } from "./xlsx.ts";
 const plain = (v: Cell, c: Col, L: Labels) =>
   v == null || v === "" ? "" : typeof v === "number" ? v.toFixed(c.digits ?? 2).replace(".", L.decimal) : String(v);
 
-/** A column's heading: its set (for a property column), its name and its unit. */
+/** A column's heading: its set (for a property column, and whose it is when not the element's), its name and its
+ *  unit. */
 export const heading = (c: Col, L: Labels) =>
-  `${c.set && c.set !== "Attributes" ? `${c.set}: ` : ""}${c.label}${c.unit ? ` ${unitLabel(L, c.unit)}` : ""}`;
+  `${c.set && c.set !== "Attributes" ? `${c.set}${c.via ? ` (${L.via[c.via]})` : ""}: ` : ""}${c.label}${c.unit ? ` ${unitLabel(L, c.unit)}` : ""}`;
 
 const groupValue = (v: string, L: Labels) => (v === EMPTY ? L.empty : v);
 

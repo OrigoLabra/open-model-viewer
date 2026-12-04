@@ -275,6 +275,17 @@ async function clearSelection(page: Page) {
   await expect(page.getByTestId("inspector")).not.toContainText(WALL_1);
 }
 
+/** Waits until the 3D view stops changing (the camera's damping has settled), however fast the machine draws. */
+async function settled(page: Page) {
+  let prev: Buffer | undefined;
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(150);
+    const shot = await page.getByTestId("viewer").screenshot();
+    if (prev?.equals(shot)) return;
+    prev = shot;
+  }
+}
+
 /** A click there picks Wall 1. */
 async function expectPicksWall(page: Page, at: { x: number; y: number }) {
   await page.mouse.click(at.x, at.y);
@@ -499,7 +510,7 @@ test("the wheel zooms toward the cursor and stops at the surface; turning is abo
   // forty notches in over the wall: the camera comes close but never passes through it
   await page.mouse.move(centre.x, centre.y);
   for (let i = 0; i < 40; i++) await page.mouse.wheel(0, -100);
-  await page.waitForTimeout(200);
+  await settled(page);
   await expectPicksWall(page, centre);
 
   // the wall far from the view's centre: zoomed out over it, then panned aside (a pan follows the pointer)
@@ -510,7 +521,7 @@ test("the wheel zooms toward the cursor and stops at the surface; turning is abo
   await page.mouse.down({ button: "right" });
   for (let i = 1; i <= 10; i++) await page.mouse.move(c.x + i * 25, c.y);
   await page.mouse.up({ button: "right" });
-  await page.waitForTimeout(800); // the pan's damping settles
+  await settled(page); // the pan's damping settles
   await expectPicksWall(page, off);
   await clearSelection(page);
   // a drag from there turns the view about that point of the wall, so it stays under the pointer (turned about the
@@ -519,7 +530,7 @@ test("the wheel zooms toward the cursor and stops at the surface; turning is abo
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(off.x + i * 10, off.y + i * 4);
   await page.mouse.up();
-  await page.waitForTimeout(600); // the turn's damping settles
+  await settled(page); // the turn's damping settles
   await expectPicksWall(page, off);
 });
 

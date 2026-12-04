@@ -37,8 +37,10 @@ export function Viewport() {
       hiddenClasses: ["IfcSpace"],
       forceWebGL,
       debug: viewerDebug.current, // ?omvBench only
+      culling: useUi.getState().culling,
     });
     session.attach(v);
+    const unCulling = useUi.subscribe((s, prev) => s.culling !== prev.culling && v.setCulling(s.culling));
     const dbl = (e: MouseEvent) => {
       if (e.target !== v.renderer.domElement) return; // the canvas (made anew if the GPU drops it), not the view cube
       void v.pickAt(e.clientX, e.clientY).then((id) => {
@@ -49,6 +51,7 @@ export function Viewport() {
     el.addEventListener("dblclick", dbl);
     return () => {
       el.removeEventListener("dblclick", dbl);
+      unCulling();
       if (session.viewer === v) session.viewer = null;
       v.dispose();
     };
