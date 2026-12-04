@@ -1031,7 +1031,14 @@ impl<'a> Reader<'a> {
             let from_type = !self.material_of.contains_key(&id);
             own.push(self.shared(Key::Mat(mat, from_type), |r| {
                 let props = r.material(mat);
-                Set { name: r.s("Material"), kind: K_MATERIAL, from_type, from_group: false, up: 0, props: r.pool(props) }
+                Set {
+                    name: r.s("Material"),
+                    kind: K_MATERIAL,
+                    from_type,
+                    from_group: false,
+                    up: 0,
+                    props: r.pool(props),
+                }
             }));
         }
         let mut cls2 = self.class_of.get(&id).cloned().unwrap_or_default();
@@ -1043,7 +1050,14 @@ impl<'a> Reader<'a> {
             let c = cls2.clone();
             own.push(self.shared(Key::Cls(cls2, from_type), |r| {
                 let props = r.classification(&c);
-                Set { name: r.s("Classification"), kind: K_CLASS, from_type, from_group: false, up: 0, props: r.pool(props) }
+                Set {
+                    name: r.s("Classification"),
+                    kind: K_CLASS,
+                    from_type,
+                    from_group: false,
+                    up: 0,
+                    props: r.pool(props),
+                }
             }));
         }
         for (kind, gs) in [(K_SYSTEM, &systems), (K_GROUP, &others)] {
@@ -1302,7 +1316,14 @@ impl<'a> Reader<'a> {
                     });
                 }
                 let first = &sets[0];
-                Set { name: first.name, kind: first.kind, from_type: false, from_group: true, up: 0, props: r.pool(props) }
+                Set {
+                    name: first.name,
+                    kind: first.kind,
+                    from_type: false,
+                    from_group: true,
+                    up: 0,
+                    props: r.pool(props),
+                }
             });
             out.push(i);
         }
@@ -1339,7 +1360,12 @@ impl<'a> Reader<'a> {
         for (a, d) in self.ancestors(gs) {
             for (def, _) in self.defs.get(&a).cloned().unwrap_or_default() {
                 let Some(ps) = self.read_set(def) else { continue };
-                let i = self.shared(Key::Up(d, def), |_| Set { from_type: false, from_group: true, up: d, ..(*ps).clone() });
+                let i = self.shared(Key::Up(d, def), |_| Set {
+                    from_type: false,
+                    from_group: true,
+                    up: d,
+                    ..(*ps).clone()
+                });
                 if !out.contains(&i) {
                     out.push(i);
                 }
