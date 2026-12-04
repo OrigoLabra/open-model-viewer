@@ -1,0 +1,75 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* The project palette on the VitePress theme: one blue accent, neutral greys, no teal or green.
+ * Source of truth: packages/theme/theme.css (web-mvp branch, commit 3c853e0). The values are copied here until that
+ * branch is merged; then this file imports it and maps the --vp-* variables to var(--accent) etc.
+ * Keep the two in sync – docs/DOKUMENTAATIO.md section 13. */
+:root {
+  --omv-accent: #1a5dcc;
+  --omv-accent-strong: #154ba8;
+  --omv-accent-soft: #e8f0fd;
+  --omv-accent-text: #ffffff;
+  --omv-text: #1a1f29;
+  --omv-text-2: #4a5363;
+  --omv-muted: #676f7d;
+  --omv-surface: #ffffff;
+  --omv-surface-2: #f7f8fa;
+  --omv-surface-3: #eceff3;
+  --omv-line: #e1e5eb;
+  --omv-line-strong: #c9cfd8;
+}
+
+.dark {
+  /* page backgrounds: --bg, --surface, --surface-2 of the app's dark theme */
+  --omv-accent: #5b9bff;
+  --omv-accent-strong: #84b4ff;
+  --omv-accent-soft: #1b2a44;
+  --omv-accent-text: #0d1626;
+  --omv-text: #e6e9ee;
+  --omv-text-2: #b3bac5;
+  --omv-muted: #8b93a1;
+  --omv-surface: #111418;
+  --omv-surface-2: #181c22;
+  --omv-surface-3: #1d2128;
+  --omv-line: #2b3039;
+  --omv-line-strong: #3a414c;
+}
+
+:root,
+.dark {
+  --vp-c-brand-1: var(--omv-accent);
+  --vp-c-brand-2: var(--omv-accent-strong);
+  --vp-c-brand-3: var(--omv-accent);
+  --vp-c-brand-soft: var(--omv-accent-soft);
+
+  /* "success" is green by default (copy confirmation, diff lines): blue here as well */
+  --vp-c-success-1: var(--omv-accent);
+  --vp-c-success-2: var(--omv-accent-strong);
+  --vp-c-success-3: var(--omv-accent);
+  --vp-c-success-soft: var(--omv-accent-soft);
+  --vp-c-green-1: var(--omv-accent);
+  --vp-c-green-2: var(--omv-accent-strong);
+  --vp-c-green-3: var(--omv-accent);
+  --vp-c-green-soft: var(--omv-accent-soft);
+
+  --vp-c-text-1: var(--omv-text);
+  --vp-c-text-2: var(--omv-text-2);
+  --vp-c-text-3: var(--omv-muted);
+
+  --vp-c-bg: var(--omv-surface);
+  --vp-c-bg-alt: var(--omv-surface-2);
+  --vp-c-bg-elv: var(--omv-surface);
+  --vp-c-bg-soft: var(--omv-surface-2);
+  --vp-c-divider: var(--omv-line);
+  --vp-c-border: var(--omv-line-strong);
+  --vp-c-gutter: var(--omv-line);
+  --vp-c-default-soft: var(--omv-surface-3);
+
+  --vp-button-brand-text: var(--omv-accent-text);
+  --vp-button-brand-hover-text: var(--omv-accent-text);
+  --vp-button-brand-active-text: var(--omv-accent-text);
+  --vp-button-brand-active-bg: var(--omv-accent-strong);
+
+  /* the hero title in one solid blue, no gradient */
+  --vp-home-hero-name-color: var(--omv-accent);
+}

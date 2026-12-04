@@ -1,0 +1,175 @@
+# Release of the app (RELEASING.md, docs/JULKAISUT.md).
+#
+# Push of a tag vX.Y.Z or vX.Y.Z-beta.N:
+#   verify   tag == app version in every file, pre-push safety check, typecheck, unit tests, e2e
+#   draft    DRAFT GitHub Release with bilingual notes from CHANGELOG.md (pre-release for -beta.N / -rc.N)
+#   desktop  installers (.msi first), update files (latest.json, when the signing key is set) and SHA256SUMS.txt into
+#            that draft (release-desktop.yml)
+# Publishing the draft by hand (the human go/no-go after the smoke test):
+#   web      docs site + web app from the same tag to Cloudflare Pages (betas to the "beta" preview branch)
+#   npm      library packages to npm; OFF until the repository variable NPM_PUBLISH is "true"
+#
+# Settings used (none needed for a desktop-only release):
+#   vars.WEB_URL                                  site address for the release notes (lines dropped when unset)
+#   vars.CLOUDFLARE_PAGES_PROJECT, secrets.CLOUDFLARE_API_TOKEN, secrets.CLOUDFLARE_ACCOUNT_ID   web deploy
+#   vars.NPM_PUBLISH = "true" + npm trusted publishing (OIDC) set up per package on npmjs.com     npm publish
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Tag matches the app version everywhere
+        id: version
+        run: |
+          node scripts/app-version.mjs check --tag "$GITHUB_REF_NAME"
+          version=${GITHUB_REF_NAME#v}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - name: No pending changesets (run `pnpm release:version` before tagging)
+        run: node scripts/app-version.mjs pending
+      - run: pnpm install --frozen-lockfile
+      # Pre-push safety check (secrets, customer material, licences). Built separately; required once it exists.
+      - name: Publish safety check
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.['check:publish'] ? 0 : 1)"; then
+            pnpm check:publish
+          else
+            echo "::warning::pnpm check:publish not in this repository yet: run the leak audit by hand (docs/JULKAISUT.md)"
+          fi
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: End-to-end tests
+        if: hashFiles('apps/web/playwright.config.ts') != ''
+        run: |
+          pnpm --filter @open-model-viewer/web exec playwright install --with-deps chromium
+          pnpm test:e2e
+
+  draft:
+    name: Draft GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OMV_WEB_URL: ${{ vars.WEB_URL }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          node scripts/app-version.mjs notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          # a re-run (deleted tag pushed again) updates the existing draft instead of making a second one
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -n1)
+          body=$(jq -n --rawfile body "$RUNNER_TEMP/notes.md" --arg tag "$GITHUB_REF_NAME" --arg name "Open Model Viewer $VERSION" \
+            --argjson pre "$PRERELEASE" '{tag_name: $tag, name: $name, body: $body, draft: true, prerelease: $pre}')
+          if [ -z "$id" ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id <<<"$body")
+          else
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --input - --jq .id <<<"$body"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop
+    needs: [verify, draft]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-desktop.yml
+    with:
+      release_id: ${{ needs.draft.outputs.release_id }}
+      prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
+    secrets: inherit
+
+  web:
+    name: Web + docs to Cloudflare Pages
+    if: github.event_name == 'release' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/app-version.mjs check --tag "${{ github.event.release.tag_name }}"
+      # One origin (docs/DOKUMENTAATIO.md §8): docs site at /, the app at /app/. The app's _headers (COOP/COEP for
+      # multithreaded WASM) are re-rooted under /app/ and appended to the docs site's own rules.
+      - name: Build and assemble the site
+        run: |
+          pnpm docs:build
+          pnpm build
+          mkdir site
+          cp -R apps/docs/.vitepress/dist/. site/
+          cp -R apps/web/dist site/app
+          rm -f site/app/_headers
+          { echo; sed -E 's#^/#/app/#' apps/web/public/_headers; } >> site/_headers
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # stable → production branch; beta → preview alias beta.<project>.pages.dev
+          command: pages deploy site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=${{ github.event.release.prerelease && 'beta' || 'main' }} --commit-hash=${{ github.sha }}
+
+  npm:
+    name: Libraries to npm
+    # OFF until decided (docs/JULKAISUT.md §8): set the repository variable NPM_PUBLISH to "true".
+    if: github.event_name == 'release' && vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write # push the per-package tags (@open-model-viewer/core@X.Y.Z)
+      id-token: write # npm trusted publishing + provenance, no NPM_TOKEN
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g npm@latest # trusted publishing needs npm >= 11.5
+      - run: pnpm -r --filter "./packages/*" --if-present build
+      # Publishes every package whose version is not on npm yet; in Changesets pre mode under the "beta" dist-tag.
+      - run: pnpm changeset publish
+        env:
+          NPM_CONFIG_PROVENANCE: "true"
+      - name: Push the package tags
+        run: |
+          tags=$(git tag --points-at HEAD | grep '^@open-model-viewer/' || true)
+          [ -z "$tags" ] || git push origin $tags

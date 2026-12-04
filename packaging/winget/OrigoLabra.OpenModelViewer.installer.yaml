@@ -1,0 +1,18 @@
+# TEMPLATE, not published. Fill the {{…}} placeholders and submit to microsoft/winget-pkgs: see packaging/README.md.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: OrigoLabra.OpenModelViewer
+PackageVersion: "{{VERSION}}"
+InstallerLocale: en-US
+MinimumOSVersion: 10.0.17763.0
+InstallerType: wix
+Scope: machine
+UpgradeBehavior: install
+FileExtensions:
+  - ifc
+ReleaseDate: "{{RELEASE_DATE}}"
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/OrigoLabra/open-model-viewer/releases/download/v{{VERSION}}/Open.Model.Viewer_{{VERSION}}_x64_en-US.msi
+    InstallerSha256: "{{SHA256_MSI}}"
+ManifestType: installer
+ManifestVersion: 1.10.0

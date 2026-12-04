@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-native-geometry-tile"
+description = "Enables the native_geometry_tile command without any pre-configured scope."
+commands.allow = ["native_geometry_tile"]
+
+[[permission]]
+identifier = "deny-native-geometry-tile"
+description = "Denies the native_geometry_tile command without any pre-configured scope."
+commands.deny = ["native_geometry_tile"]

@@ -1,0 +1,17 @@
+{
+  "name": "@open-model-viewer/desktop-bridge",
+  "version": "0.1.0",
+  "description": "The web UI's link to the desktop shell: open requests, reading opened models, recent files, and the native IFClite engine.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@open-model-viewer/core": "workspace:^",
+    "@tauri-apps/api": "^2.9.0"
+  }
+}

@@ -1,0 +1,10 @@
+# Example of the LOCAL confidential-names denylist for `pnpm check:publish`.
+# Do NOT fill in this file and do NOT commit a filled-in copy: the terms themselves are confidential.
+# Copy it to one of these (both are outside the repository's tracked files):
+#   .git/info/publish-denylist.txt            (this clone only)
+#   ~/.config/open-model-viewer/denylist.txt   (all clones)
+# In CI, put the same lines into the OMV_PUBLISH_DENYLIST repository secret.
+#
+# One term per line, matched case-insensitively as a substring in file contents, file paths, commit messages and
+# author names. Lines starting with # are comments; terms shorter than 3 characters are ignored.
+# /regex/flags is a regular expression. The report never prints a term, only its file and line number.

@@ -1,0 +1,13 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+[package]
+name = "omv-tiles"
+version = "0.1.0"
+description = "The geometry tiles of the desktop cache: quantised vertices, spatial split, index-only LOD, instances"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]

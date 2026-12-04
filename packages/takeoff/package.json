@@ -1,0 +1,20 @@
+{
+  "name": "@open-model-viewer/takeoff",
+  "version": "0.1.0",
+  "description": "Information takeoff: tables of a model's rooms and elements, grouping with sums, Excel and CSV export.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@open-model-viewer/core": "workspace:^",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "@open-model-viewer/engine-ifclite": "workspace:^"
+  }
+}

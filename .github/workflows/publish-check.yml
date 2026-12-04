@@ -1,0 +1,38 @@
+# Publish check on every push and pull request: secrets, customer material, confidential names and licences
+# (scripts/check-publish.mjs, the same check the pre-push hook runs). Scans the whole history.
+name: publish-check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Nothing leaks, licences OK
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      # dependencies are needed only to read their licences; the check itself makes no network requests
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo fetch --locked
+      - run: pnpm vitest run scripts/test
+      - run: pnpm check:publish --strict --history all
+        env:
+          # confidential names, one per line (repository secret; not available to pull requests from forks)
+          OMV_PUBLISH_DENYLIST: ${{ secrets.OMV_PUBLISH_DENYLIST }}

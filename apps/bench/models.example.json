@@ -1,0 +1,7 @@
+{
+  "$comment": "Copy to models.local.json (git-ignored) and point the keys at IFC files on this machine. Never commit customer models.",
+  "sample": "../../test-models/omv-sample.ifc",
+  "ark": "/path/to/architecture.ifc",
+  "lvi": "/path/to/hvac.ifc",
+  "sahko": "/path/to/electrical.ifc"
+}

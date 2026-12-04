@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-native-clear-cache"
+description = "Enables the native_clear_cache command without any pre-configured scope."
+commands.allow = ["native_clear_cache"]
+
+[[permission]]
+identifier = "deny-native-clear-cache"
+description = "Denies the native_clear_cache command without any pre-configured scope."
+commands.deny = ["native_clear_cache"]

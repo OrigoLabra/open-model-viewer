@@ -1,0 +1,30 @@
+{
+  "name": "@open-model-viewer/bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser benchmark of IFC engines: web-ifc + three.js, That Open Fragments, IFClite. Speed, memory, frame rate and model quality, one or many models at once.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "dev": "node scripts/vendor.mjs && vite",
+    "build": "node scripts/vendor.mjs && vite build",
+    "bench": "node scripts/run.mjs",
+    "bench:desktop": "node scripts/run-desktop.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ifc-lite/geometry": "^9.1.0",
+    "@ifc-lite/parser": "^11.4.0",
+    "@ifc-lite/renderer": "^8.0.1",
+    "@thatopen/fragments": "3.6.1",
+    "three": "0.187.0",
+    "web-ifc": "0.0.81"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "@webgpu/types": "^0.1.74",
+    "playwright": "^1.65.2",
+    "vite": "^8.4.1"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@open-model-viewer/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open Model Viewer for macOS, Windows and Linux: the web UI in a Tauri 2 shell, no network access.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:web": "pnpm --filter @open-model-viewer/web build && node scripts/prepare-web.mjs",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

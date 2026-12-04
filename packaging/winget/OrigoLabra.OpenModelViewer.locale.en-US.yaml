@@ -1,0 +1,21 @@
+# TEMPLATE, not published. Fill the {{…}} placeholders and submit to microsoft/winget-pkgs: see packaging/README.md.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: OrigoLabra.OpenModelViewer
+PackageVersion: "{{VERSION}}"
+PackageLocale: en-US
+Publisher: OrigoLabra
+PublisherUrl: https://github.com/OrigoLabra
+PackageName: Open Model Viewer
+PackageUrl: https://github.com/OrigoLabra/open-model-viewer
+License: MPL-2.0
+LicenseUrl: https://github.com/OrigoLabra/open-model-viewer/blob/main/LICENSE
+ShortDescription: Open-source IFC viewer with information takeoff. Models stay on your computer.
+Description: Open Model Viewer opens IFC building models and lists rooms, elements and quantities, with CSV and Excel export. It connects to the network only when you choose Check for Updates.
+Tags:
+  - ifc
+  - bim
+  - viewer
+  - takeoff
+ReleaseNotesUrl: https://github.com/OrigoLabra/open-model-viewer/releases/tag/v{{VERSION}}
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

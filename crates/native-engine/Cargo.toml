@@ -1,0 +1,29 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+# distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+[package]
+name = "omv-native-engine"
+version = "0.1.0"
+description = "Native IFClite engine for the desktop app: mmapped IFC, geometry streamed into an on-disk shard cache, lazy properties"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+# IFClite's Rust core (github.com/LTplus-AG/ifc-lite, MPL-2.0). Pinned exactly: the shard format and the host contract
+# are read from this version's source; bump together with the `@ifc-lite/*` npm packages and re-run the tests.
+ifc-lite-core = "=31.3.0"
+ifc-lite-processing = { version = "=31.3.0", default-features = false }
+memmap2 = "0.9"
+omv-tiles = { path = "../tiles" }
+rayon = "1.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

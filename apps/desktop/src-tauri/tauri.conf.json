@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Open Model Viewer",
+  "mainBinaryName": "open-model-viewer",
+  "version": "../package.json",
+  "identifier": "io.github.origolabra.openmodelviewer",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @open-model-viewer/web dev --strictPort",
+    "devUrl": "http://localhost:5190",
+    "beforeBuildCommand": "pnpm run build:web",
+    "frontendDist": "../web-dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Open Model Viewer",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 500,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data: ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'",
+      "freezePrototype": false,
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp",
+        "X-Content-Type-Options": "nosniff",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "msi", "nsis", "appimage", "deb"],
+    "createUpdaterArtifacts": false,
+    "publisher": "OrigoLabra",
+    "copyright": "Open Model Viewer contributors, MPL-2.0",
+    "license": "MPL-2.0",
+    "homepage": "https://github.com/OrigoLabra/open-model-viewer",
+    "category": "Productivity",
+    "shortDescription": "Open-source IFC viewer with information takeoff",
+    "longDescription": "Open Model Viewer opens IFC building models and lists rooms, elements and quantities. Models stay on your computer: the app connects to the network only when you choose Check for Updates.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "fileAssociations": [
+      {
+        "ext": ["ifc", "IFC"],
+        "name": "IFC model",
+        "description": "Industry Foundation Classes building model",
+        "role": "Viewer",
+        "mimeType": "application/x-step"
+      }
+    ],
+    "macOS": { "minimumSystemVersion": "11.0" },
+    "windows": {
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": { "installerHooks": "windows/hooks.nsh" },
+      "wix": { "fragmentPaths": ["windows/webview2.wxs"], "componentRefs": ["OmvWebView2Check"] }
+    },
+    "linux": { "deb": { "section": "graphics" } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyRDhCQzQzNEVBMzFGRkIKUldUN0g2Tk9RN3pZRW5WR1p5MTVSeERxSkVrU1lmL2xpODJDWnp0OUdOQXVaaUROYzJqNE85bXoK",
+      "endpoints": ["https://github.com/OrigoLabra/open-model-viewer/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

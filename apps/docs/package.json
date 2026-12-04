@@ -1,0 +1,27 @@
+{
+  "name": "@open-model-viewer/docs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open Model Viewer website: landing page, user guide (en, fi), library guides and the API reference.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "api": "typedoc",
+    "dev": "typedoc && vitepress dev",
+    "build": "typedoc && vitepress build && node scripts/check-dist.mjs",
+    "preview": "vitepress preview",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@open-model-viewer/core": "workspace:^",
+    "@open-model-viewer/engine-ifclite": "workspace:^",
+    "@open-model-viewer/takeoff": "workspace:^"
+  },
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typedoc-vitepress-theme": "1.1.4",
+    "typescript": "6.0.3",
+    "vitepress": "1.6.4"
+  }
+}

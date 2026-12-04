@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-native-storeys"
+description = "Enables the native_storeys command without any pre-configured scope."
+commands.allow = ["native_storeys"]
+
+[[permission]]
+identifier = "deny-native-storeys"
+description = "Denies the native_storeys command without any pre-configured scope."
+commands.deny = ["native_storeys"]

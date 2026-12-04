@@ -1,0 +1,693 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// The open model outside React: the 3D view, the model index, the tables, the selection and visibility. Components
+// read from here and re-render on the store's counters; nothing large is ever copied into React state.
+import {
+  type Engine,
+  ModelIndex,
+  type ModelIndexData,
+  mergeIndexes,
+  type OpenMode,
+  offsetIndex,
+  openWarning,
+  SPATIAL,
+  slotOf,
+} from "@open-model-viewer/core";
+import type { NativeEngine, NativeModel, OpenRequest } from "@open-model-viewer/desktop-bridge";
+import { GeometryStreamer, readIndexInWorker } from "@open-model-viewer/engine-ifclite";
+import {
+  type Agg,
+  activeFilters,
+  type CatalogSet,
+  type ColFilter,
+  catalogOf,
+  type Dataset,
+  elementsDataset,
+  type Filters,
+  filterRows,
+  GROUP_SORT,
+  type Group,
+  groupingAfter,
+  LABELS,
+  type Row,
+  roomsDataset,
+  setPropCols,
+  viewOf,
+  withFilter,
+} from "@open-model-viewer/takeoff";
+import type { TileSource, Viewer } from "@open-model-viewer/viewer";
+import { t } from "./i18n/index.ts";
+import { type ColPrefs, openSettings, type Selection, type Stage, setUi, toast, ui, useUi } from "./store.ts";
+
+/** An open model: its slot (its elements' ids are slot × ID_STRIDE + express id) and its index, ids in its slot. */
+interface OpenModel {
+  slot: number;
+  name: string;
+  size: number;
+  data: ModelIndexData;
+  seconds: number;
+}
+
+/** The index of a model whose properties were not read: its file name in the tree, nothing else. */
+const noIndex = (name: string): ModelIndexData => ({
+  version: 1,
+  schema: "",
+  tree: { id: 0, type: "IfcProject", name, children: [] },
+  sets: [],
+  elements: [],
+  elevations: {},
+});
+
+class Session {
+  viewer: Viewer | null = null;
+  index: ModelIndex | null = null;
+  datasets: Dataset[] = [];
+  /** The models' elements (not their spatial containers), in the models' order. */
+  elementIds: number[] = [];
+  /** Class → its elements (spatial containers included). */
+  byClass = new Map<string, number[]>();
+  fileName = "";
+  /** The table's groups as last shown, by path (the inspector shows a selected group's sums). */
+  groups = new Map<string, Group>();
+  private models: OpenModel[] = [];
+  private catalogs = new Map<string, CatalogSet[]>();
+  private abort: AbortController | null = null;
+  private geometry = new GeometryStreamer();
+  /** Models opened by the desktop app's native engine, by slot (closed in Rust with them). */
+  private native = new Map<number, NativeModel>();
+  private attached!: () => void;
+  /** Resolves once a view is attached (development mode makes and drops one first: use this.viewer after it). */
+  private viewerReady = new Promise<void>((r) => {
+    this.attached = r;
+  });
+  private visFrame = 0;
+  /** Counts closeAll: a model being opened when its models were replaced or closed is not kept. */
+  private epoch = 0;
+
+  attach(v: Viewer): void {
+    this.viewer = v;
+    v.onVisibility = () => {
+      cancelAnimationFrame(this.visFrame);
+      this.visFrame = requestAnimationFrame(() => setUi({ visVersion: ui().visVersion + 1 }));
+    };
+    v.onPick = (id, add) => {
+      if (id == null) return add ? undefined : this.select({ ids: [] });
+      if (!add) return this.select({ ids: [id] });
+      const cur = ui().selection.ids;
+      this.select({ ids: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+    };
+    this.attached();
+  }
+
+  // ---------- opening ----------
+  /** The machine's memory in bytes, when known (the desktop app tells it; some browsers do): shown in the warning. */
+  memory: number | null =
+    typeof navigator !== "undefined" && "deviceMemory" in navigator
+      ? Number((navigator as { deviceMemory?: number }).deviceMemory) * 2 ** 30 || null
+      : null;
+
+  /** Opens a file in place of the open models, or (add) next to them. */
+  async openFile(f: File, add = false): Promise<void> {
+    await this.open(f.name, f.size, async () => f, add);
+  }
+
+  /** Opens a model read on demand (the desktop app's file by path: read only once the user let it in). */
+  async openLazy(name: string, size: number, read: () => Promise<Blob>, add: boolean): Promise<void> {
+    await this.open(name, size, read, add);
+  }
+
+  /** A model next to the page (?model=models/x.ifc, several separated by commas): same origin only. */
+  async openUrl(path: string, add = false): Promise<void> {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//")) return;
+    const name = decodeURIComponent(path.split("/").pop() || path);
+    setUi({ progress: { stage: "read", value: null } });
+    try {
+      const r = await fetch(path);
+      if (!r.ok) throw new Error(`${r.status}`);
+      const size = Number(r.headers.get("content-length") ?? 0);
+      // the body is read only once the size guard let the model in
+      await this.open(
+        name,
+        size,
+        () => r.blob(),
+        add,
+        () => void r.body?.cancel(),
+      );
+    } catch (e) {
+      setUi({ progress: null });
+      toast(t("file.notFound", { path, message: (e as Error).message }));
+    }
+  }
+
+  /** The open models (for the model list). */
+  openModels(): readonly { slot: number; name: string; size: number }[] {
+    return this.models;
+  }
+
+  /**
+   * Where the model goes: next to the open models or in place of them, as asked – unless the models together would be
+   * large (the user's notice threshold, @open-model-viewer/core openWarning): then the user is warned with the total
+   * size and the machine's memory and decides (next to them, in place of them, or not at all). Nothing is forbidden.
+   * Null when the user cancels.
+   */
+  private decide(name: string, size: number, add: boolean, engine: Engine): Promise<OpenMode | null> {
+    const asked: OpenMode = add && this.models.length ? "add" : "replace";
+    const w = openWarning(
+      size,
+      this.models.map((m) => m.size),
+      asked,
+      engine,
+      openSettings(),
+    );
+    if (!w) return Promise.resolve(asked);
+    return new Promise((resolve) =>
+      setUi({
+        tooLarge: {
+          name,
+          size: w.total,
+          canAdd: w.canAdd,
+          memory: this.memory,
+          answer: (a) => {
+            setUi({ tooLarge: null });
+            resolve(a === "cancel" ? null : a);
+          },
+        },
+      }),
+    );
+  }
+
+  private async open(
+    name: string,
+    size: number,
+    read: () => Promise<Blob>,
+    add: boolean,
+    skip?: () => void,
+  ): Promise<void> {
+    this.abort?.abort();
+    const abort = new AbortController();
+    this.abort = abort;
+    const signal = abort.signal;
+    let slot = -1;
+    let epoch = -1;
+    let shown = false; // all of the geometry is in the view: from here on only the properties can fail
+    const cancel = () => {
+      abort.abort();
+      skip?.();
+      setUi({ progress: null });
+    };
+    const progress = (stage: Stage, value: number | null) => {
+      if (!signal.aborted) setUi({ progress: { stage, value, cancel } });
+    };
+    const t0 = performance.now();
+    try {
+      // the warning comes before a single byte is read (when the size is known)
+      let mode = size ? await this.decide(name, size, add, "web") : null;
+      if (size && !mode) return cancel();
+      progress("read", null);
+      const blob = await read();
+      if (signal.aborted) return;
+      if (!size) mode = await this.decide(name, (size = blob.size), add, "web");
+      if (!mode) return cancel();
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (signal.aborted) return;
+      await this.viewerReady;
+      const v = this.viewer;
+      if (!v) throw new Error("No 3D view");
+      await v.ready;
+      if (mode === "replace") this.closeAll();
+      epoch = this.epoch;
+      slot = this.nextSlot();
+      // the index in its worker (a copy of the bytes) while the geometry streams into the view
+      const indexing = readIndexInWorker(bytes.slice(), { signal });
+      indexing.catch(() => {}); // awaited below; an abort must not surface as an unhandled rejection
+      progress("geometry", 0);
+      let first = true;
+      for await (const batch of this.geometry.stream(bytes, {
+        signal,
+        onProgress: (x) => progress("geometry", x * 0.9),
+      })) {
+        if (signal.aborted) break;
+        v.addMeshes(slot, batch.meshes);
+        v.addInstanced(slot, batch.instanced);
+        if (first && !this.models.length) await v.fit(); // the first model's first meshes: the camera to them at once
+        first = false;
+      }
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      shown = true;
+      progress("properties", 0.95);
+      const { index } = await indexing;
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      const seconds = (performance.now() - t0) / 1000;
+      console.info(`open-model-viewer: ${name} opened in ${Math.round(seconds * 1000)} ms`);
+      this.models.push({ slot, name, size, data: offsetIndex(index, slot), seconds });
+      this.rebuild();
+      await v.fit();
+    } catch (e) {
+      if (shown && epoch === this.epoch && !this.models.some((m) => m.slot === slot))
+        return this.keepWithoutIndex(slot, name, size, t0, e, signal.aborted);
+      if (slot >= 0 && !this.models.some((m) => m.slot === slot)) this.dropView(slot);
+      if (signal.aborted) return;
+      console.error(e);
+      toast(t("file.openFailed", { message: (e as Error).message }));
+    } finally {
+      if (this.abort === abort) {
+        this.abort = null;
+        setUi({ progress: null });
+      }
+    }
+  }
+
+  /**
+   * The desktop app's native engine (large models): Rust maps the file, meshes it into geometry tiles on disk and the
+   * view takes them a tile at a time, keeping none once the GPU has it; no bytes of the file come to the page. Then Rust reads the model index (the same data
+   * the web reader makes) while the 3D view is already in use, its progress in the status bar; the tables come when it
+   * is ready. A reopen reads both from the cache. The index is read only once all of the geometry is in the view, also
+   * from the cache: the page's memory peaks with the two together, and that peak is what a small machine runs out of.
+   */
+  async openNative(engine: NativeEngine, req: OpenRequest, add = false): Promise<void> {
+    this.abort?.abort();
+    const abort = new AbortController();
+    this.abort = abort;
+    const signal = abort.signal;
+    let slot = -1;
+    let epoch = -1;
+    let shown = false; // all of the geometry is in the view: from here on only the properties can fail
+    let model: NativeModel | null = null;
+    const cancel = () => {
+      abort.abort();
+      setUi({ progress: null, indexing: null });
+    };
+    const progress = (stage: Stage, value: number | null) => {
+      if (!signal.aborted) setUi({ progress: { stage, value, cancel } });
+    };
+    const indexing = (value: number | null) => {
+      if (!signal.aborted) setUi({ indexing: { stage: "properties", value, cancel } });
+    };
+    const t0 = performance.now();
+    try {
+      setUi({ indexing: null });
+      const mode = await this.decide(req.name, req.size, add, "native");
+      if (!mode) return cancel();
+      progress("read", null);
+      await this.viewerReady;
+      const v = this.viewer;
+      if (!v) throw new Error("No 3D view");
+      await v.ready;
+      if (mode === "replace") this.closeAll();
+      epoch = this.epoch;
+      const alone = !this.models.length;
+      // Rust counts opens: the same file can be open next to itself, each slot closes its own
+      const opened = await engine.open(req);
+      model = opened;
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      slot = this.nextSlot();
+      this.native.set(slot, opened);
+      const fromCache = opened.cached;
+      progress("geometry", 0);
+      let firstMs = 0;
+      let source: TileSource | null = null;
+      for await (const tile of opened.stream({ signal, onProgress: (x) => progress("geometry", x) })) {
+        source ??= {
+          origin: tile.origin,
+          load: (i) => opened.tile(i),
+          pick: (ray, candidates, near) => opened.pick(ray, candidates, near),
+        };
+        v.addTile(slot, tile.index, tile.buffer, source);
+        if (!firstMs) {
+          firstMs = performance.now() - t0;
+          if (alone) await v.fit(); // next to other models the camera stays until all is in
+        }
+      }
+      if (!alone && !signal.aborted) await v.fit();
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      shown = true;
+      const geometryMs = performance.now() - t0;
+      // the 3D view is in use from here; the properties come in the background
+      setUi({ progress: null });
+      indexing(null);
+      const data = await opened.index({ signal, onProgress: indexing });
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      const seconds = (performance.now() - t0) / 1000;
+      console.info(
+        `open-model-viewer: ${req.name} opened natively in ${Math.round(seconds * 1000)} ms ` +
+          `(first geometry ${Math.round(firstMs)} ms, all geometry ${Math.round(geometryMs)} ms, ` +
+          `${data.elements.length} elements${fromCache ? ", from cache" : ""})`,
+      );
+      this.models.push({ slot, name: req.name, size: req.size, data: offsetIndex(data, slot), seconds });
+      this.rebuild();
+    } catch (e) {
+      // the model stays in the view without its properties: reading them failed or was cancelled
+      if (shown && epoch === this.epoch && !this.models.some((m) => m.slot === slot))
+        return this.keepWithoutIndex(slot, req.name, req.size, t0, e, signal.aborted);
+      if (slot >= 0 && !this.models.some((m) => m.slot === slot)) this.dropView(slot);
+      else if (slot < 0) void model?.close();
+      if (signal.aborted) return;
+      console.error(e);
+      toast(t("file.openFailed", { message: (e as Error).message }));
+    } finally {
+      if (this.abort === abort) {
+        this.abort = null;
+        setUi({ progress: null, indexing: null });
+      }
+    }
+  }
+
+  /**
+   * A model in the view whose index was not read (an error, or the user cancelled it): it stays in the view and in the
+   * model list (closed like any other), its elements are not in the tables, and the user is told why.
+   */
+  private keepWithoutIndex(slot: number, name: string, size: number, t0: number, e: unknown, cancelled: boolean): void {
+    const seconds = (performance.now() - t0) / 1000;
+    this.models.push({ slot, name, size, data: offsetIndex(noIndex(name), slot), seconds });
+    this.rebuild();
+    if (!cancelled) console.error(e);
+    toast(
+      cancelled
+        ? t("file.noPropertiesCancelled", { name })
+        : t("file.noProperties", { name, message: (e as Error)?.message ?? String(e) }),
+    );
+  }
+
+  /** The slot for a model opened now (slots of closed models are not reused while others are open). */
+  private nextSlot(): number {
+    const used = [...this.models.map((m) => m.slot), ...this.native.keys()];
+    return used.length ? Math.max(...used) + 1 : 0;
+  }
+
+  /** Removes a model's meshes (and starts a new shared frame when nothing is left). */
+  private dropView(slot: number): void {
+    this.viewer?.removeModel(slot);
+    void this.native.get(slot)?.close();
+    this.native.delete(slot);
+    if (!this.models.length) this.geometry.reset();
+  }
+
+  /** Closes one open model. */
+  closeModel(slot: number): void {
+    if (!this.models.some((m) => m.slot === slot)) return;
+    this.models = this.models.filter((m) => m.slot !== slot);
+    this.select({ ids: ui().selection.ids.filter((id) => slotOf(id) !== slot) });
+    this.dropView(slot);
+    this.rebuild();
+  }
+
+  /** Closes every model. */
+  closeAll(): void {
+    this.epoch++;
+    const slots = this.models.map((m) => m.slot);
+    this.models = [];
+    this.select({ ids: [] });
+    for (const s of slots) this.dropView(s);
+    this.geometry.reset();
+    this.rebuild();
+  }
+
+  /** The merged index, the tables and the model info after the open models changed. */
+  private rebuild(): void {
+    const ms = this.models;
+    this.catalogs.clear();
+    if (!ms.length) {
+      this.index = null;
+      this.datasets = [];
+      this.elementIds = [];
+      this.byClass = new Map();
+      this.fileName = "";
+      setUi({ model: null, models: [], dataVersion: ui().dataVersion + 1 });
+      return;
+    }
+    const index = new ModelIndex(mergeIndexes(ms.map((m) => ({ data: m.data, label: m.name }))));
+    this.index = index;
+    this.fileName = ms.map((m) => m.name.replace(/\.ifc$/i, "")).join("+");
+    this.byClass = new Map(index.classes());
+    this.elementIds = index
+      .elements()
+      .filter((e) => !SPATIAL.has(e.cls))
+      .map((e) => e.id);
+    this.buildDatasets();
+    const rooms = this.datasets.find((d) => d.id === "rooms")?.rows.length ?? 0;
+    const tab = ui().tab;
+    setUi({
+      model: {
+        name: ms.map((m) => m.name).join(", "),
+        size: ms.reduce((a, m) => a + m.size, 0),
+        schema: index.schema,
+        elements: this.elementIds.length,
+        rooms,
+        seconds: ms.reduce((a, m) => a + m.seconds, 0),
+      },
+      models: ms.map((m) => ({ slot: m.slot, name: m.name, size: m.size })),
+      tab: tab === "rooms" && !rooms ? "elements" : tab,
+      sort: { key: null, dir: 1 },
+    });
+  }
+
+  /** The tables in the interface's language (rebuilt when it changes). */
+  buildDatasets(): void {
+    const m = this.index;
+    if (!m) return;
+    const L = LABELS[ui().lang];
+    this.datasets = [roomsDataset(m, L), elementsDataset(m, this.elementIds, L)];
+    this.catalogs.clear();
+    setUi({ dataVersion: ui().dataVersion + 1 });
+  }
+
+  // ---------- selection ----------
+  select(sel: Selection): void {
+    const ids = [...new Set(sel.ids)];
+    setUi({ selection: { ...sel, ids } });
+    void this.viewer?.select(ids);
+  }
+
+  /** Adds to (or with `toggle`, removes from) the selection. */
+  addToSelection(ids: readonly number[]): void {
+    const cur = new Set(ui().selection.ids);
+    for (const id of ids) cur.add(id);
+    this.select({ ids: [...cur] });
+  }
+
+  selectAll(): void {
+    const v = this.viewer;
+    if (!v) return;
+    this.select({ ids: v.ids().filter((id) => v.isVisible(id)), title: t("view.allVisible") });
+  }
+
+  fit(ids?: readonly number[]): void {
+    void this.viewer?.fit(ids);
+  }
+
+  // ---------- visibility ----------
+  hideSelected(): void {
+    const ids = ui().selection.ids;
+    if (!ids.length) return;
+    this.select({ ids: [] });
+    void this.viewer?.setVisible(ids, false);
+  }
+
+  async isolate(): Promise<void> {
+    const v = this.viewer;
+    const keep = new Set(ui().selection.ids);
+    if (!v || !keep.size) return;
+    await v.setVisible(
+      v.ids().filter((id) => !keep.has(id)),
+      false,
+    );
+    await v.setVisible(keep, true);
+  }
+
+  showAll(): void {
+    const v = this.viewer;
+    if (v) void v.setVisible(v.ids(), true);
+  }
+
+  /** Shown / hidden / partly, of elements that have geometry ("none": nothing to show). */
+  visState(ids: readonly number[]): "on" | "off" | "mixed" | "none" {
+    const v = this.viewer;
+    if (!v) return "none";
+    let geo = 0;
+    let vis = 0;
+    for (const id of ids) {
+      if (!v.has(id)) continue;
+      geo++;
+      if (v.isVisible(id)) vis++;
+      if (vis && vis !== geo) return "mixed";
+    }
+    return !geo ? "none" : vis === geo ? "on" : vis === 0 ? "off" : "mixed";
+  }
+
+  toggleVisible(ids: readonly number[]): void {
+    const st = this.visState(ids);
+    void this.viewer?.setVisible(ids, st === "off");
+  }
+
+  // ---------- tables ----------
+  dataset(id = ui().tab): Dataset | undefined {
+    return this.datasets.find((d) => d.id === id) ?? this.datasets[0];
+  }
+
+  prefsOf(d: Dataset): ColPrefs {
+    return ui().columns[d.id] ?? { order: [], hidden: [...(d.hidden ?? [])], props: [] };
+  }
+
+  setPrefs(d: Dataset, change: (p: ColPrefs) => ColPrefs): void {
+    const next = change(this.prefsOf(d));
+    setUi({ columns: { ...ui().columns, [d.id]: next } });
+    const s = ui().sort;
+    if (s.key && s.key !== GROUP_SORT && !this.view(d).cols.some((c) => c.key === s.key))
+      setUi({ sort: { key: null, dir: 1 } });
+  }
+
+  keysOf(d: Dataset): string[] {
+    this.ensurePropCols(d);
+    return (ui().grouping[d.id] ?? []).filter((k) => d.cols.some((c) => c.key === k && c.groupable));
+  }
+
+  setKeys(d: Dataset, keys: string[]): void {
+    setUi({ grouping: { ...ui().grouping, [d.id]: keys } });
+  }
+
+  catalog(d: Dataset): CatalogSet[] {
+    let c = this.catalogs.get(d.id);
+    if (!c && this.index)
+      this.catalogs.set(
+        d.id,
+        (c = catalogOf(
+          this.index,
+          d.rows.map((r) => r.id),
+        )),
+      );
+    return c ?? [];
+  }
+
+  /** The chosen property columns in the dataset with their values, as values or summed as chosen (a property this
+   *  model lacks is skipped). */
+  ensurePropCols(d: Dataset): void {
+    const want = this.prefsOf(d).props;
+    const m = this.index;
+    if (!m || (!want.length && !d.cols.some((c) => c.set))) return;
+    setPropCols(m, d, want, ui().aggregate, () => this.catalog(d), LABELS[ui().lang]);
+  }
+
+  /** A property column of figures as a value or summed: in every table and model with the property (remembered). */
+  setAgg(key: string, agg: Agg): void {
+    // summed, it no longer groups: it leaves every grouping at once, and the tables group and sum again
+    // a summed figure is filtered by its range, a value by its values: the column's filter does not carry over
+    const filters = Object.fromEntries(
+      Object.entries(ui().filters).map(([id, f]) => [id, key in f ? withFilter(f, key, null) : f]),
+    );
+    setUi({
+      aggregate: { ...ui().aggregate, [key]: agg },
+      grouping: groupingAfter(ui().grouping, key, agg),
+      filters,
+    });
+  }
+
+  // ---------- filters ----------
+  /** The table's filters (also of columns it no longer has: they are not used). */
+  filtersOf(d: Dataset): Filters {
+    return ui().filters[d.id] ?? {};
+  }
+
+  /** How many of the table's filters are on. */
+  filterCount(d: Dataset): number {
+    return activeFilters(d.cols, ui().filters[d.id]).length;
+  }
+
+  /** Sets column `key`'s filter (null: removes it). */
+  setFilter(d: Dataset, key: string, f: ColFilter | null): void {
+    setUi({ filters: { ...ui().filters, [d.id]: withFilter(ui().filters[d.id], key, f) } });
+  }
+
+  clearFilters(d: Dataset): void {
+    if (!ui().filters[d.id]) return;
+    const { [d.id]: _, ...rest } = ui().filters;
+    setUi({ filters: rest });
+  }
+
+  /** The rows the other columns' filters keep: column `key`'s value list is made of these. */
+  rowsForFilter(d: Dataset, key: string): readonly Row[] {
+    this.ensurePropCols(d);
+    return filterRows(d.rows, d.cols, ui().filters[d.id], key);
+  }
+
+  /** How many of these elements are visible in the 3D view (of those that have geometry). */
+  visibleOf(ids: readonly number[]): number {
+    const v = this.viewer;
+    if (!v) return 0;
+    let n = 0;
+    for (const id of ids) if (v.has(id) && v.isVisible(id)) n++;
+    return n;
+  }
+
+  /** The table as shown: the chosen columns in their order (grouped columns always), the rows its filters keep. The
+   *  table, its sums and the exports use it. */
+  view(d: Dataset): Dataset {
+    this.ensurePropCols(d);
+    const p = this.prefsOf(d);
+    const keys = this.keysOf(d);
+    const c = this.viewCache;
+    const agg = ui().aggregate;
+    const filters = ui().filters[d.id];
+    // the same view object while nothing changed: the table's memos hold
+    if (
+      c &&
+      c.d === d &&
+      c.prefs === ui().columns[d.id] &&
+      c.agg === agg &&
+      c.filters === filters &&
+      c.cols === d.cols.length &&
+      c.keys === keys.join("/")
+    )
+      return c.view;
+    // the filtered rows (every column's filter, a hidden one's too), before grouping and merging: the groups, sums,
+    // total and exports are of these. The same rows array when no filter is on.
+    const rows = filterRows(d.rows, d.cols, filters) as Row[];
+    const view = { ...viewOf(d, p.order, p.hidden, keys), rows };
+    this.viewCache = { d, prefs: ui().columns[d.id], agg, filters, cols: d.cols.length, keys: keys.join("/"), view };
+    return view;
+  }
+  private viewCache: {
+    d: Dataset;
+    prefs: ColPrefs | undefined;
+    agg: Record<string, Agg>;
+    filters: Filters | undefined;
+    cols: number;
+    keys: string;
+    view: Dataset;
+  } | null = null;
+
+  /** Moves column `k` next to `to` (before or after it), or by `by` places. */
+  moveCol(d: Dataset, k: string, to: { col: string; after: boolean } | { by: number }): void {
+    const order = this.allCols(d).map((c) => c.key);
+    const i = order.indexOf(k);
+    if (i < 0) return;
+    order.splice(i, 1);
+    const j = "by" in to ? i + to.by : order.indexOf(to.col) + (to.after ? 1 : 0);
+    order.splice(Math.max(0, Math.min(j, order.length)), 0, k);
+    this.setPrefs(d, (p) => ({ ...p, order }));
+  }
+
+  /** Hides a column (the last shown one stays). */
+  hideCol(d: Dataset, k: string): boolean {
+    if (!this.view(d).cols.some((c) => c.key !== k && !this.keysOf(d).includes(c.key))) {
+      toast(t("table.keepOneCol"));
+      return false;
+    }
+    this.setPrefs(d, (p) => ({ ...p, hidden: [...p.hidden.filter((x) => x !== k), k] }));
+    return true;
+  }
+
+  /** Every column in its order (hidden ones included). */
+  allCols(d: Dataset) {
+    this.ensurePropCols(d);
+    return viewOf(d, this.prefsOf(d).order, [], []).cols;
+  }
+}
+
+export const session = new Session();
+
+// the tables' words follow the language
+useUi.subscribe((s, prev) => {
+  if (s.lang !== prev.lang) session.buildDatasets();
+});
+
+if (import.meta.env.DEV) (window as unknown as { omv: unknown }).omv = { session, ui };

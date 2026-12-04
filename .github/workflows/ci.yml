@@ -1,0 +1,50 @@
+# Checks on every pull request (and on main after the merge). "Tests" and "E2E" are required status checks in
+# .github/rulesets/main.json, next to "Nothing leaks, licences OK" from publish-check.yml. Keep the job names in step.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/app-version.mjs check
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # a step-level condition, not a job-level one: the required check must report on every pull request
+      - name: Playwright (Chromium)
+        if: hashFiles('apps/web/playwright.config.ts') != ''
+        run: |
+          pnpm --filter @open-model-viewer/web exec playwright install --with-deps chromium
+          pnpm test:e2e

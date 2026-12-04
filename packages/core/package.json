@@ -1,0 +1,13 @@
+{
+  "name": "@open-model-viewer/core",
+  "version": "0.1.0",
+  "description": "Model data types, the compact model index and IFC text helpers shared by every engine and UI.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

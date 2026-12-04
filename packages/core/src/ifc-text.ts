@@ -1,0 +1,198 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/** IFC STEP strings escape non-ASCII (`\X2\00E4\X0\`, `\X\E4`, `\S\d`): decoded for display. */
+export function decodeIfc(s: string): string {
+  if (!s || s.indexOf("\\") < 0) return s;
+  return s
+    .replace(/\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\/g, (_m, hex: string) => {
+      let out = "";
+      for (let i = 0; i < hex.length; i += 4) out += String.fromCharCode(Number.parseInt(hex.slice(i, i + 4), 16));
+      return out;
+    })
+    .replace(/\\X4\\((?:[0-9A-Fa-f]{8})+)\\X0\\/g, (_m, hex: string) => {
+      let out = "";
+      for (let i = 0; i < hex.length; i += 8) out += String.fromCodePoint(Number.parseInt(hex.slice(i, i + 8), 16));
+      return out;
+    })
+    .replace(/\\X\\([0-9A-Fa-f]{2})/g, (_m, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\S\\(.)/g, (_m, c: string) => String.fromCharCode(c.charCodeAt(0) + 128))
+    .replace(/\\\\/g, "\\");
+}
+
+// Upper-case IFC class names (IFCWALLSTANDARDCASE) back to schema spelling (IfcWallStandardCase) for display.
+const WORDS = [
+  "Building",
+  "Element",
+  "Storey",
+  "Standard",
+  "Case",
+  "Opening",
+  "Window",
+  "Door",
+  "Space",
+  "Slab",
+  "Wall",
+  "Roof",
+  "Stair",
+  "Flight",
+  "Railing",
+  "Column",
+  "Beam",
+  "Covering",
+  "Curtain",
+  "Plate",
+  "Member",
+  "Furnishing",
+  "Furniture",
+  "Proxy",
+  "Site",
+  "Project",
+  "Duct",
+  "Pipe",
+  "Segment",
+  "Fitting",
+  "Flow",
+  "Terminal",
+  "Distribution",
+  "Port",
+  "Air",
+  "Valve",
+  "Damper",
+  "Meter",
+  "Cable",
+  "Carrier",
+  "Light",
+  "Fixture",
+  "Outlet",
+  "Sanitary",
+  "Energy",
+  "Conversion",
+  "Device",
+  "Controller",
+  "Unit",
+  "Footing",
+  "Pile",
+  "Ramp",
+  "Chimney",
+  "Shading",
+  "Virtual",
+  "Grid",
+  "Annotation",
+  "Zone",
+  "System",
+  "Group",
+  "Assembly",
+  "Part",
+  "Transport",
+  "Reinforcing",
+  "Bar",
+  "Mesh",
+  "Tendon",
+  "Discrete",
+  "Accessory",
+  "Fastener",
+  "Mechanical",
+  "Geographic",
+  "Civil",
+  "Bearing",
+  "Course",
+  "Earthworks",
+  "Fill",
+  "Cut",
+  "Kerb",
+  "Pavement",
+  "Sign",
+  "Signal",
+  "Facility",
+  "Bridge",
+  "Road",
+  "Railway",
+  "Marine",
+  "Tunnel",
+  "Alignment",
+  "Spatial",
+  "External",
+  "Type",
+  "Body",
+  "Electric",
+  "Appliance",
+  "Communications",
+  "Fire",
+  "Suppression",
+  "Protective",
+  "Switching",
+  "Tank",
+  "Pump",
+  "Fan",
+  "Boiler",
+  "Chiller",
+  "Coil",
+  "Heat",
+  "Exchanger",
+  "Humidifier",
+  "Filter",
+  "Interceptor",
+  "Treatment",
+  "Moving",
+  "Instrument",
+  "Sensor",
+  "Actuator",
+  "Alarm",
+  "Audio",
+  "Visual",
+  "Junction",
+  "Box",
+  "Lamp",
+  "Motor",
+  "Connection",
+  "Storage",
+  "Cooling",
+  "Tower",
+  "Burner",
+  "Evaporative",
+  "Cooler",
+  "Evaporator",
+  "Condenser",
+  "Compressor",
+  "Generator",
+  "Transformer",
+  "Medical",
+  "Equipment",
+  "Solar",
+  "Wind",
+  "Turbine",
+  "Engine",
+  "Silencer",
+  "Vibration",
+  "Isolator",
+  "Impact",
+  "Protection",
+  "Load",
+];
+const WORD_RE = new RegExp(`(${[...new Set(WORDS)].sort((a, b) => b.length - a.length).join("|")})`, "gi");
+
+export function ifcClassName(upper: string): string {
+  if (!upper) return "";
+  if (/[a-z]/.test(upper)) return upper;
+  const body = upper.replace(/^IFC/, "").toLowerCase();
+  const pretty = body.replace(WORD_RE, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  return `Ifc${pretty[0].toUpperCase()}${pretty.slice(1)}`;
+}
+
+/** Spatial structure classes: the tree's containers, not building elements. */
+export const SPATIAL = new Set([
+  "IfcProject",
+  "IfcSite",
+  "IfcBuilding",
+  "IfcBuildingStorey",
+  "IfcSpace",
+  "IfcFacility",
+  "IfcBridge",
+  "IfcRoad",
+  "IfcRailway",
+  "IfcFacilityPart",
+  "IfcBuildingSection",
+  "IfcMarineFacility",
+  "IfcTunnel",
+]);

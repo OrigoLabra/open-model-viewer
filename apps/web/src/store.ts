@@ -1,0 +1,249 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// The interface's own state: small values only (settings, what is open, version counters). The model, its index, the
+// 3D view and the tables live outside React in the session (session.ts); a counter here tells React that they changed.
+import { OPEN_DEFAULTS, type OpenAnswer, type OpenSettings } from "@open-model-viewer/core";
+import { type Agg, type Filters, type Lang, loadAggregate, storeAggregate } from "@open-model-viewer/takeoff";
+import { create } from "zustand";
+
+export type Theme = "light" | "dark";
+export type TreeMode = "spatial" | "storey" | "type" | "system";
+/** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
+export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
+export type SortState = { key: string | null; dir: 1 | -1 };
+
+/** What the inspector shows: one element, a merged row's identical items, a group of the table, or a selection. */
+export type Selection = {
+  ids: readonly number[];
+  /** Heading for many: the tree node's or group's name. */
+  title?: string;
+  /** The tree node that made the selection (marked in the tree). */
+  node?: string;
+  /** The table group that made the selection: its path (the inspector shows its sums). */
+  group?: string;
+  /** A merged table row: its identical items. */
+  alike?: boolean;
+  /** Made in the table (the table does not scroll to it). */
+  fromTable?: boolean;
+};
+
+/** The steps of opening a model (their words are in the locale files under progress.*). */
+export type Stage = "read" | "geometry" | "properties";
+
+export interface Progress {
+  stage: Stage;
+  /** 0…1, or null when not known. */
+  value: number | null;
+  cancel?: () => void;
+}
+
+export interface ModelInfo {
+  name: string;
+  size: number;
+  schema: string;
+  elements: number;
+  rooms: number;
+  /** Seconds the open models took to open, together. */
+  seconds: number;
+}
+
+/** An open model in the model list. */
+export interface ModelEntry {
+  slot: number;
+  name: string;
+  size: number;
+}
+
+interface Remembered {
+  lang: Lang;
+  /** The user picked the language (the FI | EN switch); until then the browser's or the system's language. */
+  langSet: boolean;
+  theme: Theme;
+  left: boolean;
+  right: boolean;
+  data: boolean;
+  leftW: number;
+  rightW: number;
+  dataH: number;
+  treeMode: TreeMode;
+  tab: string;
+  grouping: Record<string, string[]>;
+  columns: Record<string, ColPrefs>;
+  classesOpen: boolean;
+  /** Warn before opening when the models open together would be above this many MB (settings menu). */
+  noticeMB: number;
+  /** Desktop: open models of `nativeMB` and more with the native engine (settings menu). */
+  native: boolean;
+  nativeMB: number;
+}
+
+/** The warning before a large model is opened: the user decides. */
+export interface TooLarge {
+  name: string;
+  /** Bytes of IFC that would be open (the models already open included when it goes next to them). */
+  size: number;
+  /** Other models are open: it can go next to them or in place of them. */
+  canAdd: boolean;
+  /** The machine's memory in bytes, when known. */
+  memory: number | null;
+  answer: (a: OpenAnswer) => void;
+}
+
+interface UiState extends Remembered {
+  /** Property columns of figures as values or summed, as the user chose, by set and property (propKey): in every
+   *  model. Kept
+   *  on the device under its own key in a versioned form (AGG_KEY). */
+  aggregate: Record<string, Agg>;
+  /** The tables' column filters, per table: for this session only (not kept on the device). */
+  filters: Record<string, Filters>;
+  /** The open models together (null: nothing open). */
+  model: ModelInfo | null;
+  models: ModelEntry[];
+  progress: Progress | null;
+  /** Reading a model's properties in the background (the 3D view is in use meanwhile): shown in the status bar. */
+  indexing: Progress | null;
+  selection: Selection;
+  /** Bumped when the model's visibility changed. */
+  visVersion: number;
+  /** Bumped when the tables were rebuilt (new model, language, property columns). */
+  dataVersion: number;
+  sort: SortState;
+  toast: { text: string; n: number } | null;
+  about: boolean;
+  /** A file above the size limit, waiting for the user's answer. */
+  tooLarge: TooLarge | null;
+  set: (p: Partial<UiState>) => void;
+}
+
+const KEY = "omv:settings";
+const DEFAULTS: Remembered = {
+  lang: "en",
+  langSet: false,
+  theme: "light",
+  left: true,
+  right: true,
+  data: true,
+  leftW: 300,
+  rightW: 340,
+  dataH: 300,
+  treeMode: "spatial",
+  tab: "rooms",
+  grouping: { rooms: ["storey"], elements: ["cls", "type"] },
+  columns: {},
+  classesOpen: true,
+  ...OPEN_DEFAULTS,
+};
+const REMEMBERED = Object.keys(DEFAULTS) as (keyof Remembered)[];
+
+function load(): Partial<Remembered> | null {
+  try {
+    const v = localStorage.getItem(KEY);
+    return v ? (JSON.parse(v) as Partial<Remembered>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The settings as first seen: the stored ones, else the browser's language and colour scheme. */
+function initial(defaultLang: () => Lang): Remembered {
+  const saved = load();
+  const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  const narrow = typeof window !== "undefined" && window.innerWidth < 1100;
+  // a language stored before `langSet` existed counts as chosen
+  const langSet = saved?.langSet ?? saved?.lang != null;
+  return {
+    ...DEFAULTS,
+    lang: defaultLang(),
+    theme: dark ? "dark" : "light",
+    left: !narrow,
+    right: !narrow,
+    ...saved,
+    langSet,
+  };
+}
+
+const browserLang = (): Lang => {
+  const l = (typeof navigator !== "undefined" ? (navigator.languages?.[0] ?? navigator.language) : "en").toLowerCase();
+  return l.startsWith("fi") ? "fi" : "en";
+};
+
+/** The value/sum choices on the device: `{ "version": 1, "columns": [{ "set", "property", "as" }] }`. */
+const AGG_KEY = "omv:aggregate";
+function loadAgg(): Record<string, Agg> {
+  try {
+    return loadAggregate(JSON.parse(localStorage.getItem(AGG_KEY) ?? "null"));
+  } catch {
+    return {};
+  }
+}
+
+export const useUi = create<UiState>((set) => ({
+  ...initial(browserLang),
+  aggregate: loadAgg(),
+  filters: {},
+  model: null,
+  models: [],
+  progress: null,
+  indexing: null,
+  selection: { ids: [] },
+  visVersion: 0,
+  dataVersion: 0,
+  sort: { key: null, dir: 1 },
+  toast: null,
+  about: false,
+  tooLarge: null,
+  set: (p) => set(p),
+}));
+
+// remember the settings (debounced: dragging a splitter changes them every frame; flushed when the page is left)
+let saveTimer = 0;
+function save(): void {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  const s = useUi.getState();
+  const out: Partial<Remembered> = {};
+  for (const k of REMEMBERED) (out as Record<string, unknown>)[k] = s[k];
+  if (!s.langSet) delete out.lang; // not chosen: the browser's language again next time
+  try {
+    localStorage.setItem(KEY, JSON.stringify(out));
+  } catch {
+    /* private mode: settings are not remembered */
+  }
+}
+useUi.subscribe((s, prev) => {
+  if (s.aggregate !== prev.aggregate)
+    try {
+      localStorage.setItem(AGG_KEY, JSON.stringify(storeAggregate(s.aggregate)));
+    } catch {
+      /* private mode: not remembered */
+    }
+  if (!REMEMBERED.some((k) => s[k] !== prev[k])) return;
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(save, 200);
+});
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => saveTimer && save());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveTimer && save());
+}
+
+export const ui = () => useUi.getState();
+
+/** The user's open settings (`?noticeMB=` overrides the notice, `?nativeMB=` the native engine's threshold: tests and
+ *  the benchmark use them). */
+export function openSettings(): OpenSettings {
+  const s = ui();
+  const params = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
+  const q = Number(params?.get("noticeMB"));
+  const native = params?.has("nativeMB") ? Number(params.get("nativeMB")) : Number.NaN;
+  return {
+    noticeMB: q || s.noticeMB,
+    native: s.native,
+    nativeMB: Number.isFinite(native) && native >= 0 ? native : s.nativeMB,
+  };
+}
+export const setUi = (p: Partial<UiState>) => useUi.getState().set(p);
+
+let toastN = 0;
+export function toast(text: string): void {
+  setUi({ toast: { text, n: ++toastN } });
+}

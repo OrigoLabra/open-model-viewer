@@ -1,0 +1,146 @@
+# Desktop installers for a release. Called by release.yml on a tag vX.Y.Z (never runs on its own): builds the
+# installers on macOS, Windows (.msi first, NSIS .exe second) and Linux and attaches them, the update files
+# (latest.json + signatures, read only when a user clicks Check for Updates) and SHA256SUMS.txt to the DRAFT GitHub
+# Release that release.yml made. Publish the draft by hand.
+#
+# Signing is optional and switched on only by adding repository secrets (see apps/desktop/README.md):
+#   updates:  TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD   → latest.json; without it, no updates
+#   macOS:    APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#             APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID                         → signed and notarised .dmg
+#   Windows:  AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID,
+#             AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT, AZURE_CERTIFICATE_PROFILE → Azure Trusted Signing
+# Without them the installers are unsigned (the README tells users how to open them).
+name: release-desktop
+
+on:
+  workflow_call:
+    inputs:
+      release_id:
+        description: GitHub Release (draft) to attach the files to
+        type: string
+        required: true
+      prerelease:
+        description: -beta.N / -rc.N version (Windows then builds the NSIS installer only, see below)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS universal
+            os: macos-latest
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin
+          - name: Windows
+            os: windows-latest
+            rust_targets: ""
+            args: ""
+          - name: Linux
+            os: ubuntu-22.04
+            rust_targets: ""
+            args: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: swatinem/rust-cache@v2
+
+      - run: pnpm install --frozen-lockfile
+
+      # Signing secrets are exported only when present: an empty APPLE_CERTIFICATE would make the build try (and fail)
+      # to import it, and createUpdaterArtifacts needs the private key.
+      - name: Optional signing
+        id: signing
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+        run: |
+          export_if_set() { for v in "$@"; do if [ -n "${!v}" ]; then echo "$v=${!v}" >> "$GITHUB_ENV"; fi; done; }
+          overlay='{}'
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            export_if_set TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+            overlay=$(jq -c '.bundle.createUpdaterArtifacts = true' <<<"$overlay")
+            echo "updater=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY not set: no update files (latest.json); this release is not offered as an update"
+          fi
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$APPLE_CERTIFICATE" ]; then
+            export_if_set APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+          fi
+          if [ "$RUNNER_OS" = "Windows" ] && [ -n "$AZURE_CLIENT_ID" ]; then
+            export_if_set AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID
+            cargo install trusted-signing-cli --locked
+            cmd="trusted-signing-cli -e $AZURE_SIGNING_ENDPOINT -a $AZURE_SIGNING_ACCOUNT -c $AZURE_CERTIFICATE_PROFILE -d \"Open Model Viewer\" %1"
+            overlay=$(jq -c --arg cmd "$cmd" '.bundle.windows.signCommand = $cmd' <<<"$overlay")
+          fi
+          echo "$overlay" > "$RUNNER_TEMP/tauri.signing.json"
+          echo "config=$RUNNER_TEMP/tauri.signing.json" >> "$GITHUB_OUTPUT"
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          releaseId: ${{ inputs.release_id }}
+          includeUpdaterJson: ${{ steps.signing.outputs.updater == 'true' }}
+          # WiX (MSI) accepts only numeric pre-release identifiers, so a beta (0.2.0-beta.1) gets the NSIS setup.exe only.
+          args: ${{ matrix.args }} --config ${{ steps.signing.outputs.config }}${{ inputs.prerelease && runner.os == 'Windows' && ' --bundles nsis' || '' }}
+
+  checksums:
+    name: SHA-256 checksums
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hash every installer in the draft and attach SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          mkdir assets && cd assets
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq '.[] | "\(.id) \(.name)"' |
+            while read -r id name; do
+              case "$name" in SHA256SUMS.txt|latest.json|*.sig) continue ;; esac
+              gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$name"
+            done
+          sha256sum * | tee ../SHA256SUMS.txt
+          cd ..
+          old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[] | select(.name == "SHA256SUMS.txt") | .id')
+          [ -z "$old" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+          upload=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .upload_url | sed 's/{.*}//')
+          curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: text/plain" \
+            --data-binary @SHA256SUMS.txt "$upload?name=SHA256SUMS.txt"

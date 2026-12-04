@@ -1,0 +1,23 @@
+# Rust workspace: the desktop shell now, the IFClite → .frag crates later (crates/*).
+[workspace]
+resolver = "3"
+members = ["apps/desktop/src-tauri", "crates/native-engine", "crates/tiles"]
+
+[workspace.package]
+edition = "2024"
+license = "MPL-2.0"
+repository = "https://github.com/OrigoLabra/open-model-viewer"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+
+# IFClite's geometry kernel is unusably slow unoptimised; IFClite's own workspace does the same for dev and test builds.
+[profile.dev.package.ifc-lite-geometry]
+opt-level = 3
+[profile.dev.package.ifc-lite-processing]
+opt-level = 3
+[profile.dev.package.ifc-lite-core]
+opt-level = 3

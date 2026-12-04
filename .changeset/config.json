@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "format": false,
+  "fixed": [["@open-model-viewer/web", "@open-model-viewer/desktop"]],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "privatePackages": { "version": true, "tag": false },
+  "updateInternalDependencies": "patch",
+  "bumpVersionsWithWorkspaceProtocolOnly": true,
+  "ignore": ["@open-model-viewer/docs", "@open-model-viewer/bench"]
+}

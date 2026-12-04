@@ -1,0 +1,787 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// The app end to end against the public test model (test-models/omv-sample.ifc): opening, selection in 3D, from the tree
+// and the table, grouping, exports, several models at once, the size guard, WebGL 2 without WebGPU, and that the page
+// never talks to another origin.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+
+const SAMPLE = fileURLToPath(new URL("../../../test-models/omv-sample.ifc", import.meta.url));
+
+/** Every request the page makes that is not to its own origin (blob: and data: are local). */
+function foreignRequests(page: Page, origin: string): string[] {
+  const out: string[] = [];
+  page.on("request", (r) => {
+    const u = r.url();
+    if (!u.startsWith(origin) && !u.startsWith("blob:") && !u.startsWith("data:")) out.push(u);
+  });
+  return out;
+}
+
+type Lang = "en" | "fi";
+const LOCALE = (lang: Lang) =>
+  JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8")) as Record<
+    string,
+    Record<string, string>
+  >;
+/** The takeoff's words the test meets (from @open-model-viewer/takeoff's LABELS). */
+const TAKEOFF = {
+  en: {
+    cls: "Class",
+    type: "Type",
+    storey: "Storey",
+    walls: "Walls",
+    pipes: "Pipes",
+    total: "Total",
+    elements: "elements",
+    dec: "20.0",
+  },
+  fi: {
+    cls: "Luokka",
+    type: "Tyyppi",
+    storey: "Kerros",
+    walls: "Seinät",
+    pipes: "Putket",
+    total: "Yhteensä",
+    elements: "rakennusosat",
+    dec: "20,0",
+  },
+};
+/** A locale string with {{count}} / {{n}} filled in (plural: the "_other" form; one: "_one"). */
+function s(lang: Lang, key: string, vars: Record<string, string | number> = {}): string {
+  const [ns, ...rest] = key.split(".");
+  let v: unknown = LOCALE(lang)[ns];
+  for (const k of rest) v = (v as Record<string, unknown>)?.[k];
+  if (typeof v !== "string") {
+    const node = LOCALE(lang)[ns] as unknown as Record<string, string>;
+    const last = rest.join(".");
+    v = vars.count === 1 ? node[`${last}_one`] : node[`${last}_other`];
+  }
+  return String(v).replace(/\{\{\s*(\w+)(?:,[^}]*)?\}\}/g, (_m, k: string) => String(vars[k] ?? ""));
+}
+
+async function openSample(page: Page, lang: Lang = "en", query = "") {
+  await page.goto(`/${query}`);
+  // the language and the default layout: settings from an earlier test do not leak in
+  await page.evaluate((l) => localStorage.setItem("omv:settings", JSON.stringify({ lang: l, theme: "light" })), lang);
+  await page.reload();
+  await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
+  await expect(page.getByTestId("status")).toContainText(s(lang, "status.elements", { count: 3 }), { timeout: 30_000 });
+  await expect(page.getByTestId("progress")).toBeHidden();
+}
+
+async function exportAs(page: Page, which: "csv" | "xlsx") {
+  await page.getByTestId("export").click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId(`export-${which}`).click()]);
+  return dl;
+}
+
+for (const lang of ["en", "fi"] as const) {
+  const T = TAKEOFF[lang];
+  test(`[${lang}] opens the sample, selects from the tree and the table, groups and exports, offline`, async ({
+    page,
+    baseURL,
+  }) => {
+    const foreign = foreignRequests(page, new URL(baseURL as string).origin);
+    await openSample(page, lang);
+    await expect(page.getByTestId("fileinfo")).toContainText("omv-sample.ifc");
+    await expect(page.getByTestId("fileinfo")).toHaveAttribute("title", "IFC4");
+    await expect(page.getByTestId("viewer")).toHaveAttribute("data-backend", /^webgpu|webgl2$/);
+
+    // the tree: project › site › building › storeys open; a class group selects its elements
+    const tree = page.getByTestId("tree");
+    await expect(tree.getByText("1. krs")).toBeVisible();
+    await tree.getByRole("button", { name: new RegExp(`^${T.walls}`) }).click();
+    const insp = page.getByTestId("inspector");
+    await expect(insp).toContainText(s(lang, "inspector.elementsSelected", { count: 2 }));
+    await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count: 2 }));
+    // open the group and pick one wall
+    await tree.locator('[data-key="n:50:IfcWall"] .twisty').click();
+    await tree.getByRole("button", { name: "Wall 1" }).click();
+    await expect(insp).toContainText("Wall 1");
+    await expect(insp).toContainText("0YvctVUKr0kugbFTf53OB0");
+    await expect(insp).toContainText("Pset_WallCommon");
+    await expect(insp).toContainText(s(lang, "inspector.set.Material"));
+
+    // the rooms table: one room with its areas
+    const table = page.getByTestId("table");
+    await expect(table).toContainText("Olohuone");
+    await expect(table).toContainText(T.dec);
+
+    // the elements table, grouped by class › type: the two walls of one type are one merged row
+    await page.getByTestId("tab-elements").click();
+    await expect(table).toContainText(`${T.cls}: ${T.walls}`);
+    const merged = table.locator('[data-members="2"]');
+    await expect(merged).toHaveCount(1);
+    await merged.click();
+    await expect(insp).toContainText(s(lang, "inspector.ofIdentical", { count: 2 }));
+    await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count: 2 }));
+
+    // a group heading selects its elements and the inspector shows its sums
+    await table.locator(".tr.grp", { hasText: `${T.cls}: ${T.pipes}` }).click();
+    await expect(insp).toContainText(s(lang, "common.group"));
+    await expect(insp).toContainText(s(lang, "common.total"));
+
+    // grouping by the header menu: Storey as a third level, then cleared from the grouping menu
+    await table.locator('[role="columnheader"][data-col="storey"]').click({ button: "right" });
+    await page
+      .getByTestId("header-menu")
+      .getByRole("menuitem", { name: new RegExp(`${s(lang, "table.groupBy")}: ${T.storey}`) })
+      .click();
+    await expect(page.getByTestId("grouping")).toContainText(`${T.cls} › ${T.type} › ${T.storey}`);
+    await page.getByTestId("grouping").click();
+    await page
+      .getByTestId("group-menu")
+      .getByRole("button", { name: s(lang, "table.clear"), exact: true })
+      .click();
+    await expect(page.getByTestId("grouping")).toContainText(s(lang, "table.noGrouping"));
+    await page.keyboard.press("Escape");
+    await expect(table.locator(".tr.grp")).toHaveCount(0);
+
+    // a column from the model's properties
+    await page.getByTestId("columns").click();
+    const cm = page.getByTestId("columns-menu");
+    await cm.getByRole("searchbox").fill("IsExternal");
+    await cm.locator('input[data-prop*="IsExternal"]').first().check();
+    await page.keyboard.press("Escape");
+    await expect(table.locator('[role="columnheader"]', { hasText: "IsExternal" })).toBeVisible();
+
+    // CSV: the table as shown (ungrouped: three element rows, the property column, the total)
+    const csv = await exportAs(page, "csv");
+    expect(csv.suggestedFilename()).toBe(`omv-sample_${T.elements}.csv`);
+    const text = readFileSync(await csv.path(), "utf8").replace(/^\uFEFF/, "");
+    const lines = text.split("\r\n");
+    expect(lines[0]).toContain(T.cls);
+    expect(lines[0]).toContain("IsExternal");
+    expect(lines.at(-1)?.startsWith(`${T.total} (3)`)).toBe(true);
+    expect(text).toContain(T.walls);
+    expect(text).toContain(T.pipes);
+
+    // Excel: a real workbook with the same rows
+    const xlsx = await exportAs(page, "xlsx");
+    expect(xlsx.suggestedFilename()).toBe(`omv-sample_${T.elements}.xlsx`);
+    const files = unzipSync(new Uint8Array(readFileSync(await xlsx.path())));
+    const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+    expect(sheet).toContain(`${T.total} (3)`);
+    expect(sheet).toContain(T.walls);
+
+    // nothing was fetched from another origin
+    expect(foreign).toEqual([]);
+  });
+}
+
+test("hides, isolates and shows elements, counting the visible ones; language and theme are remembered", async ({
+  page,
+}) => {
+  await openSample(page);
+  const tree = page.getByTestId("tree");
+  const hidden = page.getByTestId("hidden-badge");
+  const visible = (count: number, lang: Lang = "en") => s(lang, "status.visible", { count });
+  const statusCount = page.getByTestId("visible-count");
+  const tableCount = page.getByTestId("table-visible");
+  // the space is hidden from the start: the walls and the pipe are visible
+  await expect(hidden).toContainText("1 hidden");
+  await expect(statusCount).toHaveText(visible(3));
+  await expect(tableCount).toHaveText(visible(3));
+  // H hides the two selected walls
+  await tree.getByRole("button", { name: /^Walls/ }).click();
+  await page.keyboard.press("h");
+  await expect(hidden).toContainText("3 hidden");
+  await expect(statusCount).toHaveText(visible(1));
+  await expect(tableCount).toHaveText(visible(1));
+  await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+  // I isolates: everything but the pipe hidden
+  await tree.getByRole("button", { name: /^Pipes/ }).click();
+  await page.keyboard.press("i");
+  await expect(hidden).toContainText("3 hidden");
+  await expect(statusCount).toHaveText(visible(1));
+  // show all: the space too
+  await page.keyboard.press("Shift+H");
+  await expect(hidden).toHaveCount(0);
+  await expect(statusCount).toHaveText(visible(4));
+  await expect(tableCount).toHaveText(visible(4));
+
+  // FI | EN in the top bar: one click switches, the active one is pressed
+  const langs = page.getByRole("group", { name: "Kieli / Language" });
+  await expect(langs.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "true");
+  await langs.getByRole("button", { name: "FI" }).click();
+  await expect(langs.getByRole("button", { name: "FI" })).toHaveAttribute("aria-pressed", "true");
+  await expect(langs.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("tab-rooms")).toContainText("Tilat");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fi");
+  await expect(statusCount).toHaveText(visible(4, "fi"));
+  // the settings menu has the theme and About, no language
+  await page.getByTestId("settings").click();
+  await expect(page.getByRole("menu")).not.toContainText("Suomi");
+  await expect(page.getByRole("menu")).not.toContainText("English");
+  await page.getByTestId("theme-dark").click();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByTestId("open")).toContainText(s("fi", "top.open"));
+  await expect(langs.getByRole("button", { name: "FI" })).toHaveAttribute("aria-pressed", "true");
+});
+
+for (const [locale, lang] of [
+  ["fi-FI", "fi"],
+  ["sv-SE", "en"],
+] as const) {
+  test.describe(`browser in ${locale}`, () => {
+    test.use({ locale });
+    test(`starts in ${lang} until the user picks a language, without asking`, async ({ page }) => {
+      await page.goto("/");
+      await page.evaluate(() => localStorage.removeItem("omv:settings"));
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      const langs = page.getByRole("group", { name: "Kieli / Language" });
+      await expect(langs.getByRole("button", { name: lang.toUpperCase() })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // another setting changed and remembered does not pin the language
+      await page.getByTestId("settings").click();
+      await page.getByTestId("theme-dark").click();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => localStorage.getItem("omv:settings")?.includes("dark"));
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("omv:settings") ?? "{}").lang)).toBeUndefined();
+    });
+  });
+}
+
+const WALL_1 = "0YvctVUKr0kugbFTf53OB0";
+
+/** Wall 1 focused from the tree, the selection cleared again: the view's centre (returned) is on the wall. */
+async function focusWall(page: Page): Promise<{ x: number; y: number }> {
+  const tree = page.getByTestId("tree");
+  const twisty = tree.locator('[data-key="n:50:IfcWall"] .twisty');
+  if (!(await tree.getByRole("button", { name: "Wall 1" }).isVisible())) await twisty.click();
+  await tree.getByRole("button", { name: "Wall 1" }).click();
+  await page
+    .getByTestId("sel-badge")
+    .getByRole("button", { name: s("en", "view.focus") })
+    .click();
+  await clearSelection(page);
+  const box = await page.getByTestId("viewer").boundingBox();
+  if (!box) throw new Error("no 3D view");
+  await page.waitForTimeout(300); // the camera's damping settles
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function clearSelection(page: Page) {
+  await page
+    .getByTestId("sel-badge")
+    .getByRole("button", { name: s("en", "view.clear") })
+    .click();
+  await expect(page.getByTestId("inspector")).not.toContainText(WALL_1);
+}
+
+/** A click there picks Wall 1. */
+async function expectPicksWall(page: Page, at: { x: number; y: number }) {
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("inspector")).toContainText(WALL_1);
+  await expect(page.getByTestId("sel-badge")).toContainText(s("en", "view.selected", { count: 1 }));
+}
+
+/** Selects Wall 1 in 3D: focused from the tree, the view's centre is on it, a click there picks it. */
+async function pickWallInView(page: Page) {
+  await expectPicksWall(page, await focusWall(page));
+}
+
+/** A face of the view cube as drawn: square and full size when the camera looks straight at it. */
+async function faceOn(page: Page, face: string): Promise<boolean> {
+  const b = await page.getByTestId("viewcube").locator(`[data-face="${face}"]`).boundingBox();
+  return !!b && Math.abs(b.width - b.height) < 2 && b.width > 60;
+}
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`the view cube turns the camera, and picking still works (${backend})`, async ({ page }) => {
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    if (backend === "webgl") await expect(page.getByTestId("viewer")).toHaveAttribute("data-backend", "webgl2");
+    const cube = page.getByTestId("viewcube");
+    await expect(cube).toBeVisible();
+    await expect(cube).toHaveAttribute("aria-label", s("en", "view.cube.label"));
+    const top = cube.locator('[data-face="top"] [data-kind="face"]');
+    await expect(top).toHaveAttribute("aria-label", s("en", "view.cube.top"));
+    // the first view is from above at a slant: no face is seen straight on
+    expect(await faceOn(page, "top")).toBe(false);
+    await top.click();
+    await expect.poll(() => faceOn(page, "top")).toBe(true);
+    await cube.locator('[data-face="top"] [data-dir="0,1,1"]').click(); // the edge between top and front
+    await expect.poll(() => faceOn(page, "top")).toBe(false);
+    await cube.locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    // a corner
+    await cube.locator('[data-face="front"] [data-dir="1,1,1"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(false);
+    // picking after the cube's glides
+    await pickWallInView(page);
+  });
+}
+
+/**
+ * The share of the 3D view's pixels that something is drawn on, as the page shows them (a screenshot: what the user
+ * sees, not what the renderer believes it drew). The view cube and the badges are hidden for it; the background is
+ * the view's most common colour.
+ */
+async function drawnShare(page: Page): Promise<number> {
+  const png = await page
+    .getByTestId("viewer")
+    .locator("canvas")
+    .screenshot({ style: '[data-testid="viewcube"], .badges { visibility: hidden !important; }' });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d") as CanvasRenderingContext2D;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const counts = new Map<number, number>();
+    for (let i = 0; i < d.length; i += 4) {
+      const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const bg = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+    const [r, gr, b] = [bg >> 16, (bg >> 8) & 255, bg & 255];
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - gr) + Math.abs(d[i + 2] - b) > 30) n++;
+    return n / (d.length / 4);
+  }, png.toString("base64"));
+}
+
+/** The GPU drops the view's context, as WebKit does under memory pressure (WebGL: lost; WebGPU: device gone). */
+async function loseGpu(page: Page) {
+  await page.evaluate(() => {
+    const host = document.querySelector('[data-testid="viewer"]') as HTMLElement;
+    const c = host.querySelector("canvas") as HTMLCanvasElement;
+    if (host.dataset.backend === "webgl2") c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+    // biome-ignore lint/suspicious/noExplicitAny: WebGPU's types are not in the page's lib
+    else (c.getContext("webgpu") as any).getConfiguration().device.destroy();
+  });
+}
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`the model stays drawn in 3D once its properties are read, and after the GPU drops the view (${backend})`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    if (backend === "webgl") await expect(page.getByTestId("viewer")).toHaveAttribute("data-backend", "webgl2");
+    // openSample waits for the index (the element count in the status bar): the model is still drawn
+    await expect.poll(() => drawnShare(page)).toBeGreaterThan(0.01);
+    const before = await drawnShare(page);
+    // the context goes: the view is drawn again on a new canvas, and picking follows it
+    const canvas = await page.getByTestId("viewer").locator("canvas").elementHandle();
+    await loseGpu(page);
+    await expect.poll(() => canvas?.evaluate((c) => c.isConnected)).toBe(false);
+    await expect.poll(() => drawnShare(page)).toBeGreaterThan(before / 2);
+    await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 3 }));
+    await pickWallInView(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+/**
+ * A picture of the 3D view as the page shows it (the view cube and the badges hidden), kept in the page under `name`
+ * for `pixelDiff`.
+ */
+async function snap(page: Page, name: string): Promise<void> {
+  const png = await page
+    .getByTestId("viewer")
+    .locator("canvas")
+    .screenshot({ style: '[data-testid="viewcube"], .badges { visibility: hidden !important; }' });
+  await page.evaluate(
+    async ([b64, key]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext("2d") as CanvasRenderingContext2D;
+      g.drawImage(img, 0, 0);
+      const w = window as unknown as { snaps?: Record<string, Uint8ClampedArray> };
+      w.snaps = { ...w.snaps, [key]: g.getImageData(0, 0, c.width, c.height).data };
+    },
+    [png.toString("base64"), name],
+  );
+}
+
+/** How far two pictures are apart: the largest channel difference and the share of pixels off by more than 8. */
+function pixelDiff(page: Page, a: string, b: string): Promise<{ max: number; off: number }> {
+  return page.evaluate(
+    ([a, b]) => {
+      const s = (window as unknown as { snaps: Record<string, Uint8ClampedArray> }).snaps;
+      const [x, y] = [s[a], s[b]];
+      if (x.length !== y.length) return { max: 255, off: 1 };
+      let max = 0;
+      let off = 0;
+      for (let i = 0; i < x.length; i += 4) {
+        const d = Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2]));
+        if (d > max) max = d;
+        if (d > 8) off++;
+      }
+      return { max, off: off / (x.length / 4) };
+    },
+    [a, b],
+  );
+}
+
+/** A picture of the view once it stops changing (the camera's damping has settled). */
+async function steadySnap(page: Page, name: string): Promise<void> {
+  await snap(page, name);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(100);
+    await snap(page, "_next");
+    if ((await pixelDiff(page, name, "_next")).max === 0) return;
+    await snap(page, name);
+  }
+  throw new Error("the 3D view does not settle");
+}
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`selection recolours an element and gives its colour back exactly; the view drawn anew after the GPU drops it looks the same (${backend})`, async ({
+    page,
+  }) => {
+    // the view keeps no copy of the colours and normals the GPU has: a selection is written to the GPU's copy, and
+    // after the GPU drops the view they are made again from the elements' colours and the triangles
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const centre = await focusWall(page);
+    await page.mouse.move(0, 0); // no hover anywhere near the view
+    await steadySnap(page, "before");
+    await expectPicksWall(page, centre);
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "selected");
+    expect((await pixelDiff(page, "before", "selected")).off).toBeGreaterThan(0.01);
+    await clearSelection(page);
+    await steadySnap(page, "cleared");
+    expect((await pixelDiff(page, "before", "cleared")).max).toBe(0);
+    await loseGpu(page);
+    await expect
+      .poll(async () => {
+        await snap(page, "restored");
+        return (await pixelDiff(page, "before", "restored")).off;
+      })
+      .toBeLessThan(0.002);
+    // and the selection is drawn on the new canvas too
+    await expectPicksWall(page, centre);
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "selectedAgain");
+    expect((await pixelDiff(page, "selected", "selectedAgain")).off).toBeLessThan(0.002);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("the view cube speaks the interface's language", async ({ page }) => {
+  await openSample(page, "fi");
+  const cube = page.getByTestId("viewcube");
+  await expect(cube).toHaveAttribute("aria-label", s("fi", "view.cube.label"));
+  for (const f of ["top", "bottom", "front", "back", "left", "right"])
+    await expect(cube.locator(`[data-face="${f}"] [data-kind="face"]`)).toHaveText(s("fi", `view.cube.${f}`));
+  // an edge is named after both its faces
+  await expect(cube.locator('[data-face="top"] [data-dir="0,1,1"]')).toHaveAttribute(
+    "aria-label",
+    `${s("fi", "view.cube.front")} / ${s("fi", "view.cube.top")}`,
+  );
+});
+
+test("the wheel zooms toward the cursor and stops at the surface; turning is about the point pressed", async ({
+  page,
+}) => {
+  await openSample(page);
+  const centre = await focusWall(page);
+  // forty notches in over the wall: the camera comes close but never passes through it
+  await page.mouse.move(centre.x, centre.y);
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(200);
+  await expectPicksWall(page, centre);
+
+  // the wall far from the view's centre: zoomed out over it, then panned aside (a pan follows the pointer)
+  const c = await focusWall(page);
+  await page.mouse.move(c.x, c.y);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 100);
+  const off = { x: c.x + 250, y: c.y };
+  await page.mouse.down({ button: "right" });
+  for (let i = 1; i <= 10; i++) await page.mouse.move(c.x + i * 25, c.y);
+  await page.mouse.up({ button: "right" });
+  await page.waitForTimeout(800); // the pan's damping settles
+  await expectPicksWall(page, off);
+  await clearSelection(page);
+  // a drag from there turns the view about that point of the wall, so it stays under the pointer (turned about the
+  // view's centre, the wall would swing away from it)
+  await page.mouse.move(off.x, off.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(off.x + i * 10, off.y + i * 4);
+  await page.mouse.up();
+  await page.waitForTimeout(600); // the turn's damping settles
+  await expectPicksWall(page, off);
+});
+
+test("selects an element by clicking it in 3D", async ({ page }) => {
+  await openSample(page);
+  await pickWallInView(page);
+});
+
+test("opens and picks without WebGPU (WebGL 2), offline", async ({ page, baseURL }) => {
+  const foreign = foreignRequests(page, new URL(baseURL as string).origin);
+  // a browser without WebGPU: three.js falls back to WebGL 2
+  await page.addInitScript(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: removing the API for the test
+    delete (Navigator.prototype as any).gpu;
+  });
+  await openSample(page);
+  await expect(page.getByTestId("viewer")).toHaveAttribute("data-backend", "webgl2");
+  await pickWallInView(page);
+  expect(foreign).toEqual([]);
+});
+
+test("opens several models together, each can be closed", async ({ page }) => {
+  await openSample(page);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+  await chooser.setFiles(SAMPLE);
+  await expect(page.getByTestId("model-chip")).toHaveCount(2);
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  // the visible count is of every open model
+  await expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count: 6 }));
+  // the tree: one top node per model, named after its file
+  const tree = page.getByTestId("tree");
+  await expect(tree.getByRole("button", { name: /^omv-sample\.ifc/ })).toHaveCount(2);
+  // both models' walls in one table
+  await page.getByTestId("tab-elements").click();
+  await expect(page.getByTestId("table").locator('[data-members="4"]')).toHaveCount(1);
+  await page.getByTestId("model-close").first().click();
+  await expect(page.getByTestId("model-chip")).toHaveCount(1);
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 3 }));
+  await expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count: 3 }));
+  await page.getByTestId("model-close").click();
+  await expect(page.getByTestId("model-chip")).toHaveCount(0);
+  await expect(page.getByTestId("fileinfo")).toContainText(s("en", "top.noModel"));
+});
+
+test("About names the license and the source", async ({ page }) => {
+  await openSample(page);
+  await page.getByTestId("settings").click();
+  await page.getByTestId("about-open").click();
+  await expect(page.getByTestId("about")).toContainText("MPL-2.0");
+  const author = page.getByTestId("author");
+  await expect(author).toHaveAttribute("href", /linkedin\.com\/in\/kerkko-niemi/);
+  await expect(author).toHaveAttribute("rel", /noopener/);
+  const byline = page.getByTestId("byline");
+  await expect(byline).toHaveAttribute("href", "https://github.com/OrigoLabra");
+  await expect(byline).toHaveAttribute("rel", /noopener/);
+});
+
+test("the size notice: above the threshold the user is told and decides, there is no hard limit", async ({ page }) => {
+  // the sample (5.6 kB) is above a 1 kB notice threshold
+  await page.goto("/?noticeMB=0.001");
+  await page.evaluate(() => localStorage.setItem("omv:settings", JSON.stringify({ lang: "en", theme: "light" })));
+  await page.reload();
+  const input = page.locator('[data-testid="file-input"]');
+  const dialog = page.getByTestId("too-large");
+  await input.setInputFiles(SAMPLE);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(s("en", "large.title"));
+  // Escape cancels: nothing opens
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("progress")).toBeHidden();
+  await expect(page.getByTestId("status")).not.toContainText(s("en", "status.elements", { count: 3 }));
+  // Open is the default answer and always possible
+  await input.setInputFiles(SAMPLE);
+  await expect(page.getByTestId("open-anyway")).toBeFocused();
+  await page.getByTestId("open-anyway").click();
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 3 }), { timeout: 30_000 });
+});
+
+test("next to open models: above the threshold the user opens next to them, replaces them or cancels", async ({
+  page,
+}) => {
+  // the sample (5.6 kB) alone is below an 8 kB threshold, two of them are above it
+  await page.goto("/?noticeMB=0.008");
+  await page.evaluate(() => localStorage.setItem("omv:settings", JSON.stringify({ lang: "en", theme: "light" })));
+  await page.reload();
+  await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
+  await expect(page.getByTestId("model-chip")).toHaveCount(1, { timeout: 30_000 });
+  const dialog = page.getByTestId("too-large");
+  await expect(dialog).toBeHidden();
+  const add = async () => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+    await chooser.setFiles(SAMPLE);
+    await expect(dialog).toBeVisible();
+  };
+  // next to them (the default answer)
+  await add();
+  await expect(dialog).toContainText(s("en", "large.add"));
+  await expect(dialog).toContainText(s("en", "large.replace"));
+  await expect(page.getByTestId("open-anyway")).toBeFocused();
+  await page.getByTestId("open-anyway").click();
+  await expect(page.getByTestId("model-chip")).toHaveCount(2, { timeout: 30_000 });
+  // cancel: nothing changes
+  await add();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("model-chip")).toHaveCount(2);
+  // in place of them
+  await add();
+  await page.getByTestId("open-replace").click();
+  await expect(page.getByTestId("model-chip")).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 3 }));
+});
+
+test("the warning threshold is a setting in the settings menu, remembered", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("omv:settings", JSON.stringify({ lang: "en", theme: "light" })));
+  await page.reload();
+  await page.getByTestId("settings").click();
+  const notice = page.getByTestId("notice-mb");
+  await expect(notice).toHaveValue("300");
+  // the native engine's setting is only in the desktop app
+  await expect(page.getByTestId("native-mb")).toHaveCount(0);
+  await notice.fill("120");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => localStorage.getItem("omv:settings")?.includes('"noticeMB":120'));
+  await page.reload();
+  await page.getByTestId("settings").click();
+  await expect(page.getByTestId("notice-mb")).toHaveValue("120");
+});
+
+test("a property figure is a value until the user sums it; the choice is remembered on the device", async ({
+  page,
+}) => {
+  const KEY = "p:Pset_WallTypeData|ThermalTransmittance";
+  await openSample(page);
+  await page.getByTestId("tab-elements").click();
+  const table = page.getByTestId("table");
+  await page.getByTestId("columns").click();
+  const cm = page.getByTestId("columns-menu");
+  await cm.getByRole("searchbox").fill("ThermalTransmittance");
+  await cm.locator(`input[data-prop="${KEY}"]`).check();
+  await page.keyboard.press("Escape");
+  const head = table.locator(`[role="columnheader"][data-col="${KEY}"]`);
+  await expect(head).toBeVisible();
+
+  // a value: the walls' group shows the 0.17 they share, the total (a pipe without one) nothing; it can be grouped by
+  const menuOf = async () => {
+    await head.click({ button: "right" });
+    return page.getByTestId("header-menu");
+  };
+  let hm = await menuOf();
+  await expect(hm.getByTestId("agg-value")).toHaveAttribute("aria-checked", "true");
+  await expect(hm.getByTestId("agg-value")).toHaveText("Value");
+  await expect(hm.getByRole("menuitem", { name: /Group by: ThermalTransmittance/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(table.locator(".tr.grp", { hasText: "Class: Walls" })).toContainText("0.17");
+  await expect(table.locator(".tfoot")).not.toContainText("0.17");
+  await expect(head.getByTestId("agg-mark")).toHaveCount(0);
+  // grouped by it
+  const first = table.locator('[role="columnheader"]').first();
+  hm = await menuOf();
+  await hm.getByRole("menuitem", { name: /Group by: ThermalTransmittance/ }).click();
+  await expect(first).toContainText("ThermalTransmittance");
+  await expect(head).toHaveCount(0); // its header is the grouped first column's now
+  await first.click({ button: "right" });
+  hm = page.getByTestId("header-menu");
+  await expect(hm.getByTestId("agg-sum-grouped")).toContainText("Sum, ungrouped: ThermalTransmittance");
+  await hm.getByTestId("agg-sum-grouped").click();
+
+  // summed: it leaves the grouping at once, its header says Σ, and the two walls' 0.17 add up in their group and in
+  // the total; the CSV has the same total
+  await expect(first).not.toContainText("ThermalTransmittance");
+  await expect(head.getByTestId("agg-mark")).toHaveText("Σ");
+  await expect(table.locator(".tfoot")).toContainText("0.34");
+  await expect(table.locator(".tr.grp", { hasText: "Class: Walls" })).toContainText("0.34");
+  const csv = readFileSync(await (await exportAs(page, "csv")).path(), "utf8").split("\r\n");
+  const at = csv[0].split(",").findIndex((h) => h.includes("ThermalTransmittance"));
+  expect(csv.at(-1)?.split(",")[at]).toBe("0.34");
+  hm = await menuOf();
+  await expect(hm.getByRole("menuitem", { name: /Group by: ThermalTransmittance/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // remembered on the device, by set and property name in a versioned form: the next time the property is summed
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("omv:aggregate") ?? "null"));
+  expect(kept).toEqual({
+    version: 1,
+    columns: [{ set: "Pset_WallTypeData", property: "ThermalTransmittance", as: "sum" }],
+  });
+  await page.reload();
+  await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
+  await page.getByTestId("tab-elements").click();
+  await expect(table.locator(".tfoot")).toContainText("0.34");
+
+  // and a value again: the group shows the shared value, the total nothing, groupable
+  hm = await menuOf();
+  await hm.getByTestId("agg-value").click();
+  await expect(table.locator(".tr.grp", { hasText: "Class: Walls" })).toContainText("0.17");
+  await expect(table.locator(".tfoot")).not.toContainText(/0\.(17|34)/);
+  await expect(head.getByTestId("agg-mark")).toHaveCount(0);
+  await expect(first).not.toContainText("ThermalTransmittance"); // not grouped by it again on its own
+  hm = await menuOf();
+  await expect(hm.getByRole("menuitem", { name: /Group by: ThermalTransmittance/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("a column filter narrows the table, its sums, the visible count and the export, and comes off", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page.getByTestId("tab-elements").click();
+  const table = page.getByTestId("table");
+  const total = table.getByTestId("table-total");
+  await expect(total).toHaveText("3");
+  const head = (col: string) => table.locator(`[role="columnheader"][data-col="${col}"]`);
+  const filterOf = async (col: string) => {
+    await head(col).click({ button: "right" });
+    await page.getByTestId("header-menu").getByTestId("filter-open").click();
+    return page.getByTestId("filter-panel");
+  };
+
+  // a value from the list, with its row count: only the pipe is left, in the sums, the total and the visible count
+  let fp = await filterOf("systemType");
+  const value = fp.locator('input[data-value="Käyttövesi"]');
+  await expect(fp.locator(".option-row", { has: page.locator('input[data-value="Käyttövesi"]') })).toContainText("1");
+  await value.check();
+  await expect(fp.getByTestId("filter-rows")).toHaveText("1 row shown");
+  await page.keyboard.press("Escape");
+  await expect(total).toHaveText("1");
+  await expect(table.locator(".tfoot")).toContainText("/ 3");
+  await expect(table.locator(".tfoot")).toContainText("2.0");
+  await expect(table.getByTestId("table-visible")).toHaveText("1 element visible");
+  await expect(head("systemType").getByTestId("filter-mark")).toBeVisible();
+  await expect(page.getByTestId("filter-bar")).toContainText("1 filter");
+  await expect(table.locator(".tr.grp", { hasText: "Class: Walls" })).toHaveCount(0);
+  const csv = readFileSync(await (await exportAs(page, "csv")).path(), "utf8").split("\r\n");
+  expect(csv).toHaveLength(3); // the heading, the pipe, the total
+  expect(csv.at(-1)?.startsWith("Total (1)")).toBe(true);
+
+  // a summed figure by its range: with the value filter nothing is left; alone, the two walls
+  fp = await filterOf("length");
+  await fp.getByTestId("filter-min").fill("3");
+  await fp.getByTestId("filter-min").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(total).toHaveText("0");
+  await expect(page.getByTestId("filter-bar")).toContainText("2 filters");
+  await head("systemType").getByTestId("filter-mark").click();
+  await page.getByTestId("filter-panel").getByTestId("filter-clear").click();
+  await page.keyboard.press("Escape");
+  await expect(total).toHaveText("2");
+  await expect(table.locator(".tfoot")).toContainText("10.0");
+  await expect(head("systemType").getByTestId("filter-mark")).toHaveCount(0);
+
+  // the filtered rows selected: the existing selection, for the 3D view's own commands
+  await page.getByTestId("filter-select").click();
+  await expect(table.locator(".tr.selected")).toHaveCount(1); // the walls' merged row
+
+  // off: every row again, nothing of it kept on the device
+  await page.getByTestId("filter-clear-all").click();
+  await expect(total).toHaveText("3");
+  await expect(page.getByTestId("filter-bar")).toHaveCount(0);
+  await expect(table.getByTestId("table-visible")).toHaveText("3 elements visible");
+  const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(kept).not.toContain("Käyttövesi");
+});

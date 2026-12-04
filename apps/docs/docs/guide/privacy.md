@@ -1,0 +1,31 @@
+# Privacy
+
+**Your model never leaves your device.** Open Model Viewer is a static website: there is no server that could
+receive your file, no account, no analytics, no cookies and no third-party fonts or scripts.
+
+## How you can check it
+
+- The site sends a Content-Security-Policy that only allows connections to its own address
+  (`connect-src 'self'`). Your browser enforces it: even a bug could not send the model elsewhere.
+- Open your browser's developer tools, **Network** tab, then open a model: no request leaves the site.
+- The source is public and every release is built by GitHub Actions.
+
+## What is stored on your device
+
+| Where | What | Why | How to remove |
+|---|---|---|---|
+| Browser storage for this site (local storage) | Language and layout choices, table columns, grouping and value/sum choices | Remembered next time | Clear the site's data in the browser settings |
+
+The table is updated whenever the app stores something new. The desktop app keeps its cache in the
+application's cache folder of your system.
+
+## The desktop app
+
+The desktop app makes no network connections of its own, with one exception you start yourself: **Help → Check for
+Updates…** reads the newest release's `latest.json` from GitHub and downloads an update only if you say yes. No
+checks at startup or in the background, no telemetry. On Windows the `-setup.exe` installer can download Microsoft's
+WebView2 Runtime, again only if you answer yes; the `.msi` downloads nothing.
+
+## This website
+
+The documentation pages follow the same rules: search runs in your browser, nothing is loaded from other sites.

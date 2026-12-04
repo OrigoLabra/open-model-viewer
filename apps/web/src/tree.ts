@@ -1,0 +1,199 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// The structure tree in four ways: the location hierarchy, or by storey, by type or by system type. Nodes are built
+// when their parent is first opened (large models have tens of thousands of elements) and each node's elements are
+// collected once, when first needed.
+import { FEDERATION_ROOT, type ModelIndex, SPATIAL, type TreeNode } from "@open-model-viewer/core";
+import { classLabel, compareText, type Labels } from "@open-model-viewer/takeoff";
+import type { TFunction } from "i18next";
+import type { TreeMode } from "./store.ts";
+
+export interface TNode {
+  key: string;
+  label: string;
+  /** Small text after the label: the IFC class, or nothing. */
+  sub?: string;
+  /** Shown as a count badge (groups). */
+  count?: number;
+  /** An element or spatial container: selecting it selects this one (and its inspector shows it). */
+  id?: number;
+  /** Its elements: itself and everything under it. */
+  ids: () => number[];
+  kids: (() => TNode[]) | null;
+  /** Open before the user folds or unfolds it. */
+  open0: boolean;
+}
+
+const once = <T>(f: () => T): (() => T) => {
+  let v: T | undefined;
+  let done = false;
+  return () => {
+    if (!done) {
+      v = f();
+      done = true;
+    }
+    return v as T;
+  };
+};
+
+function below(n: TreeNode, out: number[] = []): number[] {
+  out.push(n.id);
+  for (const c of n.children) below(c, out);
+  return out;
+}
+
+export function buildTree(m: ModelIndex, mode: TreeMode, t: TFunction, L: Labels): TNode[] {
+  if (mode !== "spatial") return groupedTree(m, mode, t, L);
+  // several models: each model's project at the top, named after its file
+  const roots = m.tree.id === FEDERATION_ROOT ? m.tree.children : [m.tree];
+  return roots.map((n) => spatialNode(n, 0, t, L));
+}
+
+function spatialNode(n: TreeNode, depth: number, t: TFunction, L: Labels): TNode {
+  const key = `n:${n.id}`;
+  const kids = n.children.length
+    ? once(() => {
+        const out: TNode[] = [];
+        const rest: TreeNode[] = [];
+        for (const c of n.children) SPATIAL.has(c.type) ? out.push(spatialNode(c, depth + 1, t, L)) : rest.push(c);
+        // the elements of a container by class: a group per class, its elements when the group opens
+        const byCls = new Map<string, TreeNode[]>();
+        for (const c of rest) {
+          let a = byCls.get(c.type);
+          if (!a) byCls.set(c.type, (a = []));
+          a.push(c);
+        }
+        const groups = [...byCls]
+          .map(([cls, items]) => ({ cls, items, label: classLabel(L, cls) }))
+          .sort((a, b) => compareText(a.label, b.label));
+        for (const { cls, items, label } of groups) {
+          out.push({
+            key: `${key}:${cls}`,
+            label,
+            sub: label !== cls ? cls : undefined,
+            count: items.length,
+            ids: once(() => items.flatMap((c) => below(c))),
+            open0: false,
+            kids: once(() =>
+              [...items]
+                .sort((a, b) => compareText(a.name, b.name))
+                .map((c) => (c.children.length ? spatialNode(c, depth + 2, t, L) : leaf(c.id, c.name, t))),
+            ),
+          });
+        }
+        return out;
+      })
+    : null;
+  return {
+    key,
+    id: n.id,
+    label: n.name || t("common.unnamed"),
+    sub: n.type.replace(/^Ifc/, ""),
+    ids: once(() => below(n)),
+    kids,
+    open0: depth < 4 && n.type !== "IfcSpace" && SPATIAL.has(n.type),
+  };
+}
+
+const leaf = (id: number, name: string, t: TFunction): TNode => ({
+  key: `e:${id}`,
+  id,
+  label: name || t("common.unnamed"),
+  ids: () => [id],
+  kids: null,
+  open0: false,
+});
+
+/** Two levels of groups over the model's elements, the elements under the second. */
+function groupedTree(m: ModelIndex, mode: Exclude<TreeMode, "spatial">, t: TFunction, L: Labels): TNode[] {
+  const ids: number[] = [];
+  for (const e of m.elements()) if (!SPATIAL.has(e.cls) || (mode === "storey" && e.cls === "IfcSpace")) ids.push(e.id);
+  const cls = (id: number) => classLabel(L, m.cls(id));
+  const storeyRank = new Map<string, number>();
+  const storey = (id: number) => {
+    const st = m.storeyOf(id);
+    if (st == null) return t("tree.noStorey");
+    const n = m.name(st) || m.get(st)?.longName || `#${st}`;
+    if (!storeyRank.has(n)) storeyRank.set(n, m.elevation(st) ?? 0);
+    return n;
+  };
+  const typeOf = (id: number) => {
+    const e = m.get(id);
+    return e?.typeName || e?.objectType || t("tree.noType");
+  };
+  const [first, second, empty]: [(id: number) => string[], (id: number) => string, string] =
+    mode === "storey"
+      ? [(id) => [storey(id)], cls, t("tree.noStorey")]
+      : mode === "type"
+        ? [(id) => [cls(id)], typeOf, ""]
+        : [
+            (id) => {
+              const s = m.get(id)?.systemTypes ?? [];
+              return s.length ? s : [t("tree.noSystem")];
+            },
+            cls,
+            t("tree.noSystem"),
+          ];
+  const tree = new Map<string, Map<string, number[]>>();
+  for (const id of ids) {
+    const b = second(id);
+    for (const a of first(id)) {
+      let sub = tree.get(a);
+      if (!sub) tree.set(a, (sub = new Map()));
+      let list = sub.get(b);
+      if (!list) sub.set(b, (list = []));
+      list.push(id);
+    }
+  }
+  // storeys from the top down, the empty group last
+  const order = (x: string, y: string) =>
+    (x === empty ? 1 : y === empty ? -1 : 0) ||
+    (mode === "storey" ? (storeyRank.get(y) ?? 0) - (storeyRank.get(x) ?? 0) : 0) ||
+    compareText(x, y);
+  const tops = [...tree].sort((a, b) => order(a[0], b[0]));
+  const name = (id: number) => m.name(id) || m.get(id)?.typeName || "";
+  return tops.map(([a, sub]) => {
+    const all = once(() => [...sub.values()].flat());
+    return {
+      key: `g:${a}`,
+      label: a,
+      count: [...sub.values()].reduce((s, x) => s + x.length, 0),
+      ids: all,
+      open0: tops.length <= 6,
+      kids: once(() =>
+        [...sub]
+          .sort((x, y) => compareText(x[0], y[0]))
+          .map(([b, items]) => ({
+            key: `g:${a}\u0001${b}`,
+            label: b,
+            count: items.length,
+            ids: () => items,
+            open0: false,
+            kids: once(() =>
+              [...items].sort((x, y) => compareText(name(x), name(y))).map((id) => leaf(id, name(id), t)),
+            ),
+          })),
+      ),
+    };
+  });
+}
+
+export interface TRow {
+  node: TNode;
+  depth: number;
+  open: boolean;
+}
+
+/** The rows shown: every node whose parents are open. `toggled`: nodes the user opened or folded. */
+export function flatten(roots: TNode[], toggled: ReadonlySet<string>): TRow[] {
+  const out: TRow[] = [];
+  const walk = (ns: TNode[], depth: number) => {
+    for (const node of ns) {
+      const open = !!node.kids && node.open0 !== toggled.has(node.key);
+      out.push({ node, depth, open });
+      if (open && node.kids) walk(node.kids(), depth + 1);
+    }
+  };
+  walk(roots, 0);
+  return out;
+}

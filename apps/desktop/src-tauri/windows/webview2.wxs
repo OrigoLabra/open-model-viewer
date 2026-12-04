@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+     distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- WiX fragment for the .msi (bundle.windows.wix.fragmentPaths): the .msi never downloads anything. If the Microsoft
+     Edge WebView2 Runtime is missing, a launch condition stops the install with a message and Microsoft's page.
+     Detection is Microsoft's documented check: the "pv" value under EdgeUpdate\Clients\{GUID}, per machine
+     (WOW6432Node on 64-bit Windows) or per user; empty or 0.0.0.0 = not installed. Uninstall and repair are not
+     blocked (Installed). -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <Property Id="OMV_WV2_WOW" Secure="yes">
+      <RegistrySearch Id="OmvWebView2Wow" Root="HKLM" Key="SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="OMV_WV2_HKLM" Secure="yes">
+      <RegistrySearch Id="OmvWebView2Hklm" Root="HKLM" Key="SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" Win64="no" />
+    </Property>
+    <Property Id="OMV_WV2_HKCU" Secure="yes">
+      <RegistrySearch Id="OmvWebView2Hkcu" Root="HKCU" Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" />
+    </Property>
+    <Condition Message="Microsoft Edge WebView2 Runtime puuttuu. Asenna se ensin Microsoftin sivulta ja aja tämä asennus sitten uudelleen: https://developer.microsoft.com/microsoft-edge/webview2/ — The Microsoft Edge WebView2 Runtime is missing. Install it first from Microsoft's page, then run this installer again: https://developer.microsoft.com/microsoft-edge/webview2/"><![CDATA[Installed OR (OMV_WV2_WOW AND OMV_WV2_WOW <> "0.0.0.0") OR (OMV_WV2_HKLM AND OMV_WV2_HKLM <> "0.0.0.0") OR (OMV_WV2_HKCU AND OMV_WV2_HKCU <> "0.0.0.0")]]></Condition>
+    <!-- Referenced from tauri.conf.json (componentRefs) so the fragment is linked in. Its key path is one value under
+         the app's own key, removed on uninstall. -->
+    <DirectoryRef Id="TARGETDIR">
+      <Component Id="OmvWebView2Check" Guid="2D305AA4-0345-4484-BD19-81E6B0112D40">
+        <RegistryValue Root="HKLM" Key="Software\OrigoLabra\Open Model Viewer" Name="WebView2Check" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

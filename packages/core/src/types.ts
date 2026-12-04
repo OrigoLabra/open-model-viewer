@@ -1,0 +1,82 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/** A property's value as the model gives it: text, a number (converted to metres, m², m³), yes/no, or nothing. */
+export type Value = string | number | boolean | null;
+
+export interface Prop {
+  name: string;
+  value: Value;
+  /** "m", "m²", "m³", "pcs", "kg", "s" – set where the value is a measure converted to SI units. */
+  unit?: string;
+}
+
+/**
+ * What a set is:
+ * - attr: the element's own attributes
+ * - type: its type object
+ * - material, class: associated material and classification
+ * - system, group: the systems and groups it is assigned to
+ * - rel: other relations (coverings)
+ * - pset, qto: property and quantity sets
+ */
+export type SetKind = "attr" | "type" | "material" | "class" | "system" | "group" | "rel" | "pset" | "qto";
+
+export interface PropSet {
+  name: string;
+  kind: SetKind;
+  /** Inherited from the element's type object. */
+  fromType: boolean;
+  /** A set of a system or group the element is in (e.g. FI_Järjestelmä), not of the element itself. */
+  fromGroup?: boolean;
+  props: Prop[];
+}
+
+/** A node of the spatial tree (project → site → building → storey → elements). */
+export interface TreeNode {
+  id: number;
+  /** IFC class in schema spelling: IfcWall. */
+  type: string;
+  name: string;
+  children: TreeNode[];
+}
+
+/** One element of the model with everything the viewer and the takeoff need, in a form that can be cached. */
+export interface ElementData {
+  id: number;
+  /** IFC class in schema spelling: IfcWall. */
+  cls: string;
+  name: string;
+  longName: string;
+  objectType: string;
+  /** The name of its type object (IfcWallType …), or "". */
+  typeName: string;
+  /** Its storey (express id), or null. */
+  storey: number | null;
+  /** Its own attributes (GlobalId, Name, Tag …). */
+  attrs: Prop[];
+  /** Indexes into ModelIndexData.sets: type, material, classification, systems, relations, then its psets/qtos. */
+  sets: number[];
+  /** Indexes into ModelIndexData.sets: only its property and quantity sets (own first, then its type's). */
+  psets: number[];
+  /** The names of the systems it is assigned to. */
+  systems: string[];
+  /** The types of those systems (FI_Järjestelmä "Järjestelmätyyppi", PredefinedType …). */
+  systemTypes: string[];
+}
+
+/**
+ * The model's data as one plain, serialisable object: every set is stored once and elements refer to sets by index,
+ * so a property set shared by thousands of elements (a type's) costs memory once. Produced by an engine (IFClite:
+ * @open-model-viewer/engine-ifclite).
+ */
+export interface ModelIndexData {
+  version: 1;
+  /** IFC2X3, IFC4, IFC4X3 … */
+  schema: string;
+  tree: TreeNode;
+  sets: PropSet[];
+  elements: ElementData[];
+  /** Storey express id → elevation in metres (for ordering storeys). */
+  elevations: Record<number, number>;
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@open-model-viewer/theme",
+  "version": "0.1.0",
+  "description": "Open Model Viewer's colours and theme tokens (light and dark) as CSS variables: the web app, the docs site and the desktop app share them.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    "./theme.css": "./theme.css"
+  },
+  "files": [
+    "theme.css"
+  ]
+}

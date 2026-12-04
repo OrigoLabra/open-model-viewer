@@ -1,0 +1,61 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+ * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* Open Model Viewer's colours: one blue accent on a white / light-grey base, neutral greys for text and lines.
+ * The single source of the palette for the web app, the docs site and the desktop app. Every text colour meets WCAG AA
+ * (4.5:1) on the backgrounds it is used on. Dark: set data-theme="dark" on <html>. */
+
+:root {
+  /* base */
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-3: #eceff3;
+  --line: #e1e5eb;
+  --line-strong: #c9cfd8;
+  /* text */
+  --text: #1a1f29;
+  --text-2: #4a5363;
+  --muted: #676f7d;
+  /* the accent: buttons, links, focus rings, active tabs, check boxes */
+  --accent: #1a5dcc;
+  --accent-strong: #154ba8;
+  --accent-soft: #e8f0fd;
+  --accent-text: #ffffff;
+  /* selection in lists and the tree */
+  --sel: #e3edfc;
+  --sel-line: #1a5dcc;
+  /* a computed value or a partly hidden group (the only non-blue signal) */
+  --warn: #8a5300;
+  /* the 3D view: its background and the colour of selected elements */
+  --viewport: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #e9edf2 100%);
+  --highlight-3d: #1f6bff;
+
+  --shadow: 0 6px 24px rgb(16 24 40 / 14%), 0 1px 3px rgb(16 24 40 / 8%);
+  --overlay: rgb(244 246 249 / 72%);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #111418;
+  --surface: #181c22;
+  --surface-2: #1d2128;
+  --surface-3: #252a32;
+  --line: #2b3039;
+  --line-strong: #3a414c;
+  --text: #e6e9ee;
+  --text-2: #b3bac5;
+  --muted: #8b93a1;
+  --accent: #5b9bff;
+  --accent-strong: #84b4ff;
+  --accent-soft: #1b2a44;
+  --accent-text: #0d1626;
+  --sel: #1d3457;
+  --sel-line: #5b9bff;
+  --warn: #e3b05a;
+  --viewport: radial-gradient(ellipse at 50% 30%, #262b33 0%, #14171c 100%);
+  --highlight-3d: #4d8dff;
+
+  --shadow: 0 8px 28px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 30%);
+  --overlay: rgb(17 20 24 / 72%);
+  color-scheme: dark;
+}

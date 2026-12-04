@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+     distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>open-model-viewer · engine benchmark</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #1d2330; background: #fff; }
+    header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #e2e5ea; }
+    #view { width: 1280px; height: 720px; position: relative; background: #f4f5f7; }
+    #out { padding: 10px 16px; white-space: pre-wrap; font: 12px/1.4 ui-monospace, monospace; }
+    label { white-space: nowrap; }
+    button { padding: 4px 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Engine benchmark</strong>
+    <select id="engine">
+      <option value="webifc">web-ifc + three.js</option>
+      <option value="fragments">Fragments</option>
+      <option value="ifclite">IFClite (WebGPU)</option>
+      <option value="ifclite-three">IFClite geometry + three.js (WebGL)</option>
+    </select>
+    <span id="models">loading models…</span>
+    <button type="button" id="run">Run</button>
+    <span>One engine per page load: reload between runs.</span>
+  </header>
+  <div id="view"></div>
+  <div id="out"></div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

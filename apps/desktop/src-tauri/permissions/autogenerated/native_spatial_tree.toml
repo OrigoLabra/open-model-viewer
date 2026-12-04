@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-native-spatial-tree"
+description = "Enables the native_spatial_tree command without any pre-configured scope."
+commands.allow = ["native_spatial_tree"]
+
+[[permission]]
+identifier = "deny-native-spatial-tree"
+description = "Denies the native_spatial_tree command without any pre-configured scope."
+commands.deny = ["native_spatial_tree"]

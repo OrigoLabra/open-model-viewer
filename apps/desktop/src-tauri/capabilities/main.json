@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The only window. The page gets events and the app's own commands; dialogs and files stay in Rust, so the page cannot open dialogs, read files or open links. The app makes no network requests at all.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-open-model-dialog",
+    "allow-app-language",
+    "allow-take-open-requests",
+    "allow-read-model-file",
+    "allow-recent-files",
+    "allow-open-recent",
+    "allow-clear-recent-files",
+    "allow-native-engine-status",
+    "allow-native-model-open",
+    "allow-native-model-close",
+    "allow-get-geometry-streaming-from-path",
+    "allow-get-native-geometry-cache-stream-status",
+    "allow-get-native-geometry-cache-manifest",
+    "allow-native-geometry-tile",
+    "allow-native-pick",
+    "allow-native-cancel",
+    "allow-native-model-index",
+    "allow-native-index-status",
+    "allow-native-properties",
+    "allow-native-spatial-tree",
+    "allow-native-storeys",
+    "allow-native-clear-cache"
+  ]
+}

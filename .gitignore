@@ -1,0 +1,25 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+coverage/
+playwright-report/
+test-results/
+apps/web/public/vendor/
+# models stay local: only the public test models are in the repository
+*.ifc
+*.IFC
+*.frag
+!test-models/*.ifc
+models/
+.env*
+
+# Rust
+target/
+apps/desktop/src-tauri/gen/
+
+# benchmark screenshots may show non-public models: never commit them
+docs/benchmark/**/*.png
+
+# local golden runs: model paths, summaries and records of your own models (never committed)
+.local/

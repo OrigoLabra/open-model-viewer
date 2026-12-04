@@ -1,0 +1,31 @@
+# Tietosuoja
+
+**Mallisi ei lähde laitteeltasi.** Open Model Viewer on staattinen verkkosivu: ei palvelinta, joka voisi vastaanottaa
+tiedostosi, ei käyttäjätiliä, ei analytiikkaa, ei evästeitä eikä kolmansien osapuolten fontteja tai skriptejä.
+
+## Miten voit tarkistaa sen itse
+
+- Sivusto lähettää Content-Security-Policy-otsakkeen, joka sallii yhteydet vain sen omaan osoitteeseen
+  (`connect-src 'self'`). Selain valvoo sitä: edes ohjelmavirhe ei voisi lähettää mallia muualle.
+- Avaa selaimen kehittäjätyökalujen **Network**-välilehti ja avaa malli: yksikään pyyntö ei lähde sivustolta.
+- Lähdekoodi on julkinen, ja jokainen julkaisu buildataan GitHub Actionsissa.
+
+## Mitä laitteellesi tallennetaan
+
+| Missä | Mitä | Miksi | Miten poistat |
+|---|---|---|---|
+| Sivuston selaintallennustila (local storage) | Kieli- ja asetteluvalinnat, taulukon sarakkeet, ryhmittely ja arvo/summa-valinnat | Muistetaan seuraavalla kerralla | Tyhjennä sivuston tiedot selaimen asetuksista |
+
+Taulukko päivitetään aina, kun sovellus alkaa tallentaa jotain uutta. Työpöytäsovellus pitää välimuistinsa
+käyttöjärjestelmän sovellusvälimuistikansiossa.
+
+## Työpöytäsovellus
+
+Työpöytäsovellus ei ota omia verkkoyhteyksiä, yhtä itse käynnistämääsi poikkeusta lukuun ottamatta: **Help → Check
+for Updates…** lukee uusimman julkaisun `latest.json`in GitHubista ja lataa päivityksen vain, jos vastaat kyllä.
+Ei tarkistuksia käynnistyksessä tai taustalla, ei telemetriaa. Windowsissa `-setup.exe`-asennusohjelma voi ladata
+Microsoftin WebView2 Runtimen, sekin vain kyllä-vastauksella; `.msi` ei lataa mitään.
+
+## Tämä verkkosivusto
+
+Dokumentaatiosivut noudattavat samoja sääntöjä: haku toimii selaimessasi, eikä mitään ladata muilta sivustoilta.
