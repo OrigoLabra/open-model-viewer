@@ -3,6 +3,12 @@
 Changes to the Open Model Viewer app. Web and desktop are one product and share the version
 ([docs/JULKAISUT.md](docs/JULKAISUT.md)). The library packages keep their own changelogs in `packages/*/CHANGELOG.md`.
 
+## 0.1.1 (2026-12-04)
+
+### Patch Changes
+
+- The web app and the documentation are published to viewer.origolabra.com with each release (the 0.1.0 deploy step failed).
+
 ## 0.1.0
 
 ### First release
