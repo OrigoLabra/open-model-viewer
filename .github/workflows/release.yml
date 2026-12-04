@@ -135,13 +135,16 @@ jobs:
           cp -R apps/web/dist site/app
           rm -f site/app/_headers
           { echo; sed -E 's#^/#/app/#' apps/web/public/_headers; } >> site/_headers
+      # wrangler straight from npm, not cloudflare/wrangler-action: the action installs wrangler with the workspace's
+      # package manager, which pnpm refuses at the workspace root (v0.1.0's deploy failed on it)
       - name: Deploy
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # stable → production branch; beta → preview alias beta.<project>.pages.dev
-          command: pages deploy site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=${{ github.event.release.prerelease && 'beta' || 'main' }} --commit-hash=${{ github.sha }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # stable → production branch; beta → preview alias beta.<project>.pages.dev
+        run: >-
+          npx --yes wrangler@4 pages deploy site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          --branch=${{ github.event.release.prerelease && 'beta' || 'main' }} --commit-hash=${{ github.sha }}
 
   npm:
     name: Libraries to npm
