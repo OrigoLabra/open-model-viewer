@@ -26,6 +26,7 @@ import { LABELS } from "../../packages/takeoff/src/index.ts";
 import { attest, sourcesHash } from "./attestation.ts";
 import { compare, federate, type OracleResult, type Report } from "./compare.ts";
 import { type LocalModel, localDir, localModels, ROOT } from "./local-models.ts";
+import { lock } from "./lock.ts";
 
 const HERE = join(ROOT, "tools/takeoff-oracle");
 const PUBLIC = join(ROOT, "test-models");
@@ -209,6 +210,17 @@ function print(results: Result[]): void {
 }
 
 const t0 = Date.now();
+const own = publicOnly ? [] : localModels();
+const missing = own.filter((m) => !existsSync(m.path));
+const mine = own.filter((m) => existsSync(m.path));
+// (the public models' results are in a folder of the run's own)
+if (mine.length)
+  try {
+    lock(join(localDir(), "oracle"), ROOT);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
 const sources = sourcesHash();
 const all: Result[] = [];
 console.log(`Public test models (${READERS.join(", ")})`);
@@ -234,9 +246,6 @@ if (twice) {
 for (const f of self) console.log(`  ${f.noticed ? "ok  " : "FAIL"} ${f.fault}`);
 rmSync(pubOut, { recursive: true, force: true });
 
-const own = publicOnly ? [] : localModels();
-const missing = own.filter((m) => !existsSync(m.path));
-const mine = own.filter((m) => existsSync(m.path));
 if (mine.length) {
   console.log(`\nYour own models (${READERS.join(", ")})`);
   all.push(...(await run(mine, subsets(mine.map((m) => m.name)), join(localDir(), "oracle"))));
