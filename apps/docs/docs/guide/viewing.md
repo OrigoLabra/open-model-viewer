@@ -157,7 +157,8 @@ tree or a table.
 The scissors icon cuts the model open. While the tool is on, a small bar at the bottom of the 3D view tells what to do
 next.
 
-- **Cut along a surface:** click it. What is in front of the surface goes away. Clicking another surface adds a cut.
+- **Cut at a surface:** click it. What is in front of the surface goes away. The cut is always level or upright: a
+  sloping roof is cut straight down where you click. Clicking another surface adds a cut.
 - **Cut at a storey:** choose **At a storey** in the bar. Everything above 1.2 m from that storey's floor goes away.
 - **Move a cut:** drag its arrow, or hold Ctrl (or Cmd on a Mac) and turn the wheel: up pushes it away from you. The wheel
   moves the cut you used last, whose arrow is the bright one.
