@@ -8,7 +8,7 @@ import { LABELS } from "@open-model-viewer/takeoff";
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 import type { TreeMode } from "../src/store.ts";
-import { buildTree, byStorey, flatten, noMode, type TNode, type TreeModel } from "../src/tree.ts";
+import { buildTree, byStorey, flatten, noMode, type TNode, type TreeModel, treeElements } from "../src/tree.ts";
 
 const sample = expandIndex(
   JSON.parse(readFileSync(new URL("../../../test-models/native-index/omv-sample.json", import.meta.url), "utf8")),
@@ -267,4 +267,40 @@ describe("the search", () => {
       expect(performance.now() - start, mode).toBeLessThan(1000);
     }
   });
+});
+
+describe("every grouping of the tree", () => {
+  const models = [
+    "omv-sample",
+    "omv-index-features",
+    "omv-index-ifc2x3",
+    "omv-synthetic",
+    "omv-units",
+    "omv-units-feet",
+    "omv-unplaced",
+  ];
+  const index = (name: string) =>
+    expandIndex(
+      JSON.parse(readFileSync(new URL(`../../../test-models/native-index/${name}.json`, import.meta.url), "utf8")),
+    );
+  const leaves = (ns: TNode[]): number[] =>
+    ns.flatMap((n) => {
+      const kids = n.kids?.() ?? [];
+      return [...(n.id != null ? [n.id] : []), ...leaves(kids)];
+    });
+  const sorted = (xs: Iterable<number>) => [...xs].sort((a, b) => a - b);
+
+  for (const name of models)
+    it(`of ${name} lists each of its elements, also one without a storey, a material or a system`, () => {
+      const m = new ModelIndex(index(name));
+      const all: TreeModel[] = [{ slot: 0, name, ids: () => m.elements().map((e) => e.id) }];
+      for (const mode of ["spatial", "storey", "type", "material", "system", "model"] as TreeMode[]) {
+        const rows = leaves(buildTree(m, mode, t, LABELS.en, all).roots);
+        const listed = new Set(rows);
+        for (const id of treeElements(m, false)) expect(listed.has(id), `${mode} #${id}`).toBe(true);
+        for (const id of rows) expect(id === m.tree.id || m.get(id) != null, `${mode} #${id}`).toBe(true);
+        // an element of several materials or systems has a row in each
+        if (mode !== "material" && mode !== "system") expect(sorted(rows)).toEqual(sorted(listed));
+      }
+    });
 });

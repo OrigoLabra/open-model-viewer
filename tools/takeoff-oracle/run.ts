@@ -29,6 +29,7 @@ const publicModels: LocalModel[] = [
   "omv-synthetic",
   "omv-units",
   "omv-units-feet",
+  "omv-unplaced",
 ].map((name) => ({ name, path: join(PUBLIC, `${name}.ifc`) }));
 
 const READERS = ["web", "desktop"] as const;

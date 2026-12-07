@@ -283,7 +283,7 @@ class Model:
         for r in by("IfcRelNests"):
             for o in r.RelatedObjects or ():
                 self.hosts_of[o.id()].add((2, r.RelatingObject.id()))
-        for r in by("IfcRelAggregates"):
+        for r in (r for r in by("IfcRelAggregates") if r.RelatingObject):
             for o in r.RelatedObjects or ():
                 self.hosts_of[o.id()].add((3, r.RelatingObject.id()))
 
@@ -291,17 +291,44 @@ class Model:
 
     def _structure(self):
         f = self.f
-        parent, children = {}, defaultdict(list)
+
+        def building(o):
+            return o.is_a("IfcElement") and not o.is_a("IfcFeatureElement") and not o.is_a("IfcVirtualElement")
+
+        # SPEC 1.2: what each object may be under, the best first
+        above, below = defaultdict(list), defaultdict(set)
         for cls, whole, parts in (
             ("IfcRelAggregates", "RelatingObject", "RelatedObjects"),
             ("IfcRelContainedInSpatialStructure", "RelatingStructure", "RelatedElements"),
+            ("IfcRelNests", "RelatingObject", "RelatedObjects"),
         ):
             for r in sorted(f.by_type(cls), key=lambda r: r.id()):
+                p = getattr(r, whole)
                 for o in getattr(r, parts) or ():
-                    if o and o.id() not in parent:
-                        parent[o.id()] = getattr(r, whole)
-                        children[getattr(r, whole).id()].append(o)
+                    if o and p and o != p and (cls != "IfcRelNests" or building(o)):
+                        above[o.id()].append(p)
+                        below[p.id()].add(o.id())
+        leads = {self.project.id()}
+        todo = [self.project.id()]
+        while todo:
+            for c in below[todo.pop()] - leads:
+                leads.add(c)
+                todo.append(c)
+        parent = {o: next((p for p in ps if p.id() in leads), ps[0]) for o, ps in above.items()}
+        # 1.3: those left outside, under the project
+        for o in sorted(f.by_type("IfcElement") + f.by_type("IfcSpatialStructureElement"), key=lambda o: o.id()):
+            if not (building(o) or o.is_a("IfcSpatialStructureElement")):
+                continue
+            chain = [o]
+            while (p := parent.get(chain[-1].id())) and p not in chain:
+                chain.append(p)
+            if self.project not in chain:
+                top = [x for x in chain if building(x) or x.is_a("IfcSpatialStructureElement")][-1]
+                parent[top.id()] = self.project
         self.parent = parent
+        children = defaultdict(list)
+        for o, p in parent.items():
+            children[p.id()].append(f.by_id(o))
         self.structure, seen, stack = [], set(), [self.project]
         while stack:
             o = stack.pop()
@@ -317,6 +344,13 @@ class Model:
         self.elements = [o for o in self.structure if not spatial(o)]
         self.rooms = [o for o in self.structure if o.is_a("IfcSpace")]
         self.element_ids = {o.id() for o in self.elements}
+        # SPEC 1.1: every one in the file, once
+        for rows, every in (
+            (filter(building, self.elements), filter(building, f.by_type("IfcElement"))),
+            (self.rooms, f.by_type("IfcSpace")),
+        ):
+            if sorted(o.id() for o in rows) != sorted(o.id() for o in every):
+                raise SystemExit(f"{self.label}: the oracle's rows are not the file's elements")
 
     def storey(self, o):
         seen = set()
@@ -707,7 +741,7 @@ class Model:
         }
 
     def wholes_and_parts(self):
-        """How many parts have a figure in a column where a whole above them has one too (§1.2 counts both)."""
+        """How many parts have a figure in a column where a whole above them has one too (§1.4 counts both)."""
         n = 0
         for o in self.elements:
             row = self.rows_cache[o.id()]

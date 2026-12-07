@@ -49,7 +49,8 @@ use crate::model::Model;
 /// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
 ///    not guessed; masses in kg.
 /// 6: units: any SI or derived unit a property or quantity states as its own (flow, power, pressure …).
-pub const INDEX_FORMAT_VERSION: u32 = 6;
+/// 9: every building element, also one the model places nowhere; nested elements under what they are nested in.
+pub const INDEX_FORMAT_VERSION: u32 = 9;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
@@ -502,6 +503,43 @@ fn text(a: Option<&AttributeValue>) -> String {
     }
 }
 
+/// reader.ts `isPlacedProductType`: a class whose every instance is in the model's structure, wherever the model places
+/// it: building elements and the spatial structure, not openings nor virtual elements.
+pub fn placed(kw: &str) -> bool {
+    subtype(kw, &["IfcSpatialStructureElement"])
+        || (subtype(kw, &["IfcElement"]) && !subtype(kw, &["IfcFeatureElement", "IfcVirtualElement"]))
+}
+
+/// Whether a class is one of these or below one, by the newest schema that has it (as IFClite's union of schemas in TS).
+fn subtype(kw: &str, of: &[&str]) -> bool {
+    let info = |name: &str| {
+        [SchemaVersion::Ifc4x3, SchemaVersion::Ifc4, SchemaVersion::Ifc2x3].iter().find_map(|v| v.entity_info(name))
+    };
+    let upper = kw.to_ascii_uppercase();
+    // drafts of IFC4.3 in real files, which no schema table has (the parser's ENTITY_NAME_ALIASES)
+    let mut cur = info(match upper.as_str() {
+        "IFCSOLIDSTRATUM" | "IFCVOIDSTRATUM" | "IFCWATERSTRATUM" => "IFCGEOTECHNICALSTRATUM",
+        k => k,
+    });
+    while let Some(i) = cur {
+        if of.iter().any(|o| o.eq_ignore_ascii_case(i.name)) {
+            return true;
+        }
+        cur = i.parent.and_then(info);
+    }
+    false
+}
+
+/// An object and everything under it, those already there left alone.
+fn reach(from: u32, children: &HashMap<u32, Vec<u32>>, out: &mut HashSet<u32>) {
+    let mut todo = vec![from];
+    while let Some(id) = todo.pop() {
+        if out.insert(id) {
+            todo.extend(children.get(&id).into_iter().flatten());
+        }
+    }
+}
+
 fn ref_(a: Option<&AttributeValue>) -> Option<u32> {
     match a {
         Some(AttributeValue::EntityRef(id)) => Some(*id),
@@ -693,7 +731,7 @@ pub fn build(model: &Model, status: &IndexStatus) -> Result<(Vec<u8>, IndexCount
     let index = model.index().map_err(IndexError::Failed)?;
     status.set(0.3);
     let bytes = model.bytes();
-    let mut r = Reader::new(bytes, index.spans.clone(), &index.by_type, status);
+    let mut r = Reader::new(bytes, index.spans.clone(), &index.by_type, &index.placed, status);
     r.read()
 }
 
@@ -716,6 +754,7 @@ struct Reader<'a> {
     spans: Arc<EntityIndex>,
     decoder: EntityDecoder<'a>,
     by_type: &'a HashMap<&'static str, Vec<u32>>,
+    placed: &'a [u32],
     status: &'a IndexStatus,
     schema: String,
     names: HashMap<String, &'static [&'static str]>,
@@ -751,6 +790,7 @@ impl<'a> Reader<'a> {
         bytes: &'a [u8],
         spans: Arc<EntityIndex>,
         by_type: &'a HashMap<&'static str, Vec<u32>>,
+        placed: &'a [u32],
         status: &'a IndexStatus,
     ) -> Self {
         let schema = SchemaFamily::detect(bytes).map_or("IFC4", SchemaFamily::as_str).to_string();
@@ -760,6 +800,7 @@ impl<'a> Reader<'a> {
             spans,
             decoder,
             by_type,
+            placed,
             status,
             schema,
             names: HashMap::new(),
@@ -1201,33 +1242,78 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Whether a record is of a class of building elements.
+    fn is_building(&self, id: u32) -> bool {
+        self.placed.binary_search(&id).is_ok() && !subtype(&self.kw(id), &["IfcSpatialStructureElement"])
+    }
+
     fn spatial_tree(&mut self, parents: &mut HashMap<u32, u32>) -> Result<Node, IndexError> {
         let Some(&proj) = self.ids("IFCPROJECT").first() else {
             return Err(IndexError::Failed("The file has no IfcProject".into()));
         };
-        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
-        let mut add = |p: u32, c: u32| {
-            if parents.contains_key(&c) {
-                return; // first parent wins
-            }
-            parents.insert(c, p);
-            children.entry(p).or_default().push(c);
-        };
-        for &r in self.ids("IFCRELAGGREGATES") {
-            let l = self.line(r);
-            if let Some(p) = ref_(get(l.as_ref(), "RelatingObject")) {
-                for c in refs(get(l.as_ref(), "RelatedObjects")) {
-                    add(p, c);
+        // what each object may be under, the best first: the whole it is a part of, the spatial element containing it,
+        // what it is nested in (building elements only: a port is no part)
+        let mut links: Vec<(u32, u32)> = Vec::new();
+        for (rel, parent, kids) in [
+            ("IFCRELAGGREGATES", "RelatingObject", "RelatedObjects"),
+            ("IFCRELCONTAINEDINSPATIALSTRUCTURE", "RelatingStructure", "RelatedElements"),
+            ("IFCRELNESTS", "RelatingObject", "RelatedObjects"),
+        ] {
+            for &r in self.ids(rel) {
+                let l = self.line(r);
+                let Some(p) = ref_(get(l.as_ref(), parent)) else { continue };
+                for c in refs(get(l.as_ref(), kids)) {
+                    if p != c && self.exists(p) && self.exists(c) && (rel != "IFCRELNESTS" || self.is_building(c)) {
+                        links.push((p, c));
+                    }
                 }
             }
         }
-        for &r in self.ids("IFCRELCONTAINEDINSPATIALSTRUCTURE") {
-            let l = self.line(r);
-            if let Some(p) = ref_(get(l.as_ref(), "RelatingStructure")) {
-                for c in refs(get(l.as_ref(), "RelatedElements")) {
-                    add(p, c);
-                }
+        let mut below: HashMap<u32, Vec<u32>> = HashMap::new();
+        for &(p, c) in &links {
+            below.entry(p).or_default().push(c);
+        }
+        let mut leads = HashSet::new();
+        reach(proj, &below, &mut leads);
+        // the first parent that leads to the project, else the first (a malformed model can give several)
+        for &(p, c) in &links {
+            if leads.contains(&p) {
+                parents.entry(c).or_insert(p);
             }
+        }
+        for &(p, c) in &links {
+            parents.entry(c).or_insert(p);
+        }
+        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+        let mut set = HashSet::new();
+        for &(p, c) in &links {
+            if parents.get(&c) == Some(&p) && set.insert(c) {
+                children.entry(p).or_default().push(c);
+            }
+        }
+        // a building element the model places nowhere is still one: it, or the topmost one it is part of, under the
+        // project
+        let mut reached = HashSet::new();
+        reach(proj, &children, &mut reached);
+        for &id in self.placed {
+            if reached.contains(&id) {
+                continue;
+            }
+            let mut top = id;
+            let mut way = HashSet::new();
+            let mut cur = Some(id);
+            while let Some(c) = cur {
+                if !way.insert(c) {
+                    break;
+                }
+                if self.placed.binary_search(&c).is_ok() {
+                    top = c;
+                }
+                cur = parents.get(&c).copied();
+            }
+            parents.insert(top, proj);
+            children.entry(proj).or_default().push(top);
+            reach(top, &children, &mut reached);
         }
         let mut seen = HashSet::new();
         Ok(self.node(proj, &children, &mut seen))

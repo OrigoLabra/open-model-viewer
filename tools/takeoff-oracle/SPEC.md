@@ -9,14 +9,26 @@ stays wrong.
 
 ## 1. Rows
 
-1. The model's structure is everything reached from `IfcProject` through `IfcRelAggregates` and
-   `IfcRelContainedInSpatialStructure`. An object has one parent: the whole it is aggregated into, else the spatial
-   element that contains it (the first one, where a model breaks IFC's rule of one).
-2. **Elements** table: every object of the structure that is not spatial (`IfcProject`, and every kind of
-   `IfcSpatialElement` / `IfcSpatialStructureElement`). One row each. A whole and its parts are all rows. Objects
-   outside the structure (openings, unplaced elements) are no rows.
-3. **Rooms** table: every `IfcSpace` of the structure. One row each.
-4. Several models open together: the rows of each, one after another. Nothing is matched between models: an object
+1. A *building element* is an `IfcElement` of any kind, except `IfcFeatureElement` (openings and the like, which are
+   holes or bumps of an element) and `IfcVirtualElement` (a boundary, nothing built). **Every building element and every
+   `IfcSpace` in the file is a row, exactly once**, wherever the model places it and also when it places it nowhere.
+2. An object has one parent: the first of
+   - the whole it is a part of (`IfcRelAggregates`),
+   - the spatial element that contains it (`IfcRelContainedInSpatialStructure`),
+   - what it is nested in (`IfcRelNests`; only a building element: a port is no part)
+
+   that leads to `IfcProject`, and where none does, the first of them. (A part of an assembly that the model places
+   nowhere, but which itself is contained in a storey, is in that storey.) Within one relation the first one in the
+   file counts, where a model breaks IFC's rule of one.
+3. The model's structure is everything that has `IfcProject` above it by these parents. A building element or an
+   `IfcSpatialStructureElement` left outside is added to it directly under the project, its own parts and contents under
+   it: the topmost such object above it, so that a storey not tied to the building is still its elements' storey. Where
+   an element is is never worked out from anything else (what it is referenced from, its group, the opening it fills,
+   its geometry): what the model does not place in a storey has no storey.
+4. **Elements** table: every object of the structure that is not spatial (`IfcProject`, and every kind of
+   `IfcSpatialElement` / `IfcSpatialStructureElement`). One row each. A whole and its parts are all rows.
+5. **Rooms** table: every `IfcSpace` of the structure. One row each.
+6. Several models open together: the rows of each, one after another. Nothing is matched between models: an object
    with the same GlobalId in two models is two rows, storeys with the same name are one group and storeys with
    different names (the spelling counts: `Level 1`, `LEVEL 1`) are two.
 
