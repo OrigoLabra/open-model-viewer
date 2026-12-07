@@ -268,8 +268,7 @@ function checkFilters(ds: Dataset, groupings: string[][] | undefined, bad: Bad):
         if (x.values?.length && !x.values.includes(empty ? EMPTY : String(v))) return false;
         if (x.min != null || x.max != null) {
           if (typeof v !== "number") return false;
-          const p = 10 ** (ds.cols.find((c) => c.key === k)?.digits ?? 2);
-          const s = Math.round(v * p) / p;
+          const s = asShown(v, ds.cols.find((c) => c.key === k)?.digits ?? 2);
           if ((x.min != null && s < x.min) || (x.max != null && s > x.max)) return false;
         }
         return true;
@@ -298,6 +297,10 @@ function shared(rows: readonly Row[], key: string): number | null {
   return vs.size === 1 && typeof v === "number" ? v : null;
 }
 
+/** A figure as the table shows it. */
+const asShown = (v: number, digits: number) =>
+  Number(new Intl.NumberFormat("en", { maximumFractionDigits: digits, useGrouping: false }).format(v));
+
 /** The CSV's total line is the table's total; its lines add up to it (within their rounding). */
 function checkCsv(ds: Dataset, keys: string[], total: Record<string, number | null>, where: string, bad: Bad): void {
   const sep = ";";
@@ -309,13 +312,13 @@ function checkCsv(ds: Dataset, keys: string[], total: Record<string, number | nu
   ds.cols.forEach((c, i) => {
     if (c.num && c.noSum && i > 0) {
       const v = shared(ds.rows, c.key);
-      const want = v == null ? null : Number(v.toFixed(c.digits ?? 2));
+      const want = v == null ? null : asShown(v, c.digits ?? 2);
       if (parse(last[i]) !== want) bad(`${where}: CSV total ${c.key} ${last[i]} ≠ the rows' shared value ${v}`);
     }
     if (!c.num || c.noSum || i === 0) return;
     const t = total[c.key];
     const shown = parse(last[i]);
-    const want = t == null ? null : Number(t.toFixed(c.digits ?? 2));
+    const want = t == null ? null : asShown(t, c.digits ?? 2);
     if (shown !== want) bad(`${where}: CSV total ${c.key} ${shown} ≠ ${want}`);
     const sum = body.reduce((a, r) => a + (parse(r[i]) ?? 0), 0);
     // each line is rounded to the column's digits
@@ -355,7 +358,7 @@ function checkXlsx(ds: Dataset, keys: string[], total: Record<string, number | n
         ...m[4].matchAll(
           /<c r="([A-Z]+)\d+"( t="inlineStr")?(?: s="(\d+)")?>(?:<v>([^<]*)<\/v>|<is><t[^>]*>([^<]*)<\/t><\/is>)<\/c>/g,
         ),
-      ].map((c) => [c[1], { bold: c[3] === "1" || c[3] === "3", num: c[4] != null ? Number(c[4]) : null }]),
+      ].map((c) => [c[1], { bold: c[3] === "1" || Number(c[3]) >= 6, num: c[4] != null ? Number(c[4]) : null }]),
     ),
   }));
   const col = (i: number) => {

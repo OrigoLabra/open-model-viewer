@@ -1,13 +1,14 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The table as text (CSV, the clipboard) and as an Excel workbook, as it is shown: grouped, merged, sorted.
+import { shown } from "./figures.ts";
 import { EMPTY, type Group, type Sort, tableLines, totals } from "./grouping.ts";
 import { type Labels, unitLabel } from "./labels.ts";
 import type { Cell, Col, Dataset } from "./tables.ts";
 import { type SheetRow, xlsx } from "./xlsx.ts";
 
 const plain = (v: Cell, c: Col, L: Labels) =>
-  v == null || v === "" ? "" : typeof v === "number" ? v.toFixed(c.digits ?? 2).replace(".", L.decimal) : String(v);
+  v == null || v === "" ? "" : typeof v === "number" ? shown(v, c.digits ?? 2).replace(".", L.decimal) : String(v);
 
 /** A column's heading: its set (for a property column, and whose it is when not the element's), its name and its
  *  unit. */
@@ -19,7 +20,7 @@ const groupValue = (v: string, L: Labels) => (v === EMPTY ? L.empty : v);
 /** The table's items as text (identical items as one line with their count and sums; the grouped columns are in every
  *  line). `sep`: the language's CSV separator, or "\t" for the clipboard. */
 export function delimited(ds: Dataset, keys: readonly string[], sort: Sort, sep: string, L: Labels): string {
-  const q = (s: string) => (s.includes(sep) || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s);
+  const q = (s: string) => (s.includes(sep) || /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const lines = [ds.cols.map((c) => q(heading(c, L))).join(sep)];
   for (const l of tableLines(ds, keys, sort))
     if (l.item) lines.push(ds.cols.map((c) => q(plain(l.item[c.key], c, L))).join(sep));
@@ -65,6 +66,6 @@ export function workbook(ds: Dataset, keys: readonly string[], sort: Sort, L: La
     ds.label || L.sheet,
     ds.cols.map((c) => heading(c, L)),
     out,
-    { filter: !keys.length },
+    { filter: !keys.length, digits: ds.cols.map((c) => c.digits) },
   );
 }

@@ -2,6 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Grouping by chosen columns with sums, identical items merged into one row, sorting: the table, the CSV and the
 // workbook all walk the same lines.
+import { clean, valueKey } from "./figures.ts";
 import type { Col, Dataset, Row } from "./tables.ts";
 
 export interface Group {
@@ -45,17 +46,26 @@ export function compareText(a: string, b: string): number {
   return coll.compare(a, b);
 }
 
+/** A column's sum over the rows, without float noise; null when no row has a figure. */
+function sumOf(rows: readonly Row[], key: string): number | null {
+  let s: number | null = null;
+  for (const r of rows) {
+    const v = r[key];
+    if (typeof v === "number") s = (s ?? 0) + v;
+  }
+  return s == null ? null : clean(s);
+}
+
+/** Do all the rows have the same value in the column? */
+function allSame(rows: readonly Row[], key: string): boolean {
+  if (!rows.length) return true;
+  const k = valueKey(rows[0][key]);
+  return rows.every((r) => valueKey(r[key]) === k);
+}
+
 export function sums(rows: readonly Row[], cols: readonly Col[]): Record<string, number | null> {
   const out: Record<string, number | null> = {};
-  for (const c of cols) {
-    if (!c.num || c.noSum) continue;
-    let s: number | null = null;
-    for (const r of rows) {
-      const v = r[c.key];
-      if (typeof v === "number") s = (s ?? 0) + v;
-    }
-    out[c.key] = s;
-  }
+  for (const c of cols) if (c.num && !c.noSum) out[c.key] = sumOf(rows, c.key);
   return out;
 }
 
@@ -70,7 +80,7 @@ export function mergeRows(rows: readonly Row[], ds: Dataset): Row[] {
   const merge = ds.merge;
   const by = new Map<string, Row[]>();
   for (const r of rows) {
-    const k = merge.map((c) => String(r[c] ?? "")).join("\u0001");
+    const k = merge.map((c) => valueKey(r[c])).join("\u0001");
     let a = by.get(k);
     if (!a) by.set(k, (a = []));
     a.push(r);
@@ -80,11 +90,8 @@ export function mergeRows(rows: readonly Row[], ds: Dataset): Row[] {
     const out: Row = { id: rs[0].id };
     for (const c of ds.cols) {
       const v = rs[0][c.key];
-      if (c.num && !c.noSum) {
-        let s: number | null = null;
-        for (const r of rs) if (typeof r[c.key] === "number") s = (s ?? 0) + (r[c.key] as number);
-        out[c.key] = s;
-      } else out[c.key] = rs.every((r) => r[c.key] === v) ? v : null;
+      if (c.num && !c.noSum) out[c.key] = sumOf(rs, c.key);
+      else out[c.key] = allSame(rs, c.key) ? v : null;
     }
     members.set(
       out,
@@ -101,7 +108,7 @@ export function same(rows: readonly Row[], cols: readonly Col[]): Record<string,
   for (const c of cols) {
     if (c.num && !c.noSum) continue;
     const v = rows[0]?.[c.key];
-    const all = v != null && v !== "" && rows.every((r) => r[c.key] === v);
+    const all = v != null && v !== "" && allSame(rows, c.key);
     out[c.key] = !all ? null : c.num ? (typeof v === "number" ? v : null) : String(v);
   }
   return out;
@@ -127,7 +134,7 @@ export function groupTree(
   const key = keys[depth];
   const by = new Map<string, Row[]>();
   for (const r of rows) {
-    const v = r[key] == null || r[key] === "" ? EMPTY : String(r[key]);
+    const v = valueKey(r[key]) || EMPTY;
     let a = by.get(v);
     if (!a) by.set(v, (a = []));
     a.push(r);

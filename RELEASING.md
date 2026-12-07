@@ -5,7 +5,9 @@ The full process, the reasoning and the support policy are in Finnish in [docs/J
 **Versions.** SemVer. The app (web + desktop) has one version, tagged `vX.Y.Z`; betas are `vX.Y.Z-beta.N`. Library
 packages (`packages/*`) are versioned independently. The app version lives in `apps/web/package.json`;
 `scripts/app-version.mjs` copies it to `apps/desktop/package.json` (read by `tauri.conf.json`), the root
-`package.json`, `Cargo.toml` and `Cargo.lock`. `pnpm release:check` fails if any copy differs.
+`package.json`, `Cargo.toml` and `Cargo.lock`. `pnpm release:check` fails if any copy differs, or if the takeoff's
+calculation has changed since it was last checked against real models (`pnpm test:oracle`, which writes
+`tools/takeoff-oracle/attestation.json`).
 
 **Changes.** Every user-visible pull request adds a changeset: `pnpm changeset` (app changes go on
 `@open-model-viewer/web`). Tool: [Changesets](https://github.com/changesets/changesets), run locally, no bot.

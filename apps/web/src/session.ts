@@ -10,7 +10,6 @@ import {
   type OpenMode,
   offsetIndex,
   openWarning,
-  SPATIAL,
   slotOf,
 } from "@open-model-viewer/core";
 import type { NativeEngine, NativeModel, OpenRequest } from "@open-model-viewer/desktop-bridge";
@@ -22,16 +21,18 @@ import {
   type ColFilter,
   catalogOf,
   type Dataset,
-  elementsDataset,
   type Filters,
   filterRows,
   GROUP_SORT,
   type Group,
+  groupableKeys,
   groupingAfter,
   LABELS,
   type Row,
-  roomsDataset,
   setPropCols,
+  tableView,
+  takeoffElements,
+  takeoffTables,
   viewOf,
   withFilter,
 } from "@open-model-viewer/takeoff";
@@ -425,10 +426,7 @@ class Session {
     this.index = index;
     this.fileName = ms.map((m) => m.name.replace(/\.ifc$/i, "")).join("+");
     this.byClass = new Map(index.classes());
-    this.elementIds = index
-      .elements()
-      .filter((e) => !SPATIAL.has(e.cls))
-      .map((e) => e.id);
+    this.elementIds = takeoffElements(index);
     this.buildDatasets();
     const rooms = this.datasets.find((d) => d.id === "rooms")?.rows.length ?? 0;
     const tab = ui().tab;
@@ -452,7 +450,7 @@ class Session {
     const m = this.index;
     if (!m) return;
     const L = LABELS[ui().lang];
-    this.datasets = [roomsDataset(m, L), elementsDataset(m, this.elementIds, L)];
+    this.datasets = takeoffTables(m, L, this.elementIds);
     this.catalogs.clear();
     setUi({ dataVersion: ui().dataVersion + 1 });
   }
@@ -547,7 +545,7 @@ class Session {
 
   keysOf(d: Dataset): string[] {
     this.ensurePropCols(d);
-    return (ui().grouping[d.id] ?? []).filter((k) => d.cols.some((c) => c.key === k && c.groupable));
+    return groupableKeys(d, ui().grouping[d.id] ?? []);
   }
 
   setKeys(d: Dataset, keys: string[]): void {
@@ -647,10 +645,7 @@ class Session {
       c.keys === keys.join("/")
     )
       return c.view;
-    // the filtered rows (every column's filter, a hidden one's too), before grouping and merging: the groups, sums,
-    // total and exports are of these. The same rows array when no filter is on.
-    const rows = filterRows(d.rows, d.cols, filters) as Row[];
-    const view = { ...viewOf(d, p.order, p.hidden, keys), rows };
+    const view = tableView(d, p, keys, filters);
     this.viewCache = { d, prefs: ui().columns[d.id], agg, filters, cols: d.cols.length, keys: keys.join("/"), view };
     return view;
   }

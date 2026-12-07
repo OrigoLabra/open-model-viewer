@@ -36,8 +36,9 @@ Lukuarvoinen sarake näytetään arvona tai summana:
 
 Määräsetit (Qto_…, `IfcElementQuantity`) summataan ja muut näytetään arvoina, kunnes valitset toisin sarakkeen
 otsikkovalikosta (**Arvo** / **Summa**). Valinta seuraa ominaisuussetin ja ominaisuuden nimeä, joten se pätee
-jokaisessa mallissa, jossa sama ominaisuus on, ja se muistetaan laitteellasi. Yksikkö tulee arvon mittatyypistä
-(m, m², m³, kg, kpl); luku ilman yksikköä näytetään sellaisenaan. Tekstisarakkeet ovat arvoja kuten ennenkin.
+jokaisessa mallissa, jossa sama ominaisuus on, ja se muistetaan laitteellasi. Yksikkö on se, jonka malli kertoo
+(m, m², m³, kg, kpl; [miten](./data-correctness.md#miten-luvut-lasketaan)); luku ilman yksikköä näytetään sellaisenaan.
+Ominaisuus, jolla on avoimissa malleissa eri yksiköitä, on tekstisarake: sen lukuja ei lasketa yhteen. Tekstisarakkeet ovat arvoja kuten ennenkin.
 
 Viennit seuraavat taulukkoa: summatun sarakkeen summat ovat CSV:ssä ja työkirjassa, arvosarakkeen arvot.
 

@@ -10,5 +10,5 @@
   "privatePackages": { "version": true, "tag": false },
   "updateInternalDependencies": "patch",
   "bumpVersionsWithWorkspaceProtocolOnly": true,
-  "ignore": ["@open-model-viewer/docs", "@open-model-viewer/bench"]
+  "ignore": ["@open-model-viewer/docs", "@open-model-viewer/bench", "@open-model-viewer/takeoff-oracle"]
 }

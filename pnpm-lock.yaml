@@ -207,6 +207,21 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
 
+  tools/takeoff-oracle:
+    devDependencies:
+      '@open-model-viewer/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@open-model-viewer/engine-ifclite':
+        specifier: workspace:^
+        version: link:../../packages/engine-ifclite
+      '@open-model-viewer/takeoff':
+        specifier: workspace:^
+        version: link:../../packages/takeoff
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+
 packages:
 
   '@algolia/abtesting@1.31.1':
