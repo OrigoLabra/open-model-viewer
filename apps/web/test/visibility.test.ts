@@ -65,6 +65,8 @@ function fakeViewer() {
     has: (id: number) => all.has(id),
     onPick: (_id: number | null, _add: boolean) => {},
     onVisibility: () => {},
+    section: { planes: [] as object[], editing: false, onChange: () => {}, clear: vi.fn() },
+    setTool: vi.fn(),
   };
   return v;
 }
@@ -128,7 +130,28 @@ describe("visibility", () => {
       expect([0, 1, 2].map((s) => v.isVisible(inSlot(s, space)))).toEqual([true, true, true]);
     });
 
-    it("the class list's box is the same switch", () => {
+    it("the eye of a row of all of them is the same switch, and of a storey's row it is not", () => {
+      const row = (key: string, ...ids: number[]) => ({ key, depth: 0, open: false, own: [], ids: () => ids });
+      const [spaces, walls] = [row("spaces", space), row("walls", wall1, wall2)];
+      session.toggleRow("l", spaces);
+      expect([ui().spaces, visible()]).toEqual([true, geometry]);
+      session.toggleRow("l", spaces);
+      expect([ui().spaces, visible()]).toEqual([false, [wall1, wall2, pipe]]);
+      const storey = row("storey", ...geometry);
+      session.toggleRow("l", storey);
+      session.toggleRow("l", storey);
+      expect([ui().spaces, visible()]).toEqual([false, [wall1, wall2, pipe]]);
+      // together with another row
+      session.pickRow("l", [spaces, walls], 0, { ctrlKey: false, metaKey: false, shiftKey: false });
+      session.pickRow("l", [spaces, walls], 1, { ctrlKey: false, metaKey: false, shiftKey: true });
+      session.toggleRow("l", walls);
+      expect([ui().spaces, visible()]).toEqual([false, [pipe]]);
+      session.toggleRow("l", walls);
+      expect([ui().spaces, visible()]).toEqual([true, geometry]);
+      session.select({ ids: [] });
+    });
+
+    it("a class shown or hidden as a whole is the same switch", () => {
       session.showClasses([SPACE, "IfcWall"], false);
       expect([ui().spaces, visible()]).toEqual([false, [pipe]]);
       session.showClasses([SPACE, "IfcWall"], true);
@@ -139,7 +162,42 @@ describe("visibility", () => {
     });
   });
 
+  describe("the section tool", () => {
+    it("has the view's clicks while it is on, and leaves its cut when it is left", () => {
+      session.setTool("section");
+      expect([ui().tool, v.section.editing, v.setTool.mock.lastCall?.[0] != null]).toEqual(["section", true, true]);
+      v.section.planes = [{}];
+      v.section.onChange();
+      v.section.clear.mockClear();
+      session.setTool(null);
+      expect([ui().tool, v.section.editing, v.setTool.mock.lastCall?.[0]]).toEqual([null, false, null]);
+      expect(ui().cuts).toBe(1);
+      expect(v.section.clear).not.toHaveBeenCalled();
+    });
+
+    it("goes off and its cut with it when the last model is closed", () => {
+      session.setTool("section");
+      v.section.clear.mockClear();
+      session.closeAll();
+      expect(ui().tool).toBeNull();
+      expect(v.section.clear).toHaveBeenCalled();
+    });
+
+    it("leaves what is visible as it is", () => {
+      const before = visible();
+      v.section.planes = [{}];
+      v.section.onChange();
+      expect(visible()).toEqual(before);
+    });
+  });
+
   describe("show all", () => {
+    it("removes the section cut", () => {
+      v.section.clear.mockClear();
+      session.showAll();
+      expect(v.section.clear).toHaveBeenCalledOnce();
+    });
+
     it("leaves the spaces as the switch says", () => {
       session.show([wall1, pipe], false);
       session.showAll();

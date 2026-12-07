@@ -42,6 +42,8 @@
     "visibilityHint": "Spaces, see-through, show all",
     "storeys": "Storeys",
     "storeysHint": "Show one storey or several",
+    "section": "Section",
+    "sectionHint": "Cut the model open",
     "noModel": "Open a model first",
     "noStoreys": "The model has no storeys"
   },
@@ -79,17 +81,29 @@
       "spatialHint": "site › building › storey",
       "storey": "By storey",
       "storeyHint": "storey › class",
-      "type": "By type",
+      "type": "By class and type",
       "typeHint": "class › type",
+      "material": "By material",
+      "materialHint": "material › class",
       "system": "By system type",
       "systemHint": "system type › class",
       "model": "By model",
       "modelHint": "model › class"
     },
+    "off": {
+      "type": "The model has no elements",
+      "material": "The model has no materials",
+      "system": "The model has no systems",
+      "model": "Only one model is open"
+    },
+    "grouping": "Grouping",
+    "search": "Search the tree",
+    "searchHint": "Search by name, type or class",
+    "searchClear": "Clear the search",
     "noStorey": "(no storey)",
     "noType": "(no type)",
+    "noMaterial": "(no material)",
     "noSystem": "(no system)",
-    "classes": "Classes",
     "empty": "Open a model to see its site, buildings and storeys.",
     "showHide": "Show / hide"
   },
@@ -119,6 +133,15 @@
       "right": "Right",
       "label": "View cube"
     }
+  },
+  "section": {
+    "start": "Click a surface to cut along it",
+    "move": "Drag the arrow to move the cut, or Ctrl + wheel",
+    "storey": "At a storey",
+    "flip": "Flip",
+    "remove": "Remove",
+    "removeAll": "Remove all",
+    "done": "Done: keeps the cut (Esc)"
   },
   "inspector": {
     "title": "Properties",

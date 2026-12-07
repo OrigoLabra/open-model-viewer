@@ -260,6 +260,7 @@ for (const [locale, lang] of [
 }
 
 const WALL_1 = "0YvctVUKr0kugbFTf53OB0";
+const WALL_2 = "0YvctVUKr0kugbFTf53OB1";
 
 /** Wall 1 focused from the tree, the selection cleared again: the view's centre (returned) is on the wall. */
 async function focusWall(page: Page): Promise<{ x: number; y: number }> {
@@ -712,7 +713,7 @@ for (const lang of ["en", "fi"] as const) {
       expect(box?.x).toBe(0);
       expect(box?.width).toBeLessThanOrEqual(48);
       expect(await bar.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(
-        ["structure", "visibility", "storeys"].map((id) => s(lang, `tools.${id}`)),
+        ["structure", "visibility", "storeys", "section"].map((id) => s(lang, `tools.${id}`)),
       );
     };
     await fixed();
@@ -788,7 +789,6 @@ test("spaces go on and off, what is hidden stays hidden, and show all leaves the
   const hidden = page.getByTestId("hidden-badge");
   const visible = (count: number) =>
     expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
-  const box = page.getByTestId("classes").getByRole("checkbox").nth(1); // Pipes, Spaces, Walls
   await expect(hidden).toHaveCount(0);
   await visible(3);
   // a wall hidden: spaces on and off do not show it
@@ -796,7 +796,6 @@ test("spaces go on and off, what is hidden stays hidden, and show all leaves the
   await visible(1);
   await visibility(page, "spaces");
   await visible(2);
-  await expect(box).toBeChecked();
   await visibility(page, "spaces");
   await visible(1);
   await expect(hidden).toContainText("2 hidden");
@@ -808,12 +807,17 @@ test("spaces go on and off, what is hidden stays hidden, and show all leaves the
   await page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .eye').click();
   await page.keyboard.press("Shift+H");
   await visible(4);
-  // the class list's box is the same switch
-  await box.click();
-  await visible(3);
-  await page.getByTestId("tool-visibility").click();
-  await expect(page.getByTestId("vis-spaces")).toHaveAttribute("aria-checked", "false");
-  await page.keyboard.press("Escape");
+  // in the tree by class and type the eye of their class is the same switch
+  await page.getByTestId("mode-type").click();
+  const spaces = page.getByTestId("tree").locator('[aria-level="1"]', { hasText: "Spaces" }).locator(".eye");
+  for (const on of [false, true, false]) {
+    await spaces.click();
+    await visible(on ? 4 : 3);
+    await page.getByTestId("tool-visibility").click();
+    await expect(page.getByTestId("vis-spaces")).toHaveAttribute("aria-checked", `${on}`);
+    await page.keyboard.press("Escape");
+  }
+  await page.getByTestId("mode-spatial").click();
   // the eye of a storey hides and shows it without bringing the space along
   const eye = page.getByTestId("tree").locator('[data-key="n:50"] .eye');
   await eye.click();
@@ -965,7 +969,8 @@ test("storeys: one, several or all of them shown, from their own menu", async ({
   await visible(1);
   await expect(page.getByTestId("hidden-badge")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByTestId("classes").locator(".check", { hasText: "Walls" }).getByRole("checkbox").click();
+  await page.getByTestId("mode-type").click();
+  await page.getByTestId("tree").locator('[aria-level="1"]', { hasText: "Walls" }).locator(".eye").click();
   await visible(0);
   await icon.click();
   await storey.nth(0).click();
@@ -990,8 +995,7 @@ test("the tree by model: each model by its file, its classes and elements, and i
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
   await chooser.setFiles(SAMPLE);
   await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
-  await page.getByTestId("tree-mode").click();
-  await page.getByRole("menuitemradio", { name: s("en", "tree.mode.model") }).click();
+  await page.getByTestId("mode-model").click();
   const tree = page.getByTestId("tree");
   // two files of the same name are two models
   const models = tree.locator('[aria-level="1"]', { hasText: "omv-sample.ifc" });
@@ -1007,6 +1011,123 @@ test("the tree by model: each model by its file, its classes and elements, and i
   await tree.locator('[aria-level="2"]', { hasText: "Walls" }).last().locator(".twisty").click();
   await tree.getByRole("button", { name: "Wall 1" }).click();
   await expect(page.getByTestId("inspector")).toContainText(WALL_1);
+});
+
+for (const lang of ["en", "fi"] as const) {
+  test(`[${lang}] the tree's groupings: icons with their names, those the model has nothing for dimmed`, async ({
+    page,
+  }) => {
+    await openSample(page, lang);
+    const modes = page.getByTestId("modes").getByRole("radio");
+    const ids = ["spatial", "storey", "type", "material", "system", "model"];
+    await expect(modes).toHaveCount(ids.length);
+    for (const [i, id] of ids.entries()) await expect(modes.nth(i)).toHaveAccessibleName(s(lang, `tree.mode.${id}`));
+    const mode = (id: string) => page.getByTestId(`mode-${id}`);
+    const chosen = (id: string) =>
+      expect(page.getByTestId("modes").locator(".on")).toHaveAttribute("data-testid", `mode-${id}`);
+    const tree = page.getByTestId("tree");
+    await chosen("spatial");
+    await expect(tree.locator('[data-key="n:50"]')).toContainText(lang === "fi" ? "±0,00" : "±0.00");
+    await expect(tree.locator('[data-key="n:52"]')).toContainText(lang === "fi" ? "+3,00" : "+3.00");
+
+    // one click; the name and what it does next to the icon
+    await mode("material").hover();
+    await expect(mode("material").locator(".tip")).toBeVisible();
+    await expect(mode("material").locator(".tip")).toContainText(s(lang, "tree.mode.materialHint"));
+    await mode("material").click();
+    await chosen("material");
+    await expect(tree.locator('[aria-level="1"] .nm')).toHaveText(["Betoni", s(lang, "tree.noMaterial")]);
+
+    // one model: nothing to group by model, the icon is in its place and tells why
+    await expect(mode("model")).toHaveAttribute("aria-disabled", "true");
+    await expect(mode("model")).toHaveAccessibleDescription(s(lang, "tree.off.model"));
+    await mode("model").click({ force: true });
+    await chosen("material");
+
+    // the keyboard: one Tab stop, the arrows between the icons
+    await page.mouse.move(700, 300);
+    await mode("material").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(mode("type")).toBeFocused();
+    await expect(mode("type").locator(".tip")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await chosen("type");
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("tree-search")).toBeFocused();
+
+    // all of them fit the narrowest panel, and one more
+    await page.evaluate(() => {
+      const left = document.querySelector<HTMLElement>(".side-left");
+      if (left) left.style.width = "220px";
+    });
+    const box = async (sel: string) => (await page.locator(sel).first().boundingBox()) ?? { x: 0, width: 0 };
+    const [panel, last] = [await box(".side-left"), await box('[data-testid="mode-model"]')];
+    expect(panel.width).toBe(220);
+    expect(last.x + 2 * last.width).toBeLessThan(panel.x + panel.width);
+  });
+}
+
+test("the tree's grouping is remembered, and one that cannot be used is by location", async ({ page }) => {
+  const settings = { lang: "en", theme: "light", treeMode: "model", classesOpen: true };
+  await page.goto("/");
+  await page.evaluate((v) => localStorage.setItem("omv:settings", JSON.stringify(v)), settings);
+  await page.reload();
+  await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
+  const on = page.getByTestId("modes").locator(".on");
+  await expect(on).toHaveAttribute("data-testid", "mode-spatial");
+  await expect(page.getByTestId("tree").getByText("1. krs")).toBeVisible();
+  // a second model: the grouping chosen earlier
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+  await chooser.setFiles(SAMPLE);
+  await expect(on).toHaveAttribute("data-testid", "mode-model", { timeout: 30_000 });
+});
+
+test("the tree's search: the rows that match with their parents, and they alone are selected and hidden", async ({
+  page,
+}) => {
+  await openSample(page);
+  const tree = page.getByTestId("tree");
+  const field = page.getByTestId("tree-search");
+  const rows = tree.locator(".tree-row .nm");
+  const badge = page.getByTestId("sel-badge");
+  const visible = (count: number) =>
+    expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
+  const whole = ["Test project", "Site", "Building", "1. krs", "101", "Pipes", "Walls", "2. krs"];
+  const found = [...whole.slice(0, 4), "Walls", "Wall 2"];
+  await expect(rows).toHaveText(whole);
+  // a fold of the user's own comes back after the search
+  await tree.locator('[data-key="n:50:IfcWall"] .twisty').click();
+  await expect(rows).toHaveCount(10);
+  await field.fill("WALL 2");
+  await expect(rows).toHaveText(found);
+
+  // a click on a parent selects what is shown, and its eye hides it
+  await tree.locator('[data-key="n:50:IfcWall"] .tree-label').click();
+  await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
+  await tree.locator('[data-key="n:50"] .eye').click();
+  await visible(2);
+  await tree.locator('[data-key="n:50"] .eye').click();
+  await visible(3);
+
+  // the cross: the whole tree as it was, and the group is not marked, for only one of its walls is selected
+  await page.getByTestId("tree-search-clear").click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await expect(rows).toHaveCount(10);
+  await expect(tree.locator('[aria-selected="true"]')).toHaveText(["Wall 2"]);
+
+  // by type, in another grouping; Esc clears it and leaves the selection
+  await field.fill("us-200");
+  await page.getByTestId("mode-storey").click();
+  await expect(rows).toHaveText(["1. krs", "Walls", "Wall 1", "Wall 2"]);
+  await field.fill("nothing like it");
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByTestId("tree-search")).toHaveValue("nothing like it");
+  await expect(page.locator(".side-left").getByRole("status")).toHaveText(s("en", "table.noHits"));
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  await expect(rows).toHaveText(["1. krs", "Pipes", "Spaces", "Walls"]);
+  await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
 });
 
 test("the tree: a Shift range reaches over rows that are not in the page", async ({ page }) => {
@@ -1079,6 +1200,160 @@ test("the table: Ctrl adds and removes a row, Shift selects a range, of items, m
   // a plain click: that one alone
   await pipe.click();
   await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
+});
+
+/** The view straight at Wall 1's front, the section tool on: the wall's middle is the view's. */
+async function sectionAtWall(page: Page): Promise<{ x: number; y: number }> {
+  const at = await focusWall(page);
+  await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+  await expect.poll(() => faceOn(page, "front")).toBe(true);
+  await page.mouse.move(at.x, at.y);
+  await settled(page);
+  await page.getByTestId("tool-section").click();
+  await expect(page.getByTestId("section-bar")).toContainText(s("en", "section.start"));
+  return at;
+}
+
+/** The share of the 3D view the model is drawn on: what is darker than the (light) background. */
+async function modelShare(page: Page): Promise<number> {
+  await page.mouse.move(0, 0);
+  const style = await page.addStyleTag({ content: ".viewbar, .section-overlay { display: none !important; }" });
+  await steadySnap(page, "model");
+  await style.evaluate((el) => (el as HTMLElement).remove());
+  return page.evaluate(() => {
+    const d = (window as unknown as { snaps: Record<string, Uint8ClampedArray> }).snaps.model;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 215) n++;
+    return n / (d.length / 4);
+  });
+}
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`the section: a face clicked cuts there, the cut moves, and a click goes to what is behind it (${backend})`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const at = await sectionAtWall(page);
+    const icon = page.getByTestId("tool-section");
+    const handles = page.getByTestId("section-handle");
+    const whole = await modelShare(page);
+    // a click cuts: it does not select
+    await page.mouse.click(at.x, at.y);
+    await expect(handles).toHaveCount(1);
+    await expect(page.getByTestId("section-bar")).toContainText(s("en", "section.move"));
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    // the plane is at the wall's face: its cut surface is there, and it is the wall's
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("section-bar")).toHaveCount(0);
+    await expectPicksWall(page, { x: at.x + 60, y: at.y });
+    await clearSelection(page);
+    // Ctrl and the wheel push it through the wall
+    await icon.click();
+    await page.mouse.move(at.x + 60, at.y);
+    await page.keyboard.down("Control");
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -100);
+    await page.keyboard.up("Control");
+    await page.keyboard.press("Escape");
+    // the tool is left, the cut stays and the icon tells so
+    await expect(handles).toBeHidden();
+    await expect(icon).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.click(at.x + 60, at.y);
+    await expect(page.getByTestId("inspector")).toContainText(WALL_2);
+    await clearSelection(page);
+    // nothing is hidden, nothing in the tables changed
+    await expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count: 3 }));
+    await page.getByTestId("tab-elements").click();
+    await expect(page.getByTestId("table").locator('[data-members="2"]')).toHaveCount(1);
+
+    // dragged back toward the viewer (seen end on: down), the wall is there again
+    await icon.click();
+    const h = await handles.locator("svg").boundingBox();
+    if (!h) throw new Error("no handle");
+    const from = { x: h.x + h.width / 2, y: h.y + h.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 60, { steps: 6 });
+    await page.mouse.move(from.x, from.y + 140, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    await expectPicksWall(page, { x: at.x + 60, y: at.y });
+    await clearSelection(page);
+
+    // flipped, the wall goes away and so does all that is behind it
+    await icon.click();
+    await page.getByTestId("section-flip").click();
+    expect(await modelShare(page)).toBeLessThan(whole / 10);
+    await page.getByTestId("section-flip").click();
+    expect(await modelShare(page)).toBeGreaterThan(whole / 2);
+    // removed, the icon goes off with the tool
+    await page.getByTestId("section-remove").click();
+    await expect(handles).toHaveCount(0);
+    await expect(icon).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("section-done").click();
+    await expect(icon).toHaveAttribute("aria-pressed", "false");
+    await expectPicksWall(page, at);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("the section: cut at a storey, two planes, remove all, and show all removes the cut too", async ({ page }) => {
+  await openSample(page);
+  const at = await sectionAtWall(page);
+  const handles = page.getByTestId("section-handle");
+  const whole = await modelShare(page);
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  await expect(handles).toHaveCount(1);
+  // 1.2 m of three is left of the walls
+  const low = await modelShare(page);
+  expect(low / whole).toBeGreaterThan(0.3);
+  expect(low / whole).toBeLessThan(0.65);
+  // the same storey again moves the same plane
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  await expect(handles).toHaveCount(1);
+  await expect(page.getByTestId("section-remove-all")).toBeDisabled();
+  // the middle of the wall, 1.5 m up, is gone: nothing there to cut along or to select
+  await page.mouse.click(at.x + 60, at.y - 30);
+  await expect(handles).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(at.x + 60, at.y - 30);
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+  // another plane at the wall's face; removed together
+  await page.getByTestId("tool-section").click();
+  await page.mouse.click(at.x + 60, at.y + 60);
+  await expect(handles).toHaveCount(2);
+  await page.getByTestId("section-remove-all").click();
+  await expect(handles).toHaveCount(0);
+  expect(await modelShare(page)).toBeCloseTo(whole, 2);
+  // Shift+H: all shown, uncut; the tool stays
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  await expect(handles).toHaveCount(1);
+  await page.keyboard.press("Shift+H");
+  await expect(handles).toHaveCount(0);
+  expect(await modelShare(page)).toBeCloseTo(whole, 2);
+  // a model added is cut too (the same one again, in the same place), and the cut outlives one of them
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+  await chooser.setFiles(SAMPLE);
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+  const both = await modelShare(page);
+  await page.getByTestId("model-close").first().click();
+  await expect(page.getByTestId("model-chip")).toHaveCount(1);
+  await expect(handles).toHaveCount(1);
+  expect(await modelShare(page)).toBeCloseTo(both, 2);
+  await page.getByTestId("section-remove").click();
+  expect(await modelShare(page)).toBeGreaterThan(both * 1.5);
+  // closing the last model ends it all
+  await page.getByTestId("model-close").click();
+  await expect(page.getByTestId("section-bar")).toHaveCount(0);
+  await expect(page.getByTestId("tool-section")).toBeDisabled();
 });
 
 test("selects an element by clicking it in 3D", async ({ page }) => {

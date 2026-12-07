@@ -42,6 +42,8 @@ function fakeViewer() {
   const v = {
     ready: Promise.resolve(),
     ofHiddenClasses: new Set<number>(),
+    section: { clear: () => {} },
+    setTool: () => {},
     addTile: () => {
       for (const id of geometry) all.add(id);
     },

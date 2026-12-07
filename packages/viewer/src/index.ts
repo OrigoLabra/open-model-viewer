@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+export type { RayHit } from "./camera.ts";
 export { CULLING_DEFAULTS, type Culling } from "./cull.ts";
 export {
   type ChunkBytes,
@@ -33,4 +34,5 @@ export {
   type ViewerDebug,
   type ViewerDebugStats,
   type ViewerOptions,
+  type ViewTool,
 } from "./viewer.ts";

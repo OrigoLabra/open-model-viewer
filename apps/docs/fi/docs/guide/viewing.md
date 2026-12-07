@@ -29,7 +29,7 @@ taulukon yhteensä-rivillä.
   eteenpäin.
 - Sovita koko malli tai valinta näkymään.
 
-Piilotettuja ja läpinäkyviä osia ei huomioida: kierto ja zoomaus kohdistuvat osiin, jotka eivät ole läpinäkyviä.
+Piilotettuja, läpinäkyviä ja pois leikattuja osia ei huomioida: kierto ja zoomaus kohdistuvat muihin osiin.
 
 ### Näkymäkuutio
 
@@ -81,20 +81,37 @@ Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa C
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
-näppäimellä `[`), **Näkyvyys**-valikko ja **Kerrokset**-valikko. Kun viet osoittimen kuvakkeen päälle, näet, mitä se tekee.
+näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko ja **Leikkaus**-työkalu. Kun viet osoittimen kuvakkeen
+päälle, näet, mitä se tekee.
 
-Puun yläpuolen valikosta valitaan ryhmittely: sijainti (tontti → rakennus → kerros), kerroksittain, tyypeittäin,
-järjestelmätyypeittäin tai malleittain. Malleittain jokainen avoin tiedosto on oma rivinsä, jonka alla ovat sen luokat
-ja osat, joten koko mallin voi näyttää tai piilottaa yhdellä silmällä. Piilota tai eristä kerros, luokka, malli tai
-valinta.
+Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
+malleissa ei ole ryhmittelyyn mitään, kuvake on himmeä ja kertoo syyn.
+
+- **Sijainti**: tontti → rakennus → kerros.
+- **Kerroksittain**: samannimiset kerrokset ovat yksi rivi, myös eri malleista.
+- **Luokittain ja tyypeittäin**: yksi silmä näyttää tai piilottaa koko luokan, esimerkiksi kaikki ovet, ja myös tilat.
+- **Materiaaleittain**: osa, jolla on useita materiaaleja, on jokaisen alla; ilman materiaalia olevat ovat viimeisenä.
+- **Järjestelmätyypeittäin**: usean järjestelmän osa on jokaisen alla; ilman järjestelmää olevat ovat viimeisenä.
+- **Malleittain**: jokainen avoin tiedosto on oma rivinsä, joten yksi silmä näyttää tai piilottaa koko mallin.
+
+Sijainnin mukaan ja kerroksittain kerroksen korkeusasema näkyy nimen perässä. Jos samannimisten kerrosten korkeusasemat
+eroavat, niiden yhteisellä rivillä korkeusasemaa ei ole.
 
 Rivin silmä näyttää tai piilottaa rivin. Jos rivi on yksi useista valituista, silmä näyttää tai piilottaa kaikki valitut.
-Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja tämän väliset luokat.
+
+### Haku puusta
+
+Kirjoita puun yläpuolella olevaan kenttään: puuhun jäävät vain rivit, joiden nimi, tyyppi tai luokka vastaa hakua, sekä
+niiden yläpuoliset rivit. Haku toimii kaikissa ryhmittelyissä. Esc kentässä tai kentän rasti palauttaa koko puun.
+
+Haun aikana rivi tarkoittaa sitä, mitä sen alla näkyy: klikkaus kerrokseen valitsee vain kerroksen löydetyt osat, ja
+kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali tai järjestelmä tulee mukaan kokonaan. Jos
+yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
 
 ### Näkyvyys-valikko
 
 - **Tilat** näyttää ja piilottaa huonetilojen kappaleet. Sovelluksen käynnistyessä ne ovat piilossa, koska ne peittävät
-  huoneiden sisällön. Luokkaluettelon Tilat-ruutu on sama kytkin.
+  huoneiden sisällön. Luokittain ja tyypeittäin ryhmitellyssä puussa Tilat-rivin silmä on sama kytkin.
 - **Valinta läpinäkyväksi** himmentää valitut osat, esimerkiksi katon tai seinän, jotta näet niiden taakse. Klikkaus,
   kierto ja zoomaus menevät himmeiden osien läpi muihin osiin. Osia voi himmentää lisää yksi kerrallaan. Himmeä osa
   valitaan puusta tai taulukosta, ja sama kohta palauttaa sen ennalleen.
@@ -102,7 +119,7 @@ Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja t
   taulukosta valitut osat jäävät näkyviin ja muut himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä.
   Sama kohta ottaa toiminnon pois päältä.
 - **Näytä kaikki** (Shift + H) palauttaa näkymän ennalleen: kaikki piilotettu ja kaikki kerrokset tulevat näkyviin, eikä
-  mikään ole läpinäkyvää. Tilat jäävät niin kuin niiden kytkin on.
+  mikään ole läpinäkyvää tai leikattu. Tilat jäävät niin kuin niiden kytkin on.
 
 Kumpikin läpinäkyvyys vaatii, että jotain on valittuna. Vain toinen on päällä kerrallaan: toisen valinta lopettaa toisen.
 
@@ -115,6 +132,29 @@ klikkaus näyttää kerrokset väliltä. Näkyvät kerrokset on merkitty, ja **K
 Osat, jotka eivät ole missään kerroksessa (esimerkiksi maanpinta), ovat luettelon lopussa omalla rivillään **(ei
 kerrosta)**. Ne näkyvät, kun se rivi tai kaikki kerrokset on valittu. Piilottamasi osat ja pois päältä olevat tilat pysyvät
 piilossa, kun kerros vaihtuu.
+
+## Leikkaus
+
+Saksikuvake leikkaa mallin auki. Kun työkalu on päällä, 3D-näkymän alareunan pieni palkki kertoo, mitä voit tehdä
+seuraavaksi.
+
+- **Leikkaa pintaa pitkin:** klikkaa pintaa. Kaikki pinnan edessä oleva lähtee pois. Toisen pinnan klikkaus lisää uuden
+  leikkauksen.
+- **Leikkaa kerroksesta:** valitse palkista **Kerroksesta**. Kaikki, mikä on yli 1,2 m kerroksen lattian yläpuolella,
+  lähtee pois.
+- **Siirrä leikkausta:** vedä sen nuolesta, tai pidä Ctrl (Macissa myös Cmd) pohjassa ja pyöritä rullaa: ylöspäin leikkaus
+  menee poispäin sinusta. Rulla siirtää viimeksi käytettyä leikkausta, jonka nuoli on kirkkain.
+- **Käännä** poistaa näkyvistä toisen puolen, **Poista** poistaa viimeksi käytetyn leikkauksen ja **Poista kaikki** kaikki
+  leikkaukset.
+
+Esc, palkin × tai kuvake lopettaa työkalun, mutta leikkaukset jäävät: kuvake pysyy korostettuna, ja valitset osia ja
+kierrät mallia kuten muutenkin. Pois leikattua ei voi klikata, vaan klikkaus osuu sen takana olevaan. Klikkaa kuvaketta
+uudelleen, kun haluat jatkaa leikkaamista. Näytä kaikki (Shift + H) poistaa myös leikkaukset.
+
+Umpinaisten osien leikkauspinta on täytetty. Suuressa mallissa täyttö tulee näkyviin, kun leikkauksen siirto pysähtyy.
+Läpinäkyviä osia ja avoimia pintoja, kuten maanpintaa, ei täytetä.
+
+Leikkaus muuttaa vain sitä, mitä näet: taulukot, niiden summat ja näkyvien osien määrä pysyvät samoina.
 
 ## Seuraavaksi
 

@@ -9,6 +9,7 @@ import { useT } from "../i18n/index.ts";
 import { SPACE, session } from "../session.ts";
 import { useUi } from "../store.ts";
 import { EmptyState } from "./EmptyState.tsx";
+import { SectionBar } from "./SectionBar.tsx";
 
 /** The theme's colour of selected elements in 3D (--highlight-3d in @open-model-viewer/theme). */
 const highlight3d = () =>
@@ -31,7 +32,7 @@ export function Viewport() {
     if (!el) return;
     // ?webgl forces WebGL 2 (the fallback where WebGPU is missing) for comparison and tests
     const forceWebGL = new URLSearchParams(location.search).has("webgl");
-    // spaces set aside at first: they cover the rooms' contents (the visibility menu and the class list show them)
+    // spaces set aside at first: they cover the rooms' contents (the visibility menu and the tree show them)
     const v = new Viewer(el, {
       highlight: highlight3d(),
       hiddenClasses: [SPACE],
@@ -42,6 +43,7 @@ export function Viewport() {
     session.attach(v);
     const unCulling = useUi.subscribe((s, prev) => s.culling !== prev.culling && v.setCulling(s.culling));
     const dbl = (e: MouseEvent) => {
+      if (useUi.getState().tool) return; // two clicks of a tool
       if (e.target !== v.renderer.domElement) return; // the canvas (made anew if the GPU drops it), not the view cube
       void v.pickAt(e.clientX, e.clientY).then((id) => {
         const sel = useUi.getState().selection.ids;
@@ -73,6 +75,7 @@ export function Viewport() {
       <div ref={host} className="viewport-canvas" data-testid="viewer" />
       {!model && !indexing && <EmptyState />}
       <ViewBadges />
+      <SectionBar />
     </section>
   );
 }

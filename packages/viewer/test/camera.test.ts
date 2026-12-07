@@ -49,6 +49,17 @@ describe("raycastElements", () => {
     expect(raycastElements(down(), els, none, 16)).toBeNull();
   });
 
+  it("ignores hits beyond the far end: what a section took away behind", () => {
+    expect(raycastElements(down(), els, none, 0, 9)).toBeNull();
+    expect(raycastElements(down(), els, none, 12, 16)?.id).toBe(2);
+  });
+
+  it("tells which way the face looks: to the viewer, from either side", () => {
+    expect(raycastElements(down(), els, none)?.normal.toArray()).toEqual([0, 0, 1]);
+    const up = new Ray(new Vector3(0, 0, -10), new Vector3(0, 0, 1));
+    expect(raycastElements(up, els, none)?.normal.z).toBe(-1);
+  });
+
   it("misses in empty space, and where the ray meets a box but not its triangles", () => {
     expect(raycastElements(down(10, 10), els, none)).toBeNull();
     // a triangle filling half of its box: the ray through the other half

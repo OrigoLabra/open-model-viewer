@@ -26,6 +26,7 @@ own models there (or symlinks to them) and they never end up in git.
 | Select | click in the 3D view, the tree or the table; Ctrl/Shift+click adds |
 | Focus | double-click (view, tree, table row) or **F**; **Fit** shows the whole model |
 | Hide / isolate / show all | **H** / **I** / **Shift+H**, or the selection badge in the 3D view; eye icons per node, class check boxes |
+| Cut the model open | the scissors icon, then click a surface (or **At a storey**); drag the arrow or Ctrl+wheel moves the cut, **Esc** leaves the tool, **Shift+H** removes the cuts too |
 | Select all / clear | **Ctrl+A** / **Esc** |
 | Panels | **[** structure, **]** properties, **\\** data area; drag their edges to resize |
 | Group | the Grouping menu (order = nesting), a column's menu (right-click a header), or drag a header onto Grouping |
@@ -98,7 +99,8 @@ the English keys, no empty values and the same placeholders. The end-to-end test
 |---|---|
 | `src/session.ts` | The open models outside React: viewer, merged model index, tables, selection, visibility, opening (size guard → index worker + geometry stream), closing |
 | `src/store.ts` | Small UI state (zustand): settings remembered in localStorage, version counters, the selection |
-| `src/tree.ts` | The structure tree's nodes, built lazily per mode |
+| `src/levels.ts` | The heights the storeys are cut at |
+| `src/tree.ts` | The structure tree's nodes, built lazily per mode, and its search |
 | `src/i18n/index.ts` | The only module that touches i18next: `useT()`, `t`, `setLang`, `formatNumber`, `setName` |
 | `src/locales/*.json` | The interface's words per language (i18next JSON, nested keys) |
 | `src/components/` | Top bar, side panels, tree, inspector, data area (virtualized table, menus), dialogs |

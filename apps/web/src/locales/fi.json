@@ -42,6 +42,8 @@
     "visibilityHint": "Tilat, läpinäkyvyys, näytä kaikki",
     "storeys": "Kerrokset",
     "storeysHint": "Näytä yksi tai useampi kerros",
+    "section": "Leikkaus",
+    "sectionHint": "Leikkaa malli auki",
     "noModel": "Avaa ensin malli",
     "noStoreys": "Mallissa ei ole kerroksia"
   },
@@ -79,17 +81,29 @@
       "spatialHint": "tontti › rakennus › kerros",
       "storey": "Kerroksittain",
       "storeyHint": "kerros › luokka",
-      "type": "Tyypeittäin",
+      "type": "Luokittain ja tyypeittäin",
       "typeHint": "luokka › tyyppi",
+      "material": "Materiaaleittain",
+      "materialHint": "materiaali › luokka",
       "system": "Järjestelmätyypeittäin",
       "systemHint": "järjestelmätyyppi › luokka",
       "model": "Malleittain",
       "modelHint": "malli › luokka"
     },
+    "off": {
+      "type": "Mallissa ei ole osia",
+      "material": "Mallissa ei ole materiaaleja",
+      "system": "Mallissa ei ole järjestelmiä",
+      "model": "Vain yksi malli on auki"
+    },
+    "grouping": "Ryhmittely",
+    "search": "Hae puusta",
+    "searchHint": "Hae nimellä, tyypillä tai luokalla",
+    "searchClear": "Tyhjennä haku",
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",
+    "noMaterial": "(ei materiaalia)",
     "noSystem": "(ei järjestelmää)",
-    "classes": "Luokat",
     "empty": "Avaa malli nähdäksesi tontin, rakennukset ja kerrokset.",
     "showHide": "Näytä / piilota"
   },
@@ -119,6 +133,15 @@
       "right": "Oikea",
       "label": "Näkymäkuutio"
     }
+  },
+  "section": {
+    "start": "Klikkaa pintaa, jota pitkin leikataan",
+    "move": "Siirrä leikkausta nuolesta tai Ctrl + rullalla",
+    "storey": "Kerroksesta",
+    "flip": "Käännä",
+    "remove": "Poista",
+    "removeAll": "Poista kaikki",
+    "done": "Valmis: leikkaus jää voimaan (Esc)"
   },
   "inspector": {
     "title": "Ominaisuudet",

@@ -10,7 +10,7 @@ import type { OpenSets, View } from "./properties.ts";
 import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
-export type TreeMode = "spatial" | "storey" | "type" | "system" | "model";
+export type TreeMode = "spatial" | "storey" | "type" | "material" | "system" | "model";
 /** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
 export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
 /** Which elements the tables are made of: all of them, those visible in the 3D view, or the selected ones. */
@@ -38,6 +38,9 @@ export interface ShownStoreys {
   keys: readonly string[];
   anchor: string;
 }
+
+/** The tools that take the 3D view's clicks, one at a time. */
+export type Tool = "section";
 
 /** The steps of opening a model (their words are in the locale files under progress.*). */
 export type Stage = "read" | "geometry" | "properties";
@@ -81,7 +84,6 @@ interface Remembered {
   tab: string;
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
-  classesOpen: boolean;
   /** The properties panel: its view, and the sets opened and closed. */
   propView: View;
   setsOpen: OpenSets;
@@ -130,6 +132,10 @@ export interface UiState extends Remembered {
   seeThrough: "none" | "some" | "others";
   /** The storeys shown (null: all of them). */
   storeys: ShownStoreys | null;
+  /** The tool that has the 3D view's clicks (null: they select). */
+  tool: Tool | null;
+  /** How many planes the model is cut by. */
+  cuts: number;
   /** Bumped when the model's visibility changed. */
   visVersion: number;
   /** Bumped when the tables were rebuilt (new model, language, property columns). */
@@ -159,7 +165,6 @@ const DEFAULTS: Remembered = {
   tab: "rooms",
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
-  classesOpen: true,
   propView: "info",
   setsOpen: {},
   ...OPEN_DEFAULTS,
@@ -225,6 +230,8 @@ export const useUi = create<UiState>((set) => ({
   spaces: false,
   seeThrough: "none",
   storeys: null,
+  tool: null,
+  cuts: 0,
   visVersion: 0,
   dataVersion: 0,
   sort: { key: null, dir: 1 },

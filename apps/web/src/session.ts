@@ -39,7 +39,8 @@ import {
 } from "@open-model-viewer/takeoff";
 import type { TileSource, Viewer } from "@open-model-viewer/viewer";
 import { t } from "./i18n/index.ts";
-import { eyeIds, type Keys, type PickRow, pickRow } from "./selection.ts";
+import { type Level, storeyLevels } from "./levels.ts";
+import { eyeIds, type Keys, marker, type PickRow, pickRow } from "./selection.ts";
 import {
   type ColPrefs,
   openSettings,
@@ -47,6 +48,7 @@ import {
   type Stage,
   setUi,
   type TableScope,
+  type Tool,
   toast,
   ui,
   useUi,
@@ -130,6 +132,7 @@ class Session {
       const cur = ui().selection.ids;
       pick(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
     };
+    v.section.onChange = () => setUi({ cuts: v.section.planes.length });
     this.attached();
   }
 
@@ -463,6 +466,8 @@ class Session {
       this.byClass = new Map();
       this.storeys = [];
       this.fileName = "";
+      this.setTool(null);
+      this.viewer?.section.clear();
       setUi({ storeys: null, model: null, models: [], dataVersion: ui().dataVersion + 1 });
       return;
     }
@@ -551,10 +556,11 @@ class Session {
     this.show([...keep], true);
   }
 
-  /** The way back to normal: everything shown, on all storeys and solid; the spaces as their switch says. */
+  /** The way back to normal: everything shown, uncut, on all storeys and solid; the spaces as their switch says. */
   showAll(): void {
     const v = this.viewer;
     if (!v) return;
+    v.section.clear();
     this.allSolid();
     this.showStoreys(null);
     void v.setVisible(v.ids(), true);
@@ -707,9 +713,52 @@ class Session {
     return vis === geo ? "on" : vis === 0 ? "off" : "mixed";
   }
 
-  /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. */
+  /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. A row of all the
+   *  spaces and nothing else is their switch. */
   toggleRow(list: string, row: PickRow): void {
-    this.show(eyeIds(list, row, ui().selection), this.visState(row.ids()) === "off");
+    const sel = ui().selection;
+    const on = this.visState(row.ids()) === "off";
+    const ids = eyeIds(list, row, sel);
+    const rows = marker(list, sel)(row) && sel.pick ? [row.ids(), ...sel.pick.rows.values()] : [row.ids()];
+    const spaces = rows.some((x) => this.isSpaces(x));
+    if (spaces) this.showClasses([SPACE], on);
+    this.show(spaces ? ids.filter((id) => this.index?.cls(id) !== SPACE) : ids, on);
+  }
+
+  /** These are all the models' spaces and nothing else. */
+  private isSpaces(ids: readonly number[]): boolean {
+    const n = this.byClass.get(SPACE)?.length ?? 0;
+    return n > 0 && ids.length === n && ids.every((id) => this.index?.cls(id) === SPACE);
+  }
+
+  // ---------- tools ----------
+  /** The tool that has the 3D view's clicks, or (null) none: they select again. A tool's work stays when it is left. */
+  setTool(tool: Tool | null): void {
+    setUi({ tool });
+    const v = this.viewer;
+    if (!v) return;
+    const { section } = v;
+    section.editing = tool === "section";
+    v.setTool(
+      tool === "section" ? { click: (hit) => hit && section.cutFace(hit), hover: (hit) => section.hover(hit) } : null,
+    );
+  }
+
+  /** The storeys the model can be cut at, from the top down, with the heights they are cut at. */
+  levels(): Level[] {
+    const m = this.index;
+    const v = this.viewer;
+    if (!m || !v) return [];
+    const elevation = (id: number) => {
+      const storey = m.storeyOf(id);
+      return storey == null ? null : m.elevation(storey);
+    };
+    return storeyLevels(this.storeys, elevation, (id) => v.heights(id));
+  }
+
+  /** Cuts away what is above a height, in metres from IFC's zero. */
+  cutAbove(height: number): void {
+    this.viewer?.cutAbove(height);
   }
 
   // ---------- tables ----------

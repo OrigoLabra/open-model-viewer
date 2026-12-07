@@ -29,7 +29,7 @@ in the table's total row.
   keeps moving forward.
 - Fit the whole model or the selection to the view.
 
-Hidden and see-through elements are ignored: you turn about and zoom toward what is solid.
+Hidden, see-through and cut-away elements are ignored: you turn about and zoom toward what is solid.
 
 ### View cube
 
@@ -83,19 +83,37 @@ To copy a value or a name, select it with the mouse and press Ctrl + C (Cmd + C 
 ## Structure tree and visibility
 
 The icon bar at the left edge is always there, its icons in the same order: the **Structure** panel (also with `[`), the
-**Visibility** menu and the **Storeys** menu. Pointing at an icon tells what it does.
+**Visibility** menu, the **Storeys** menu and the **Section** tool. Pointing at an icon tells what it does.
 
-The menu above the tree chooses how it is grouped: by location (site → building → storey), by storey, by type, by
-system type or by model. By model, each open file is a row with its classes and elements under it, so a whole model is
-shown or hidden with one eye. Hide or isolate a storey, a class, a model or the selection.
+The icons above the tree choose how it is grouped. Pointing at one tells its name. A grouping the open models have
+nothing for is dimmed, and its icon tells why.
+
+- **Location**: site → building → storey.
+- **By storey**: storeys of the same name are one, over the models too.
+- **By class and type**: one eye shows or hides a whole class, such as all the doors, and the spaces.
+- **By material**: an element of several materials has a row in each; those without one are last.
+- **By system type**: an element of several systems has a row in each; those without one are last.
+- **By model**: each open file is a row, so one eye shows or hides a whole model.
+
+By location and by storey, a storey's elevation is after its name. If storeys of the same name are at different
+elevations, the row that stands for them all shows none.
 
 The eye of a row shows or hides that row. If the row is one of several selected, its eye shows or hides everything
-selected. In the class list Shift + click on a box also switches the classes between it and the one clicked before.
+selected.
+
+### Search the tree
+
+Type in the field above the tree: only the rows whose name, type or class matches stay, with the rows above them, in
+whichever grouping is chosen. Esc in the field or its cross brings back the whole tree.
+
+While you search, a row stands for what is shown under it: a click on a storey selects only the matches on it, and its
+eye hides only them. A class, type, material or system that matches comes whole. If more than 1,000 elements match one
+by one, their groups stay folded, with the number of matches after the name.
 
 ### The Visibility menu
 
 - **Spaces** shows and hides the rooms' volumes. They are off when the app starts, because they cover what is in the
-  rooms. The Spaces box of the class list is the same switch.
+  rooms. In the tree by class and type, the eye of the spaces' row is the same switch.
 - **Selection see-through** makes what is selected faint, a roof or a wall for example, to see behind it. A click,
   turning and zooming go through faint elements to the solid ones. More elements can be made faint one after another.
   Faint elements are selected in the tree or a table; the same entry then makes them solid again.
@@ -103,7 +121,7 @@ selected. In the class list Shift + click on a box also switches the classes bet
   in the tree or a table becomes the solid part; a click in the 3D view and clearing the selection leave it as it is.
   The same entry turns it off.
 - **Show all** (Shift + H) is the way back to normal: everything hidden is shown, all storeys too, and everything is
-  solid. Spaces stay as their switch says.
+  solid and uncut. Spaces stay as their switch says.
 
 Both see-through entries need something selected. One of them is on at a time: choosing the other ends the first.
 
@@ -116,6 +134,26 @@ click shows a range. The storeys shown are marked, and **All storeys** brings th
 Elements that are on no storey, such as the ground, have their own row at the end of the list, **(no storey)**. They are
 shown when it is picked or when all storeys are. Elements you have hidden and spaces that are switched off stay out of
 view when the storey changes.
+
+## Section
+
+The scissors icon cuts the model open. While the tool is on, a small bar at the bottom of the 3D view tells what to do
+next.
+
+- **Cut along a surface:** click it. What is in front of the surface goes away. Clicking another surface adds a cut.
+- **Cut at a storey:** choose **At a storey** in the bar. Everything above 1.2 m from that storey's floor goes away.
+- **Move a cut:** drag its arrow, or hold Ctrl (or Cmd on a Mac) and turn the wheel: up pushes it away from you. The wheel
+  moves the cut you used last, whose arrow is the bright one.
+- **Flip** takes away the other side instead, **Remove** removes the cut you used last and **Remove all** every cut.
+
+Esc, the × in the bar or the icon leaves the tool and keeps the cuts: the icon stays lit, and you select and turn the
+model as usual. What is cut away cannot be clicked; a click goes to what is behind it. Click the icon again to go on
+cutting. Show all (Shift + H) removes the cuts too.
+
+Solid elements are filled where they are cut. In a large model the filling appears when you stop moving the cut.
+Transparent and see-through elements, and surfaces that do not close, such as the ground, are not filled.
+
+A cut changes only what you see: the tables, their sums and the number of visible elements stay the same.
 
 ## Next
 
