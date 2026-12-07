@@ -24,7 +24,7 @@ async function open(
   }
   await page.reload();
   await page.getByTestId("file-input").setInputFiles(file);
-  await expect(page.getByTestId("status")).toContainText(file === MODEL ? "14" : "3 elements", { timeout: 30_000 });
+  await expect(page.getByTestId("status")).toContainText(file === MODEL ? "15" : "3 elements", { timeout: 30_000 });
   await expect(page.getByTestId("progress")).toBeHidden();
   if (file !== MODEL) return;
   const tree = page.getByTestId("tree");
@@ -395,7 +395,7 @@ test("what an element belongs to: each system and group, its hierarchy from the 
   await page.evaluate(() => localStorage.setItem("omv:settings", JSON.stringify({ lang: "en", data: false })));
   await page.reload();
   await page.getByTestId("file-input").setInputFiles({ name: "groups.ifc", mimeType: "text/plain", buffer });
-  await expect(page.getByTestId("status")).toContainText("14", { timeout: 30_000 });
+  await expect(page.getByTestId("status")).toContainText("15", { timeout: 30_000 });
   await expect(page.getByTestId("progress")).toBeHidden();
   await page.getByTestId("tree").locator('[data-key="n:52:IfcDuctSegment"] .twisty').click();
   await page.getByTestId("tree").getByRole("button", { name: "Kanava", exact: true }).click();
