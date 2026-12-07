@@ -68,8 +68,9 @@ claude plugin install open-model-viewer@open-model-viewer
 
 They are the app's own. Claude does not calculate: it asks the app, which makes the same table you could make yourself
 and [checks its figures](./data-correctness) the same way. Every answer says first **what was counted** (the whole
-model, what is visible or what you have selected) and last **how many elements lack the figure** in the model. Check
-that the first line is what you meant.
+model, what is visible or what you have selected). Last it says **how many elements lack the figure** in the model, and
+what to know about the count, such as parts that are in several models and counted once. Check that the first line is
+what you meant.
 
 ## What Claude gets
 

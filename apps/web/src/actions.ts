@@ -25,6 +25,7 @@ import {
 } from "@open-model-viewer/takeoff";
 import { valueText } from "./format.ts";
 import { setName, t } from "./i18n/index.ts";
+import { notesOf, noteText } from "./notes.ts";
 import { SPACE, session } from "./session.ts";
 import { setUi, type TableScope, ui } from "./store.ts";
 import { tableFile } from "./table-file.ts";
@@ -248,10 +249,12 @@ function rowsMeant(a: Args): { d: Dataset; rows: readonly Row[] } {
   let d = tableOf(a);
   const scope = scopeOf(a, d);
   const ids = scope === "all" ? null : scope === "visible" ? session.visibleIds() : new Set(ui().selection.ids);
+  // a row is there when a copy of its part is
+  const meant = (r: Row) => !ids || session.withCopies([r.id]).some((id) => ids.has(id));
   // a room that is selected
-  if (scope === "selected" && !d.rows.some((r) => ids?.has(r.id))) d = dataset("rooms");
+  if (scope === "selected" && !d.rows.some(meant)) d = dataset("rooms");
   const { filters, props } = narrow(d, a);
-  const rows = filterRows(ids ? d.rows.filter((r) => ids.has(r.id)) : d.rows, [...d.cols, ...props], filters);
+  const rows = filterRows(d.rows.filter(meant), [...d.cols, ...props], filters);
   if (!rows.length) throw new Refused("No element of the model is all of that.");
   return { d, rows };
 }
@@ -268,9 +271,9 @@ function describe(d: Dataset, rows: readonly Row[]): string[] {
   });
 }
 
-/** Elements and what they are made of: a stair is shown and selected as its flights. */
+/** The rows' elements with their copies, and what they are made of: a stair is shown and selected as its flights. */
 function withParts(rows: readonly Row[]): number[] {
-  const ids = new Set(rows.map((r) => r.id));
+  const ids = new Set(session.withCopies(rows.map((r) => r.id)));
   const m = session.index;
   for (const id of session.viewer?.ids() ?? [])
     for (let p = m?.parent(id); p != null && !ids.has(id); p = m?.parent(p)) if (ids.has(p)) ids.add(id);
@@ -293,15 +296,17 @@ function counted(d: Dataset): string {
   return `${t(scope[ui().scope])}: ${[...describe(d, v.rows), ...others, n].join(", ")}`;
 }
 
-/** How many of the table's elements have no figure, by column: the last lines of every answer with figures. */
-function missing(d: Dataset, cols: readonly Col[]): string[] {
+/** The last lines of every answer with figures: how many of the table's elements have no figure, by column, and what
+ *  is to be told of how they were counted. */
+function remarks(d: Dataset, cols: readonly Col[]): string[] {
   const { rows } = session.view(d);
   const out = cols.flatMap((c) => {
     const n = c.num && c.key !== "count" ? rows.filter((r) => typeof r[c.key] !== "number").length : 0;
     return n ? [t("assistant.missing", { column: heading(c, labels()), n, all: rows.length })] : [];
   });
   // a room's wall area that is not the model's own
-  return [...out, ...valueCounts(rows, "note").values.map((v) => `${v.value} (${v.count})`)];
+  const own = valueCounts(rows, "note").values.map((v) => `${v.value} (${v.count})`);
+  return [...out, ...own, ...notesOf(d).map(noteText)];
 }
 
 /** The figures' columns with something in them, and those asked for. */
@@ -351,14 +356,15 @@ function report(d: Dataset, asked: readonly string[]): string {
       ? [`… ${groups.length - MAX_GROUPS} more lines, all in the app's table; the total counts them too.`]
       : []),
     row([L.total, ...keys.slice(1).map(() => ""), ...cols.map((c) => cell(c, total[c.key], v.rows))]),
-    ...missing(d, cols),
+    ...remarks(d, cols),
   ].join("\n");
 }
 
 /** Property columns the last question brought into the table: the next one takes them away again. */
 let brought: string[] = [];
 
-async function quantities(a: Args): Promise<string> {
+async function quantities(a: Args, shell: Shell): Promise<string> {
+  await placed(shell);
   const d = tableOf(a);
   // everything that can be wrong, before anything on the screen changes
   const scope = scopeOf(a, d);
@@ -395,10 +401,21 @@ async function quantities(a: Args): Promise<string> {
 
 // ---------- the 3D view ----------
 
-async function show(a: Args, shell: Shell): Promise<string> {
-  needModel();
+/** The window on the screen, the models with their geometry. */
+async function onScreen(shell: Shell): Promise<void> {
   await shell.reveal();
   if (ui().tooLarge) throw new Refused(await overview());
+}
+
+/** Parts with a GlobalId in common are counted once when they are in the same place. Without a window the models have
+ *  no geometry to tell it: then they get it, or the figures would not be the table's. */
+async function placed(shell: Shell): Promise<void> {
+  if (session.copies.unsure.length && !session.viewer?.ids().length) await onScreen(shell);
+}
+
+async function show(a: Args, shell: Shell): Promise<string> {
+  needModel();
+  await onScreen(shell);
   if (a.action === "everything") {
     session.select({ ids: [] });
     session.showAll();
@@ -459,7 +476,8 @@ function cut(a: Args): string {
 
 // ---------- what the model says ----------
 
-async function properties(a: Args): Promise<string> {
+async function properties(a: Args, shell: Shell): Promise<string> {
+  await placed(shell);
   const { d, rows } = rowsMeant(a);
   const m = session.index as NonNullable<typeof session.index>;
   const L = labels();
@@ -550,17 +568,19 @@ function selectedText(ids: readonly number[]): string {
 
 async function openModel(a: Args, shell: Shell): Promise<string> {
   await shell.open(a);
+  await placed(shell);
   return overview();
 }
 
 async function exportTable(a: Args, shell: Shell): Promise<string> {
   needModel();
+  await placed(shell);
   const d = session.dataset();
   if (!d) throw new Refused("There is no table.");
   if (a.format !== "xlsx" && a.format !== "csv") throw new Refused('format is "xlsx" or "csv".');
   const { name, data } = tableFile(d, a.format);
   const path = await shell.save(name, data);
-  return [counted(d), `Saved: ${path}`, ...missing(d, figures(d))].join("\n");
+  return [counted(d), `Saved: ${path}`, ...remarks(d, figures(d))].join("\n");
 }
 
 /** The actions by the names they are asked for with. */
@@ -568,7 +588,7 @@ export const createActions = (shell: Shell): Record<string, Action> => ({
   open_model: (a) => openModel(a, shell),
   model_overview: overview,
   show: (a) => show(a, shell),
-  quantities,
-  properties,
+  quantities: (a) => quantities(a, shell),
+  properties: (a) => properties(a, shell),
   export_table: (a) => exportTable(a, shell),
 });

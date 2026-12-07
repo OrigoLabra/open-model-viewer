@@ -309,7 +309,8 @@ assistant ── stdio ── open-model-viewer --mcp ── pipe ── the run
 - **The pipe:** a Unix socket in a folder only the user may open (0700), on Windows a named pipe whose access list has
   only its owner and which refuses remote clients (`crates/mcp/src/pipe.rs`).
 - **Without a window** the app reads only the model's data, no geometry. `show`, or the user opening the app, brings the
-  window up and opens the models again with their geometry. Such an app quits when the assistant has gone.
+  window up and opens the models again with their geometry. So does a question about models with the same GlobalId twice:
+  only their geometry tells whether it is the same part. Such an app quits when the assistant has gone.
 - **Files:** `open_model` takes an `.ifc` path or asks the user in the file dialog; `export_table` writes a new file to
   the Downloads folder and never over an old one.
 

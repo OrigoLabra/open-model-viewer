@@ -68,8 +68,9 @@ claude plugin install open-model-viewer@open-model-viewer
 
 Ne ovat sovelluksen omia. Claude ei laske: se kysyy sovellukselta, joka tekee saman taulukon kuin voisit tehdä itse ja
 [tarkistaa lukunsa](./data-correctness) samalla tavalla. Jokainen vastaus kertoo ensin, **mistä laskettiin** (koko
-mallista, näkyvistä vai valituista), ja lopuksi, **monelta osalta luku puuttuu** mallista. Katso aina, että ensimmäinen
-rivi on se, mitä tarkoitit.
+mallista, näkyvistä vai valituista). Lopuksi se kertoo, **monelta osalta luku puuttuu** mallista, ja huomiot
+laskennasta, kuten osat, jotka ovat useassa mallissa ja laskettu kerran. Katso aina, että ensimmäinen rivi on se, mitä
+tarkoitit.
 
 ## Mitä Claude saa
 
