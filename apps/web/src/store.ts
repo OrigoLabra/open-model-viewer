@@ -79,8 +79,8 @@ interface Remembered {
   rightW: number;
   dataH: number;
   treeMode: TreeMode;
-  /** How see-through the see-through elements are, in per cent. */
-  transparency: number;
+  /** How opaque the see-through elements are, in per cent. */
+  opacity: number;
   tab: string;
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
@@ -166,7 +166,7 @@ const DEFAULTS: Remembered = {
   rightW: 340,
   dataH: 300,
   treeMode: "spatial",
-  transparency: 90,
+  opacity: 10,
   tab: "rooms",
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
@@ -297,8 +297,8 @@ export function openSettings(): OpenSettings {
 }
 export const setUi = (p: Partial<UiState>) => useUi.getState().set(p);
 
-/** How see-through elements can be made, in per cent: so that they neither disappear nor look solid. */
-export const TRANSPARENCY = { min: 50, max: 90, step: 5 };
+/** How opaque the see-through elements can be made, in per cent: they never disappear, and at 100 % they are solid. */
+export const OPACITY = { min: 10, max: 100, step: 5 };
 
 /** How narrow and how wide a side panel can be dragged. */
 export const PANEL_W = { min: 220, max: 640 };

@@ -112,7 +112,8 @@
     "noSystem": "(ei järjestelmää)",
     "noLayer": "(ei tasoa)",
     "empty": "Avaa malli nähdäksesi tontin, rakennukset ja kerrokset.",
-    "showHide": "Näytä / piilota"
+    "showHide": "Näytä / piilota",
+    "opacity": "Peittävyys"
   },
   "view": {
     "selected_one": "{{count, number}} valittu",

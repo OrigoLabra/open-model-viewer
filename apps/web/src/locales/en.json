@@ -112,7 +112,8 @@
     "noSystem": "(no system)",
     "noLayer": "(no layer)",
     "empty": "Open a model to see its site, buildings and storeys.",
-    "showHide": "Show / hide"
+    "showHide": "Show / hide",
+    "opacity": "Opacity"
   },
   "view": {
     "selected_one": "{{count, number}} selected",
