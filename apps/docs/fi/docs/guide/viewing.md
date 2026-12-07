@@ -183,8 +183,8 @@ Ennen klikkausta merkki kertoo, mihin piste tarttuu: **neliö** kulmaan, **renga
 osoitin lähelle kulmaa tai reunaa, niin piste tarttuu siihen. Piilotettuja, läpinäkyviä ja pois leikattuja osia ei mitata,
 mutta leikkauspinnan reunoihin voi tarttua.
 
-Seuraava klikkaus aloittaa uuden mitan. **Poista** poistaa pisteet. Esc, palkin × tai kuvake lopettaa työkalun, ja mitta
-häviää.
+Jos piste meni väärään paikkaan, raahaa se oikeaan; Esc kesken raahauksen palauttaa sen. Seuraava klikkaus
+aloittaa uuden mitan. **Poista** poistaa pisteet. Esc, palkin × tai kuvake lopettaa työkalun, ja mitta häviää.
 
 Työpöytäsovelluksen oma moottori tallentaa suurten mallien muodot noin millimetrin tarkkuudella, joten niissä mitta voi
 heittää millimetrin.

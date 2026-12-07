@@ -285,6 +285,33 @@ async function focusWall(page: Page): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+/** The measuring tool on Wall 1 seen straight from the front: its middle and, a little inside it, its sides on the page. */
+async function measureWall(page: Page) {
+  const at = await focusWall(page);
+  await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+  await expect.poll(() => faceOn(page, "front")).toBe(true);
+  await settled(page);
+  await page.getByTestId("tool-measure").click();
+  const preview = page.getByTestId("measure-preview");
+  // the middle of the wall: its surface
+  await page.mouse.move(at.x, at.y);
+  await expect(preview).toHaveAttribute("data-on", "face");
+  /** The last spot on the wall from the middle on, going this way. */
+  const last = async (dx: number, dy: number) => {
+    let n = 0;
+    for (;;) {
+      await page.mouse.move(at.x + dx * (n + 5), at.y + dy * (n + 5));
+      await page.waitForTimeout(60);
+      if (!(await preview.isVisible())) return n - 2;
+      n += 5;
+    }
+  };
+  const [left, right, up] = [await last(-1, 0), await last(1, 0), await last(0, -1)];
+  // Wall 1 is 5 m long and 3 m high
+  const down = up + (3 / 5) * (left + right) - 2 * up - 8;
+  return { at, l: at.x - left, r: at.x + right, top: at.y - up, bottom: at.y + down };
+}
+
 async function clearSelection(page: Page) {
   await page
     .getByTestId("sel-badge")
@@ -1435,40 +1462,19 @@ for (const backend of ["default", "webgl"] as const) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
-    const at = await focusWall(page);
-    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
-    await expect.poll(() => faceOn(page, "front")).toBe(true);
-    await settled(page);
-    await page.getByTestId("tool-measure").click();
+    const { at, l, r, top, bottom } = await measureWall(page);
     const text = page.getByTestId("measure-text");
     const preview = page.getByTestId("measure-preview");
     const points = page.getByTestId("measure-point").filter({ visible: true });
     await expect(text).toHaveText(s("en", "measure.first"));
-    // the middle of the wall: its surface
-    await page.mouse.move(at.x, at.y);
-    await expect(preview).toHaveAttribute("data-on", "face");
-    /** The last spot on the wall from the middle on, going this way. */
-    const last = async (dx: number, dy: number) => {
-      let n = 0;
-      for (;;) {
-        await page.mouse.move(at.x + dx * (n + 5), at.y + dy * (n + 5));
-        await page.waitForTimeout(60);
-        if (!(await preview.isVisible())) return n - 2;
-        n += 5;
-      }
-    };
-    const [left, right, up] = [await last(-1, 0), await last(1, 0), await last(0, -1)];
-    const [l, r] = [at.x - left, at.x + right];
-    // Wall 1 is 5 m long and 3 m high
-    const down = up + (3 / 5) * (left + right) - 2 * up - 8;
-    await page.mouse.move(l, at.y - up);
+    await page.mouse.move(l, top);
     await expect(preview).toHaveAttribute("data-on", "corner");
-    await page.mouse.click(l, at.y - up);
+    await page.mouse.click(l, top);
     await expect(text).toHaveText(s("en", "measure.second"));
     await expect(points).toHaveCount(1);
-    await page.mouse.move(r, at.y + down);
+    await page.mouse.move(r, bottom);
     await expect(preview).toHaveAttribute("data-on", "corner");
-    await page.mouse.click(r, at.y + down);
+    await page.mouse.click(r, bottom);
     await expect(points).toHaveCount(2);
     await expect(text).toHaveText("5.831\u00a0mhorizontal 5.000\u00a0m · vertical 3.000\u00a0m");
     // the line goes from the one to the other
@@ -1477,15 +1483,15 @@ for (const backend of ["default", "webgl"] as const) {
     // a click measures: it does not select
     await expect(page.getByTestId("sel-badge")).toHaveCount(0);
     // the third click begins anew
-    await page.mouse.click(l, at.y - up);
+    await page.mouse.click(l, bottom);
     await expect(points).toHaveCount(1);
-    await page.mouse.click(r, at.y - up);
+    await page.mouse.click(r, bottom);
     await expect(text).toContainText("5.000\u00a0m");
     await page.getByTestId("measure-remove").click();
     await expect(points).toHaveCount(0);
     await expect(text).toHaveText(s("en", "measure.first"));
     // the other tool takes over; Esc leaves
-    await page.mouse.click(l, at.y - up);
+    await page.mouse.click(l, top);
     await page.getByTestId("tool-section").click();
     await expect(page.getByTestId("measure-bar")).toHaveCount(0);
     await expect(points).toHaveCount(0);
@@ -1494,6 +1500,103 @@ for (const backend of ["default", "webgl"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("measure-bar")).toHaveCount(0);
     await expectPicksWall(page, at);
+    expect(errors).toEqual([]);
+  });
+
+  test(`measuring: a point is dragged to another place (${backend})`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const { at, l, r, top, bottom } = await measureWall(page);
+    const text = page.getByTestId("measure-text");
+    const preview = page.getByTestId("measure-preview");
+    const view = page.getByTestId("viewer");
+    const points = page.getByTestId("measure-point").filter({ visible: true });
+    const first = page.getByTestId("measure-point").first();
+    const middle = async () => {
+      const b = await first.boundingBox();
+      return { x: (b?.x ?? 0) + (b?.width ?? 0) / 2, y: (b?.y ?? 0) + (b?.height ?? 0) / 2 };
+    };
+    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      await page.mouse.move(from.x, from.y);
+      await expect(view).toHaveAttribute("data-grab", "grab");
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 5 });
+    };
+    // the first point alone: from the middle to a corner
+    await page.mouse.click(at.x, at.y);
+    await expect(points).toHaveCount(1);
+    await drag(at, { x: l, y: top });
+    await expect(view).toHaveAttribute("data-grab", "grabbing");
+    await expect(preview).toHaveAttribute("data-on", "corner");
+    await page.mouse.up();
+    await expect(points).toHaveCount(1);
+    await expect(text).toHaveText(s("en", "measure.second"));
+    const corner = await middle();
+    // the second one a little off its corner
+    const off = { x: r - 40, y: bottom - 40 };
+    await page.mouse.click(off.x, off.y);
+    await expect(points).toHaveCount(2);
+    // a press without moving; the mark of a click is not in the way
+    await page.mouse.move(off.x + 8, off.y);
+    await expect(preview).toBeHidden();
+    const before = await text.textContent();
+    await page.mouse.click(off.x + 8, off.y);
+    await page.mouse.click(off.x + 8, off.y);
+    await expect(points).toHaveCount(2);
+    await expect(text).toHaveText(before ?? "");
+    // to its corner: the distance follows already on the way
+    await drag(off, { x: r, y: bottom });
+    await expect(preview).toHaveAttribute("data-on", "corner");
+    const right = "5.831\u00a0mhorizontal 5.000\u00a0m · vertical 3.000\u00a0m";
+    await expect(text).toHaveText(right);
+    // let go over nothing: it stays
+    await page.mouse.move(r + 60, bottom - 60);
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    await expect(points).toHaveCount(2);
+    await expect(text).toHaveText(right);
+    await drag({ x: r, y: bottom }, at);
+    await expect(text).not.toHaveText(right);
+    await page.mouse.move(r, bottom);
+    await page.mouse.up();
+    await expect(text).toHaveText(right);
+    // Esc: it goes back, and the tool stays
+    await drag({ x: r, y: bottom }, at);
+    await expect(text).not.toHaveText(right);
+    await page.keyboard.press("Escape");
+    await expect(text).toHaveText(right);
+    await page.mouse.move(at.x + 20, at.y);
+    await page.mouse.up();
+    await expect(text).toHaveText(right);
+    await expect(points).toHaveCount(2);
+    // a finger
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", p?: { x: number; y: number }) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [p] : [] });
+    await touch("touchStart", { x: r - 6, y: bottom - 6 });
+    await touch("touchMove", at);
+    await touch("touchMove", { x: r, y: top });
+    await touch("touchEnd");
+    await expect(text).toHaveText("5.000\u00a0mhorizontal 5.000\u00a0m · vertical 0.000\u00a0m");
+    // none of it turned the camera or selected
+    const now = await middle();
+    expect(Math.hypot(now.x - corner.x, now.y - corner.y)).toBeLessThan(1);
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    // the right button pans and the wheel zooms over a dot, as elsewhere
+    await page.mouse.move(corner.x, corner.y);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(corner.x + 60, corner.y, { steps: 4 });
+    await page.mouse.up({ button: "right" });
+    await expect.poll(async () => (await middle()).x - corner.x).toBeGreaterThan(40);
+    const long = async () => (await page.locator(".measure-overlay path").boundingBox())?.width ?? 0;
+    const was = await long();
+    const on = await middle();
+    await page.mouse.move(on.x, on.y);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(long).toBeLessThan(was * 0.9);
+    await expect(text).toContainText("5.000\u00a0m");
     expect(errors).toEqual([]);
   });
 }

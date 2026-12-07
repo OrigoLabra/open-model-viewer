@@ -182,8 +182,8 @@ Before you click, a mark shows what the point will be on: a **square** on a corn
 on a surface. Point near a corner or an edge to catch it. Hidden, see-through and cut-away parts are not measured; the
 edges of a section's cut are.
 
-The next click starts a new measurement. **Remove** removes the points. Esc, the × or the icon leaves the tool, and the
-measurement goes away.
+To correct a point, drag its dot to another place; Esc while dragging puts it back. The next click starts a new
+measurement. **Remove** removes the points. Esc, the × or the icon leaves the tool, and the measurement goes away.
 
 Large models opened by the desktop app's own engine keep their geometry to about a millimetre, so a distance in them may
 be a millimetre off.
