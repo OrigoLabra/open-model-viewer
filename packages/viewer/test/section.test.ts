@@ -12,6 +12,7 @@ import {
   keptBox,
   keptSpan,
   planeAxes,
+  straightCut,
   trianglesOn,
 } from "../src/section-math.ts";
 
@@ -72,6 +73,26 @@ describe("a picked face's plane", () => {
     expect(faceInset(v(1, 2, 3), box(0, 10))).toBe(2 ** -9);
     expect(faceInset(v(1, 2, 3), box(0, 1000))).toBeCloseTo(0.0153, 4);
     expect(faceInset(v(1, 2, 3), box(0, 1e7))).toBe(0.05);
+  });
+
+  it("is level at a level face and upright at any other, a sloping roof's too", () => {
+    const front = v(0, 5, 20); // where the viewer is from the face
+    const slope = (degrees: number) => {
+      const a = (degrees * Math.PI) / 180;
+      return v(0, Math.cos(a), Math.sin(a));
+    };
+    expect(straightCut(v(0, -1, 0), front)).toEqual(v(0, -1, 0));
+    expect(straightCut(slope(3), front)).toEqual(v(0, 1, 0)); // a flat roof's fall
+    for (const roof of [slope(8), slope(30), slope(89.9)])
+      expect(straightCut(roof, front).distanceTo(v(0, 0, 1))).toBeCloseTo(0);
+    const wall = v(0.6, 0, 0.8);
+    expect(straightCut(wall, front).distanceTo(wall)).toBeCloseTo(0);
+  });
+
+  it("takes away the viewer's side where a roof slopes away from the viewer", () => {
+    const roof = v(0, 0.8, 0.6);
+    expect(straightCut(roof, v(0, 20, -20)).z).toBeCloseTo(-1);
+    expect(straightCut(roof, v(0, 20, -2)).z).toBeCloseTo(1); // seen from above: the slope's lower side
   });
 
   it("has two directions that make a right-handed frame with its normal", () => {

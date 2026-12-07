@@ -88,6 +88,21 @@ export function faceInset(point: Vector3, bounds: Box3 | null): number {
   return Math.min(0.05, Math.max(2 ** -9, scale * 2 ** -16));
 }
 
+/** A face at most this far from level (a cosine, 6°: the fall of a floor or a flat roof) is cut level. */
+const LEVEL = Math.cos((6 * Math.PI) / 180);
+/** A plane seen this much from behind (a cosine) is turned round. */
+const BEHIND = -0.34;
+
+/**
+ * The way a cut at a face goes: level at a level face, upright at any other, so a sloping roof is cut straight down,
+ * across its slope. `toViewer`: what is taken away is on the viewer's side (the slope may fall away from there).
+ */
+export function straightCut(normal: Vector3, toViewer: Vector3): Vector3 {
+  if (Math.abs(normal.y) >= LEVEL) return new Vector3(0, Math.sign(normal.y), 0);
+  const n = new Vector3(normal.x, 0, normal.z).normalize();
+  return n.dot(toViewer) < BEHIND * toViewer.length() ? n.negate() : n;
+}
+
 /** Two directions in a plane: with its normal (u × v = n) they make a right-handed frame; `u` is level. */
 export function planeAxes(n: Vector3): [u: Vector3, v: Vector3] {
   const u = Math.hypot(n.x, n.z) < 1e-6 ? new Vector3(1, 0, 0) : new Vector3(n.z, 0, -n.x).normalize();

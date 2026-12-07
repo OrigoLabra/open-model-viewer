@@ -150,8 +150,8 @@ piilossa, kun kerros vaihtuu.
 Saksikuvake leikkaa mallin auki. Kun työkalu on päällä, 3D-näkymän alareunan pieni palkki kertoo, mitä voit tehdä
 seuraavaksi.
 
-- **Leikkaa pintaa pitkin:** klikkaa pintaa. Kaikki pinnan edessä oleva lähtee pois. Toisen pinnan klikkaus lisää uuden
-  leikkauksen.
+- **Leikkaa pinnan kohdalta:** klikkaa pintaa. Kaikki pinnan edessä oleva lähtee pois. Leikkaus on aina vaaka- tai
+  pystysuora: vino katto leikataan klikkauskohdasta suoraan alas. Toisen pinnan klikkaus lisää uuden leikkauksen.
 - **Leikkaa kerroksesta:** valitse palkista **Kerroksesta**. Kaikki, mikä on yli 1,2 m kerroksen lattian yläpuolella,
   lähtee pois.
 - **Siirrä leikkausta:** vedä sen nuolesta, tai pidä Ctrl (Macissa myös Cmd) pohjassa ja pyöritä rullaa: ylöspäin leikkaus
