@@ -23,6 +23,7 @@ import { ColumnsMenu, GroupMenu } from "./ColumnMenus.tsx";
 import { DataTable } from "./DataTable.tsx";
 import { dragResize } from "./drag.ts";
 import { Menu, useMenu } from "./Menu.tsx";
+import { Notes } from "./Notes.tsx";
 
 const MIN_H = 120;
 const VIEW_MIN = 160;
@@ -109,6 +110,7 @@ export function DataArea() {
         )}
         {d && <ColumnsButton d={d} />}
         {d && <FilterBar d={d} />}
+        <Notes />
         <span className="grow" />
         {d && <SumSummary d={d} />}
         <Exports d={d} />
@@ -291,7 +293,7 @@ function FilterBar({ d }: { d: Dataset }) {
         title={t("table.selectRowsHint")}
         onClick={() =>
           session.select({
-            ids: session.view(d).rows.map((r) => r.id),
+            ids: [...session.withCopies(session.view(d).rows.map((r) => r.id))],
             title: t("table.filteredRows"),
             fromTable: true,
           })

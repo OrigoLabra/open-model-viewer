@@ -10,6 +10,10 @@ import { strFromU8, unzipSync } from "fflate";
 
 const SAMPLE = fileURLToPath(new URL("../../../test-models/omv-sample.ifc", import.meta.url));
 
+/** Two models with parts in common (test-models/README.md). */
+const [COPIES_A, COPIES_B] = ["a", "b"].map((x) =>
+  fileURLToPath(new URL(`../../../test-models/omv-copies-${x}.ifc`, import.meta.url)),
+);
 const LAYERS = fileURLToPath(new URL("../../../test-models/omv-layers.ifc", import.meta.url));
 
 const SYNTHETIC = fileURLToPath(new URL("../../../test-models/omv-synthetic.ifc", import.meta.url));
@@ -996,7 +1000,7 @@ test("the tree by model: each model by its file, its classes and elements, and i
   await openSample(page);
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
   await chooser.setFiles(SAMPLE);
-  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  await expect(page.getByTestId("model-chip")).toHaveCount(2, { timeout: 30_000 });
   await page.getByTestId("mode-model").click();
   const tree = page.getByTestId("tree");
   // two files of the same name are two models
@@ -1404,7 +1408,7 @@ test("the section: cut at a storey, two planes, remove all, and show all removes
   await page.getByRole("menuitem", { name: "1. krs" }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
   await chooser.setFiles(SAMPLE);
-  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  await expect(page.getByTestId("model-chip")).toHaveCount(2, { timeout: 30_000 });
   await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
   const both = await modelShare(page);
   await page.getByTestId("model-close").first().click();
@@ -1511,16 +1515,20 @@ test("opens several models together, each can be closed", async ({ page }) => {
   await openSample(page);
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
   await chooser.setFiles(SAMPLE);
-  await expect(page.getByTestId("model-chip")).toHaveCount(2);
-  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  await expect(page.getByTestId("model-chip")).toHaveCount(2, { timeout: 30_000 });
+  // the same parts in the same place: counted once
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 3 }));
   // the visible count is of every open model
   await expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count: 6 }));
   // the tree: one top node per model, named after its file
   const tree = page.getByTestId("tree");
   await expect(tree.getByRole("button", { name: /^omv-sample\.ifc/ })).toHaveCount(2);
-  // both models' walls in one table
+  // a row stands for the part in both models
   await page.getByTestId("tab-elements").click();
-  await expect(page.getByTestId("table").locator('[data-members="4"]')).toHaveCount(1);
+  const walls = page.getByTestId("table").locator('[data-members="2"]');
+  await expect(walls).toHaveCount(1);
+  await walls.click();
+  await expect(page.getByTestId("selected-count")).toHaveText(s("en", "view.selected", { count: 4 }));
   await page.getByTestId("model-close").first().click();
   await expect(page.getByTestId("model-chip")).toHaveCount(1);
   await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 3 }));
@@ -1529,6 +1537,46 @@ test("opens several models together, each can be closed", async ({ page }) => {
   await expect(page.getByTestId("model-chip")).toHaveCount(0);
   await expect(page.getByTestId("fileinfo")).toContainText(s("en", "top.noModel"));
 });
+
+for (const lang of ["en", "fi"] as const) {
+  test(`the notes about the count: a button only when there are any, a line each (${lang})`, async ({ page }) => {
+    await openSample(page, lang);
+    const button = page.getByTestId("notes");
+    const dialog = page.getByTestId("notes-dialog");
+    const lines = dialog.getByRole("listitem");
+    await expect(button).toHaveCount(0);
+    await page.locator('[data-testid="file-input"]').setInputFiles(COPIES_A);
+    await expect(button).toHaveText("3", { timeout: 30_000 });
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+    await chooser.setFiles(COPIES_B);
+    await expect(button).toHaveText("5", { timeout: 30_000 });
+    await expect(page.getByTestId("status")).toContainText(s(lang, "status.elements", { count: 20 }));
+    // not by itself
+    await expect(dialog).toHaveCount(0);
+    await button.click();
+    const note = (kind: string, count: number) => s(lang, `notes.${kind}`, { count });
+    const show = s(lang, "notes.show");
+    await expect(lines).toHaveText([
+      `${note("models", 6)} ${note("differ", 2)}${show}`,
+      `${note("model", 1)}${show}`,
+      `${note("apart", 6)}${show}`,
+      `${note("unsure", 4)}${show}`,
+      `${note("wholes", 1)}${show}`,
+    ]);
+    // Show: its parts are selected, the dialog closes
+    await lines.first().getByRole("button", { name: show }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("selected-count")).toHaveText(s(lang, "view.selected", { count: 12 }));
+    await button.click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    // a model closed: counted again
+    await page.getByTestId("model-close").last().click();
+    await expect(button).toHaveText("3");
+    await page.getByTestId("model-close").click();
+    await expect(button).toHaveCount(0);
+  });
+}
 
 test("About names the license and the source", async ({ page }) => {
   await openSample(page);

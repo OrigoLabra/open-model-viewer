@@ -3,23 +3,33 @@
 // From an open model (or several, merged) to the table as shown: the one path the app and the takeoff oracle
 // (tools/takeoff-oracle) both take.
 import { type ModelIndex, SPATIAL } from "@open-model-viewer/core";
+import { type Copies, NO_COPIES } from "./copies.ts";
 import { type Filters, filterRows } from "./filters.ts";
 import type { Labels } from "./labels.ts";
 import { type Dataset, elementsDataset, type Row, roomsDataset, viewOf } from "./tables.ts";
 
-/** The elements table's elements: everything in the model's structure but the spatial structure itself. */
-export const takeoffElements = (m: ModelIndex): number[] =>
+/** The elements table's elements: everything in the model's structure but the spatial structure itself; of copies of
+ *  one part, the one that is counted. */
+export const takeoffElements = (m: ModelIndex, copies: Copies = NO_COPIES): number[] =>
   m
     .elements()
-    .filter((e) => !SPATIAL.has(e.cls))
+    .filter((e) => !SPATIAL.has(e.cls) && !copies.counted.has(e.id))
     .map((e) => e.id);
 
 /** The model's tables: rooms and elements. */
 export const takeoffTables = (
   m: ModelIndex,
   L: Labels,
-  elements: readonly number[] = takeoffElements(m),
-): Dataset[] => [roomsDataset(m, L), elementsDataset(m, elements, L)];
+  copies: Copies = NO_COPIES,
+  elements: readonly number[] = takeoffElements(m, copies),
+): Dataset[] => [
+  roomsDataset(
+    m,
+    L,
+    m.ofClass("IfcSpace").filter((id) => !copies.counted.has(id)),
+  ),
+  elementsDataset(m, elements, L),
+];
 
 /** The keys of a grouping the table can group by now (a column it has, not a summed one). */
 export const groupableKeys = (ds: Dataset, keys: readonly string[]): string[] =>

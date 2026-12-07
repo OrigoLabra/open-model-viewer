@@ -232,6 +232,22 @@
       "Properties": "Ominaisuudet"
     }
   },
+  "notes": {
+    "title": "Huomiot laskennasta",
+    "models_one": "{{count, number}} osa on useassa mallissa. Laskettu kerran.",
+    "models_other": "{{count, number}} osaa on useassa mallissa. Laskettu kerran.",
+    "model_one": "{{count, number}} osa on mallissa useaan kertaan samassa paikassa. Laskettu kerran.",
+    "model_other": "{{count, number}} osaa on mallissa useaan kertaan samassa paikassa. Laskettu kerran.",
+    "differ_one": "Luvut eroavat {{count, number}} osalla: käytetty ensimmäisen lukuja.",
+    "differ_other": "Luvut eroavat {{count, number}} osalla: käytetty ensimmäisen lukuja.",
+    "apart_one": "{{count, number}} osalla on sama GUID kuin toisella eri paikassa. Laskettu kaikki.",
+    "apart_other": "{{count, number}} osalla on sama GUID eri paikoissa. Laskettu kaikki.",
+    "unsure_one": "{{count, number}} osalla on sama GUID kuin toisella, eikä ole varmaa, ovatko ne sama osa. Laskettu kaikki.",
+    "unsure_other": "{{count, number}} osalla on sama GUID, eikä ole varmaa, ovatko ne sama osa. Laskettu kaikki.",
+    "wholes_one": "{{count, number}} kokonaisuus ja sen osat ovat molemmat summassa.",
+    "wholes_other": "{{count, number}} kokonaisuutta ja niiden osat ovat molemmat summassa.",
+    "show": "Näytä"
+  },
   "table": {
     "data": "Data",
     "grouping": "Ryhmittely",

@@ -498,23 +498,60 @@ export class IfcLiteReader {
   private spatialTree(parents: Map<number, number>): TreeNode {
     const [proj] = this.ids("IFCPROJECT");
     if (proj == null) throw new Error("The file has no IfcProject");
-    const children = new Map<number, number[]>();
-    const add = (p: number, c: number) => {
-      if (parents.has(c)) return; // first parent wins (a malformed model can aggregate one element twice)
-      parents.set(c, p);
-      let a = children.get(p);
-      if (!a) children.set(p, (a = []));
-      a.push(c);
+    // what each object may be under, the best first: the whole it is a part of, the spatial element containing it, what
+    // it is nested in (building elements only: a port is no part)
+    const links: [number, number][] = [];
+    const add = (p: number | null, c: number) => {
+      if (p != null && p !== c && this.entity(p) && this.entity(c)) links.push([p, c]);
     };
     for (const r of this.ids("IFCRELAGGREGATES")) {
       const l = this.line(r);
-      const p = ref(l?.RelatingObject);
-      if (p != null) for (const c of refs(l?.RelatedObjects)) add(p, c);
+      for (const c of refs(l?.RelatedObjects)) add(ref(l?.RelatingObject), c);
     }
     for (const r of this.ids("IFCRELCONTAINEDINSPATIALSTRUCTURE")) {
       const l = this.line(r);
-      const p = ref(l?.RelatingStructure);
-      if (p != null) for (const c of refs(l?.RelatedElements)) add(p, c);
+      for (const c of refs(l?.RelatedElements)) add(ref(l?.RelatingStructure), c);
+    }
+    const placed: number[] = [];
+    const building = new Set<number>();
+    for (const [type, ids] of this.store.entityIndex.byType) {
+      if (!isPlacedProductType(type)) continue;
+      const spatial = isSpatialType(type);
+      for (const id of ids) {
+        placed.push(id);
+        if (!spatial) building.add(id);
+      }
+    }
+    for (const r of this.ids("IFCRELNESTS")) {
+      const l = this.line(r);
+      for (const c of refs(l?.RelatedObjects)) if (building.has(c)) add(ref(l?.RelatingObject), c);
+    }
+    const below = new Map<number, number[]>();
+    for (const [p, c] of links) append(below, p, c);
+    const leads = reach(proj, below);
+    // the first parent that leads to the project, else the first (a malformed model can give several)
+    for (const good of [true, false])
+      for (const [p, c] of links) if (!parents.has(c) && (!good || leads.has(p))) parents.set(c, p);
+    const children = new Map<number, number[]>();
+    const set = new Set<number>();
+    for (const [p, c] of links) {
+      if (parents.get(c) !== p || set.has(c)) continue;
+      set.add(c);
+      append(children, p, c);
+    }
+    // a building element the model places nowhere is still one: it, or the topmost one it is part of, under the project
+    const reached = reach(proj, children);
+    for (const id of placed.sort((x, y) => x - y)) {
+      if (reached.has(id)) continue;
+      let top = id;
+      const way = new Set<number>();
+      for (let cur: number | undefined = id; cur != null && !way.has(cur); cur = parents.get(cur)) {
+        way.add(cur);
+        if (isPlacedProductType(this.typeOfEntity(cur))) top = cur;
+      }
+      parents.set(top, proj);
+      append(children, proj, top);
+      for (const x of reach(top, children)) reached.add(x);
     }
     const seen = new Set<number>();
     const node = (id: number): TreeNode => {
@@ -1047,14 +1084,42 @@ export class IfcLiteReader {
   }
 }
 
-/** A class whose instances belong in the spatial tree: building elements and the spatial structure. Not openings
- *  (they void an element) nor virtual elements (space boundaries). For checking that a reader left nothing out. */
+const placedTypes = new Map<string, boolean>();
+
+/** A class whose every instance is in the model's structure, wherever the model places it: building elements and the
+ *  spatial structure. Not openings (they void an element) nor virtual elements (space boundaries). */
 export function isPlacedProductType(type: string): boolean {
-  const chain = getInheritanceChainAcrossSchemas(type.toUpperCase());
-  return (
-    chain.includes("IfcSpatialStructureElement") ||
-    (chain.includes("IfcElement") && !chain.includes("IfcFeatureElement") && !chain.includes("IfcVirtualElement"))
-  );
+  let v = placedTypes.get(type);
+  if (v == null) {
+    const chain = getInheritanceChainAcrossSchemas(type.toUpperCase());
+    v =
+      chain.includes("IfcSpatialStructureElement") ||
+      (chain.includes("IfcElement") && !chain.includes("IfcFeatureElement") && !chain.includes("IfcVirtualElement"));
+    placedTypes.set(type, v);
+  }
+  return v;
+}
+
+const isSpatialType = (type: string) =>
+  getInheritanceChainAcrossSchemas(type.toUpperCase()).includes("IfcSpatialStructureElement");
+
+const append = (m: Map<number, number[]>, k: number, v: number) => {
+  const a = m.get(k);
+  if (a) a.push(v);
+  else m.set(k, [v]);
+};
+
+/** An object and everything under it. */
+function reach(from: number, children: Map<number, number[]>): Set<number> {
+  const out = new Set([from]);
+  const todo = [from];
+  for (let id = todo.pop(); id != null; id = todo.pop())
+    for (const c of children.get(id) ?? [])
+      if (!out.has(c)) {
+        out.add(c);
+        todo.push(c);
+      }
+  return out;
 }
 
 /** Parses IFC bytes with IFClite's columnar parser. */

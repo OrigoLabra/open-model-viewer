@@ -62,6 +62,7 @@ function fakeViewer() {
     isSeeThrough: (id: number) => faint.has(id),
     isVisible: (id: number) => !hidden.has(id) && !v.isAside(id),
     ids: () => [...all],
+    boxOf: () => null,
     has: (id: number) => all.has(id),
     onPick: (_id: number | null, _add: boolean) => {},
     onVisibility: () => {},

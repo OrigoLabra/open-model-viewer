@@ -9,7 +9,8 @@
 //   node packages/takeoff/test/golden/run.ts --diff <a.json> <b.json>            → the fields that differ
 import { readFileSync, writeFileSync } from "node:fs";
 import { ModelIndex, type ModelIndexData } from "@open-model-viewer/core";
-import { isPlacedProductType, readIndex } from "@open-model-viewer/engine-ifclite/reader";
+import { readIndex } from "@open-model-viewer/engine-ifclite/reader";
+import { isPlaced } from "./classes.ts";
 import { inputFromIndex } from "./from-index.ts";
 import { diff, elementRecords, summarize } from "./summary.ts";
 
@@ -35,7 +36,7 @@ const t0 = performance.now();
 const bytes = new Uint8Array(readFileSync(file));
 const data: ModelIndexData = index ? JSON.parse(readFileSync(index, "utf8")) : await readIndex(bytes);
 const input = inputFromIndex(new ModelIndex(data));
-const summary = summarize(input, new TextDecoder("latin1").decode(bytes), isPlacedProductType);
+const summary = summarize(input, new TextDecoder("latin1").decode(bytes), isPlaced);
 writeFileSync(`${out}.${label}.json`, `${JSON.stringify(summary, null, 1)}\n`);
 writeFileSync(`${out}.${label}.records.jsonl`, [...elementRecords(input)].map((r) => JSON.stringify(r)).join("\n"));
 writeFileSync(`${out}.${label}.rows.json`, JSON.stringify({ rooms: input.rooms, items: input.items }));
