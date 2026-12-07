@@ -86,7 +86,7 @@ To copy a value or a name, select it with the mouse and press Ctrl + C (Cmd + C 
 ## Structure tree and visibility
 
 The icon bar at the left edge is always there, its icons in the same order: the **Structure** panel (also with `[`), the
-**Visibility** menu, the **Storeys** menu and the **Section** tool. Pointing at an icon tells what it does.
+**Visibility** menu, the **Storeys** menu, the **Section** tool and the **Measure** tool. Pointing at an icon tells what it does.
 
 The icons above the tree choose how it is grouped. Pointing at one tells its name. A grouping the open models have
 nothing for is dimmed, and its icon tells why.
@@ -157,6 +157,21 @@ Solid elements are filled where they are cut. In a large model the filling appea
 Transparent and see-through elements, and surfaces that do not close, such as the ground, are not filled.
 
 A cut changes only what you see: the tables, their sums and the number of visible elements stay the same.
+
+## Measure
+
+The ruler icon measures the distance between two points. Click the first point, then the second: the bar at the bottom of
+the 3D view shows the straight distance and the horizontal and vertical distances, in metres to the millimetre.
+
+Before you click, a mark shows what the point will be on: a **square** on a corner, a **ring** on an edge, a **small dot**
+on a surface. Point near a corner or an edge to catch it. Hidden, see-through and cut-away parts are not measured; the
+edges of a section's cut are.
+
+The next click starts a new measurement. **Remove** removes the points. Esc, the × or the icon leaves the tool, and the
+measurement goes away.
+
+Large models opened by the desktop app's own engine keep their geometry to about a millimetre, so a distance in them may
+be a millimetre off.
 
 ## Next
 

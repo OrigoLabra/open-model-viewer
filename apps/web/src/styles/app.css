@@ -827,6 +827,66 @@ button.twisty:hover {
   opacity: 1;
 }
 
+/* the points measured between (packages/viewer places them) */
+.measure-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.measure-overlay [hidden],
+.measure-overlay[hidden] {
+  display: none;
+}
+.measure-overlay svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
+}
+.measure-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+/* where a click would go: a square on a corner, a ring on an edge, a small dot on a surface */
+.measure-preview {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.measure-preview[data-on="corner"] {
+  border-radius: 0;
+}
+.measure-preview[data-on="face"] {
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+}
+.measure-result {
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  user-select: text;
+}
+.measure-result b {
+  margin-right: 8px;
+  color: var(--text);
+  font-size: 15px;
+}
+
 /* the view cube (packages/viewer lays it out in 3D; the colours are here) */
 .viewcube {
   position: absolute;

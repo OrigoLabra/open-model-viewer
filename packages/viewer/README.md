@@ -57,6 +57,11 @@ await viewer.fit();
   8 ms a frame: a large model's filling, and that of geometry tiles, comes when the plane rests. Not filled:
   transparent and see-through elements, open surfaces, an element with over 5 000 lines in the plane.
   `section.editing` shows the handles (`.section-*` in the page's styles); `section.onChange` follows the planes.
+- **Measuring:** `viewer.measure`: `click(hit)` twice gives `result`, the distance in metres (straight, horizontal,
+  vertical); `editing` shows the points and the line (`.measure-*` in the page's styles), `onChange` follows them. Points
+  catch corners and edges with `SnapDetector` of
+  [`@ifc-lite/renderer`](https://www.npmjs.com/package/@ifc-lite/renderer) (loaded with the first point). An element's
+  triangles in geometry tiles are read again with `source.load`.
 - **Tools:** `setTool({ click, hover })` gives a tool the view's clicks and the faces under the pointer (`RayHit`:
   element, point, normal); `setTool(null)` gives them back to picking. The host has `data-tool` meanwhile.
 - **Camera:** drag turns about the point under the pointer, the wheel zooms toward the point under the cursor (its step

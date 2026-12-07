@@ -84,7 +84,7 @@ Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa C
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
-näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko ja **Leikkaus**-työkalu. Kun viet osoittimen kuvakkeen
+näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko sekä **Leikkaus**- ja **Mittaus**-työkalut. Kun viet osoittimen kuvakkeen
 päälle, näet, mitä se tekee.
 
 Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
@@ -158,6 +158,21 @@ Umpinaisten osien leikkauspinta on täytetty. Suuressa mallissa täyttö tulee n
 Läpinäkyviä osia ja avoimia pintoja, kuten maanpintaa, ei täytetä.
 
 Leikkaus muuttaa vain sitä, mitä näet: taulukot, niiden summat ja näkyvien osien määrä pysyvät samoina.
+
+## Mittaus
+
+Viivainkuvake mittaa kahden pisteen etäisyyden. Klikkaa ensimmäistä pistettä ja sitten toista: 3D-näkymän alareunan palkki
+näyttää suoran etäisyyden sekä vaaka- ja pystyetäisyyden metreinä millimetrin tarkkuudella.
+
+Ennen klikkausta merkki kertoo, mihin piste tarttuu: **neliö** kulmaan, **rengas** reunaan ja **pieni piste** pintaan. Vie
+osoitin lähelle kulmaa tai reunaa, niin piste tarttuu siihen. Piilotettuja, läpinäkyviä ja pois leikattuja osia ei mitata,
+mutta leikkauspinnan reunoihin voi tarttua.
+
+Seuraava klikkaus aloittaa uuden mitan. **Poista** poistaa pisteet. Esc, palkin × tai kuvake lopettaa työkalun, ja mitta
+häviää.
+
+Työpöytäsovelluksen oma moottori tallentaa suurten mallien muodot noin millimetrin tarkkuudella, joten niissä mitta voi
+heittää millimetrin.
 
 ## Seuraavaksi
 
