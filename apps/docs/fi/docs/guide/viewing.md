@@ -51,8 +51,8 @@ Rakennepuussa ja taulukoissa valitaan useita rivejä kuten tiedostoluettelossa:
 Ryhmän rivi tarkoittaa kaikkia sen osia. Jos väli päättyy avatun ryhmän keskelle, vain välin rivit valitaan.
 
 Ominaisuuspaneeli näyttää osan
-attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Mitat näytetään metreinä,
-m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
+attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Luvut näytetään
+SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data-correctness.md#miten-luvut-lasketaan).
 
 ## Rakennepuu ja näkyvyys
 

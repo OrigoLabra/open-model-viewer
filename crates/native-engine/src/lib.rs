@@ -5,7 +5,7 @@
 //! Free of Tauri so it can be tested on its own; apps/desktop/src-tauri/src/native_engine.rs exposes it to the page.
 //!
 //! - [`stream`]: geometry → [`tiles`] by where it is ([`cells`]) in the on-disk [`cache`], within a memory [`budget`].
-//! - [`model`]: the opened (mmapped) file, its spatial tree, storeys and properties, read lazily by express id.
+//! - [`model`]: the opened (mmapped) file, its spatial tree, and storeys, read lazily.
 //! - [`pick`]: the element a ray meets, read from the tiles on disk.
 //! - [`stats`]: facts about a model's geometry for the 3D view's design (benchmarks only).
 

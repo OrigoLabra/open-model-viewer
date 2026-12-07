@@ -1,46 +1,22 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 // distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! An opened model: the IFC file mmapped (never read into memory), plus a lazy index for the data the page asks for
-//! one element at a time. The index is built on the first request, with one scan of the file:
+//! An opened model: the IFC file mmapped (never read into memory), plus an index of its records, built on the first
+//! request with one scan of the file:
 //!
 //! - byte spans of every record except the bulk geometry records (points, faces, loops, representation items …),
-//!   which are most of a large file and are never needed for properties;
-//! - the relations: element → property/quantity sets, element → type, aggregation and spatial containment.
-//!
-//! Property sets are decoded on demand with IFClite's own decoders (`PropertyDecoder`, `decode_quantity_set`), so a
-//! 1 GB model costs memory for spans and relations, not for millions of decoded property values.
-//! Output types mirror `PropSet` / `TreeNode` in packages/core/src/types.ts.
+//!   which are most of a large file and are never needed for the model's data;
+//! - the records the model index ([`crate::index`]) starts from, by type;
+//! - aggregation and spatial containment, for the spatial tree (`TreeNode` in packages/core/src/types.ts).
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use ifc_lite_core::{AttributeValue, DecodedEntity, EntityDecoder, EntityIndex, EntityScanner, ProjectUnits};
-use ifc_lite_processing::data_model::property::{PropertyDecoder, PropertyScope};
-use ifc_lite_processing::data_model::quantity::decode_quantity_set;
+use ifc_lite_core::{AttributeValue, DecodedEntity, EntityDecoder, EntityIndex, EntityScanner};
 use memmap2::Mmap;
 use serde::Serialize;
-use serde_json::Value;
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Prop {
-    pub name: String,
-    pub value: Value,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unit: Option<&'static str>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PropSet {
-    pub name: String,
-    /// "attr" | "type" | "pset" | "qto" (packages/core `SetKind`).
-    pub kind: &'static str,
-    pub from_type: bool,
-    pub props: Vec<Prop>,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TreeNode {
@@ -129,19 +105,11 @@ pub(crate) struct Index {
     pub(crate) spans: Arc<EntityIndex>,
     /// Ids of [`INDEXED_TYPES`] records by (upper-case) type, in file order.
     pub(crate) by_type: HashMap<&'static str, Vec<u32>>,
-    /// element or type → IfcPropertySet / IfcElementQuantity ids (IfcRelDefinesByProperties, type HasPropertySets)
-    defined_by: HashMap<u32, Vec<u32>>,
-    type_of: HashMap<u32, u32>,
     /// spatial or element parent → aggregated parts and contained elements, in file order
     children: HashMap<u32, Vec<u32>>,
     project: Option<u32>,
     storeys: Vec<u32>,
     length_scale: f64,
-    /// SI factor of the project's area, volume, mass and time units (IFC declares each on its own).
-    area_scale: f64,
-    volume_scale: f64,
-    mass_scale: f64,
-    time_scale: f64,
 }
 
 pub struct Model {
@@ -157,32 +125,6 @@ fn refs(v: Option<&AttributeValue>) -> Vec<u32> {
         Some(AttributeValue::EntityRef(id)) => vec![*id],
         Some(AttributeValue::List(items)) => items.iter().filter_map(|i| i.as_entity_ref()).collect(),
         _ => Vec::new(),
-    }
-}
-
-/// A STEP value as a JSON value: text, number, yes/no or null.
-pub fn value(v: &AttributeValue) -> Value {
-    match v {
-        AttributeValue::Typed { value: inner, .. } => value(inner),
-        AttributeValue::String(s) => Value::from(s.as_str()),
-        AttributeValue::Integer(i) => Value::from(*i),
-        AttributeValue::Float(f) if f.is_finite() => Value::from(*f),
-        AttributeValue::Enum(e) => match e.trim_matches('.') {
-            "T" | "TRUE" => Value::Bool(true),
-            "F" | "FALSE" => Value::Bool(false),
-            "U" | "UNKNOWN" => Value::Null,
-            other => Value::from(other),
-        },
-        AttributeValue::List(items) => {
-            let parts: Vec<String> = items
-                .iter()
-                .map(value)
-                .filter(|v| !v.is_null())
-                .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
-                .collect();
-            if parts.is_empty() { Value::Null } else { Value::from(parts.join(", ")) }
-        }
-        _ => Value::Null,
     }
 }
 
@@ -241,89 +183,6 @@ impl Model {
             .map(|e| Storey { id: e.id, name: text(&e, 2), elevation: e.get_float(9).map(|z| z * index.length_scale) })
             .collect())
     }
-
-    /// The element's attributes, its type, and its property and quantity sets (its own first, then its type's).
-    /// Quantities are converted to metres, m² and m³. An unknown id gives an empty list.
-    pub fn properties(&self, id: u32) -> Result<Vec<PropSet>, String> {
-        let _guard = self.lock.lock().unwrap();
-        let index = self.index()?;
-        let mut d = self.decoder()?;
-        let Ok(e) = d.decode_by_id(id) else { return Ok(Vec::new()) };
-        let mut sets = Vec::new();
-
-        let mut attrs = vec![Prop { name: "IFC class".into(), value: Value::from(e.ifc_type.name()), unit: None }];
-        for (i, name) in [(0, "GlobalId"), (2, "Name"), (3, "Description"), (4, "ObjectType"), (7, "Tag")] {
-            let v = e.get(i).map(value).unwrap_or(Value::Null);
-            if v.as_str().is_some_and(|s| !s.is_empty()) {
-                attrs.push(Prop { name: name.into(), value: v, unit: None });
-            }
-        }
-        sets.push(PropSet { name: "Attributes".into(), kind: "attr", from_type: false, props: attrs });
-
-        let ty = index.type_of.get(&id).copied();
-        if let Some(t) = ty.and_then(|t| d.decode_by_id(t).ok()) {
-            let mut props = vec![Prop { name: "IFC class".into(), value: Value::from(t.ifc_type.name()), unit: None }];
-            let n = text(&t, 2);
-            if !n.is_empty() {
-                props.insert(0, Prop { name: "Name".into(), value: Value::from(n), unit: None });
-            }
-            sets.push(PropSet { name: "Type".into(), kind: "type", from_type: true, props });
-        }
-
-        let mut pd = PropertyDecoder::for_input(self.map.len(), PropertyScope::AllKinds);
-        let mut owners = vec![(id, false)];
-        if let Some(t) = ty {
-            owners.push((t, true));
-        }
-        for (owner, from_type) in owners {
-            for &def_id in index.defined_by.get(&owner).map(Vec::as_slice).unwrap_or(&[]) {
-                let Ok(def) = d.decode_by_id(def_id) else { continue };
-                match def.ifc_type.as_str() {
-                    "IFCPROPERTYSET" => {
-                        let Some(row) = pd.decode_set(&mut d, &def) else { continue };
-                        let props = row
-                            .properties
-                            .iter()
-                            .map(|p| {
-                                let v = match (&p.nominal, &p.display) {
-                                    (Some(n), _) => value(n),
-                                    (None, Some(disp)) => Value::from(disp.property_value.as_str()),
-                                    _ => Value::Null,
-                                };
-                                Prop { name: p.name.clone(), value: v, unit: None }
-                            })
-                            .collect();
-                        let name = row.name.unwrap_or_else(|| "Properties".into());
-                        sets.push(PropSet { name, kind: "pset", from_type, props });
-                    }
-                    "IFCELEMENTQUANTITY" => {
-                        let Some(q) = decode_quantity_set(&mut d, &def) else { continue };
-                        let s = index.length_scale;
-                        let props = q
-                            .quantities
-                            .iter()
-                            .map(|q| {
-                                let (v, unit) = match q.kind {
-                                    "Length" => (q.value * s, Some("m")),
-                                    "Area" => (q.value * index.area_scale, Some("m²")),
-                                    "Volume" => (q.value * index.volume_scale, Some("m³")),
-                                    "Count" => (q.value, Some("pcs")),
-                                    "Weight" => (q.value * index.mass_scale, Some("kg")),
-                                    "Time" => (q.value * index.time_scale, Some("s")),
-                                    _ => (q.value, None),
-                                };
-                                Prop { name: q.name.clone(), value: Value::from(v), unit }
-                            })
-                            .collect();
-                        let name = if q.name.is_empty() { "Quantities".into() } else { q.name };
-                        sets.push(PropSet { name, kind: "qto", from_type, props });
-                    }
-                    _ => {}
-                }
-            }
-        }
-        Ok(sets)
-    }
 }
 
 fn node(d: &mut EntityDecoder, index: &Index, id: u32, seen: &mut HashSet<u32>, depth: usize) -> TreeNode {
@@ -351,7 +210,6 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
     let bulk: HashSet<&str> = BULK.iter().copied().collect();
     let mut spans = EntityIndex::default();
     let mut rels: Vec<(u32, &str, usize, usize)> = Vec::new();
-    let mut types: Vec<(u32, usize, usize)> = Vec::new();
     let mut storeys = Vec::new();
     let mut project = None;
     let mut by_type: HashMap<&'static str, Vec<u32>> = HashMap::new();
@@ -365,47 +223,19 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
             by_type.entry(t).or_default().push(id);
         }
         match kw {
-            "IFCRELDEFINESBYPROPERTIES"
-            | "IFCRELDEFINESBYTYPE"
-            | "IFCRELAGGREGATES"
-            | "IFCRELNESTS"
-            | "IFCRELCONTAINEDINSPATIALSTRUCTURE" => rels.push((id, kw, start, end)),
+            "IFCRELAGGREGATES" | "IFCRELNESTS" | "IFCRELCONTAINEDINSPATIALSTRUCTURE" => rels.push((id, kw, start, end)),
             "IFCBUILDINGSTOREY" => storeys.push(id),
             "IFCPROJECT" if project.is_none() => project = Some(id),
-            k if k.ends_with("TYPE") || k == "IFCDOORSTYLE" || k == "IFCWINDOWSTYLE" => types.push((id, start, end)),
             _ => {}
         }
     }
     let spans = Arc::new(spans);
     let mut d = EntityDecoder::with_arc_index(bytes, spans.clone());
     let length_scale = d.length_unit_scale();
-    let units = project.map(|p| ProjectUnits::resolve(&mut d, p));
-    let scale = |unit: &str, fallback: f64| {
-        units.as_ref().and_then(|u| u.resolved_for_unit_type(unit)).map_or(fallback, |r| r.si_scale)
-    };
-    let (area_scale, volume_scale) = (scale("AREAUNIT", 1.0), scale("VOLUMEUNIT", 1.0));
-    let (mass_scale, time_scale) = (scale("MASSUNIT", 1.0), scale("TIMEUNIT", 1.0));
-
-    let mut defined_by: HashMap<u32, Vec<u32>> = HashMap::new();
-    let mut type_of = HashMap::new();
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
     for (_, kw, start, end) in rels {
         let Ok(r) = d.decode_at(start, end) else { continue };
         match kw {
-            // RelatedObjects (4) → RelatingPropertyDefinition (5); IFC4 allows a set of definitions there
-            "IFCRELDEFINESBYPROPERTIES" => {
-                let defs = refs(r.get(5));
-                for o in refs(r.get(4)) {
-                    defined_by.entry(o).or_default().extend(&defs);
-                }
-            }
-            "IFCRELDEFINESBYTYPE" => {
-                if let Some(t) = r.get_ref(5) {
-                    for o in refs(r.get(4)) {
-                        type_of.insert(o, t);
-                    }
-                }
-            }
             // RelatingObject (4) → RelatedObjects (5)
             "IFCRELAGGREGATES" | "IFCRELNESTS" => {
                 if let Some(p) = r.get_ref(4) {
@@ -420,26 +250,5 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
             }
         }
     }
-    // A type object's own sets: HasPropertySets (attribute 5 of IfcTypeObject).
-    for (id, start, end) in types {
-        let Ok(t) = d.decode_at(start, end) else { continue };
-        let sets = refs(t.get(5));
-        if !sets.is_empty() {
-            defined_by.entry(id).or_default().extend(sets);
-        }
-    }
-    Ok(Index {
-        spans,
-        by_type,
-        defined_by,
-        type_of,
-        children,
-        project,
-        storeys,
-        length_scale,
-        area_scale,
-        volume_scale,
-        mass_scale,
-        time_scale,
-    })
+    Ok(Index { spans, by_type, children, project, storeys, length_scale })
 }

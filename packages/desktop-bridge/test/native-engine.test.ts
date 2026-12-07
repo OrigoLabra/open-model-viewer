@@ -134,7 +134,7 @@ describe("native engine adapter", () => {
     ]);
   });
 
-  it("asks Rust for properties, tree and storeys by cache key", async () => {
+  it("asks Rust for the tree and storeys by cache key", async () => {
     const shell = fakeShell([]);
     const seen: Array<[string, unknown]> = [];
     const ipc: Ipc = {
@@ -145,12 +145,10 @@ describe("native engine adapter", () => {
       },
     };
     const model = await createNativeEngine(ipc).open(req);
-    await model.properties(100);
     await model.tree();
     await model.storeys();
     await model.close();
     expect(seen.slice(1)).toEqual([
-      ["native_properties", { cacheKey: KEY, expressId: 100 }],
       ["native_spatial_tree", { cacheKey: KEY }],
       ["native_storeys", { cacheKey: KEY }],
       ["native_model_close", { cacheKey: KEY }],

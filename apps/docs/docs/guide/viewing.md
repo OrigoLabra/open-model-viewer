@@ -52,8 +52,8 @@ A group's row stands for all its elements. If a range ends in the middle of an o
 are selected.
 
 The properties panel shows the element's
-attributes, type, material, classification, systems, property sets and quantities. Measures are shown in metres,
-m² and m³ whatever the model's own units are.
+attributes, type, material, classification, systems, property sets and quantities. Figures are shown in SI units (m, m²,
+m³, kg …) where the model [states their unit](./data-correctness.md#how-figures-are-calculated).
 
 ## Structure tree and visibility
 

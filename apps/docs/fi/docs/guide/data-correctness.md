@@ -75,17 +75,23 @@ mitään itse malleista. Julkaisu estyy, jos laskenta on muuttunut sen jälkeen.
 
 ## Miten luvut lasketaan
 
-- **Yksiköt**: luku muunnetaan (pituudet metreiksi, alat m²:ksi, tilavuudet m³:ksi, massat kg:ksi) vain, kun malli kertoo
-  sen yksikön: ominaisuuden tai määrän oman yksikön tai projektin yksikön sille mittalajille. Jalat, tuumat ja muut
-  mallin määrittelemät yksiköt kelpaavat. Luku, jonka yksikköä malli ei kerro, näytetään sellaisenaan ilman yksikköä,
-  eikä sitä oteta pituudeksi, alaksi tai tilavuudeksi.
+- **Yksiköt**: luku muunnetaan SI-yksikköön vain, kun malli kertoo sen yksikön. Jalat, litrat sekunnissa, baarit ja muut
+  mallin määrittelemät yksiköt kelpaavat.
+  - Pituudet (m), alat (m²), tilavuudet (m³) ja massat (kg): ominaisuuden tai määrän oman yksikön mukaan, muuten
+    projektin yksikön mukaan.
+  - Kaikki muu – virtaama (m³/s), teho (W), paine (Pa), nopeus (m/s), U-arvo (W/(m²·K)) ja niin edelleen: vain
+    ominaisuuden tai määrän oman yksikön mukaan. Projektin yksikkö ei ole aina se, jossa luvut ovat.
+    Kulmat näytetään asteina ja lämpötilat °C:na.
+  - Luku, jonka yksikköä ei ole kerrottu näin, näytetään sellaisenaan ilman yksikköä, eikä sitä oteta pituudeksi, alaksi
+    tai tilavuudeksi.
 - **Pituus, ala ja tilavuus** tulevat osan omista joukoista; tyypin joukoista vain, kun osalla ei ole omaa.
   Järjestelmän määrät eivät ole koskaan osan määriä.
 - **Monta yksikköä samassa sarakkeessa**: sarake on tekstiä, jokaisessa luvussa oma yksikkönsä. Niitä ei lasketa yhteen.
 - **Sama arvo**: kaksi lukua on ryhmittelyssä, yhdistämisessä ja suodatuksessa sama arvo, kun ne ovat samat kuuden
   desimaalin tarkkuudella (alle 1: kuuden merkitsevän numeron).
 - **Pyöristys**: summat lasketaan täydellä tarkkuudella ja pyöristetään näytettäessä, puolikkaat ylöspäin (1,45 → 1,5).
-  Taulukko, CSV-tiedosto ja suodattimet pyöristävät samoin; työkirjassa luku on kuuden desimaalin tarkkuudella.
+  Taulukko, CSV-tiedosto ja suodattimet pyöristävät samoin; työkirjassa on luku itse. Alle 1:n luku näytetään kolmella
+  merkitsevällä numerolla, jos sarakkeen desimaalit hukkaisivat ne (0,0155 m³/s, ei 0,02).
 
 ## Miten lukija lukee mallin
 

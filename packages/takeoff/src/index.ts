@@ -3,7 +3,7 @@
 
 export * from "./aggregate.ts";
 export * from "./export.ts";
-export { clean, round, shown, valueKey } from "./figures.ts";
+export { clean, decimals, round, shown, valueKey } from "./figures.ts";
 export * from "./filters.ts";
 export * from "./grouping.ts";
 export * from "./labels.ts";
