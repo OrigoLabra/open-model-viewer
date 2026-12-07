@@ -179,6 +179,12 @@
     "noProperties": "Osalla ei ole ominaisuusjoukkoja.",
     "openAll": "Avaa kaikki",
     "closeAll": "Sulje kaikki",
+    "file": {
+      "format": "Muoto",
+      "application": "Ohjelma",
+      "author": "Tekijä",
+      "time": "Tehty"
+    },
     "kind": {
       "qto": "määrät",
       "type": "tyyppi",

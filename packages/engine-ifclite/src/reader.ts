@@ -18,10 +18,12 @@ import {
   IfcParser,
   isKnownType,
   normalizeIfcTypeName,
+  parseSourceHeader,
 } from "@ifc-lite/parser";
 import {
   decodeIfc,
   type ElementData,
+  type FileHeader,
   ifcClassName,
   type ModelIndexData,
   type Prop,
@@ -245,6 +247,17 @@ export class IfcLiteReader {
       elements,
       elevations,
       hosts: this.hosts(elements),
+      header: this.header(),
+    };
+  }
+
+  private header(): FileHeader {
+    const h = parseSourceHeader(this.store.source);
+    return {
+      author: h?.author?.filter(Boolean).join(", ") ?? "",
+      organization: h?.organization?.filter(Boolean).join(", ") ?? "",
+      application: h?.originatingSystem ?? "",
+      time: h?.timeStamp ?? "",
     };
   }
 
