@@ -6,7 +6,7 @@
 // synthetic model written by fixtures/synthetic.ts and the hand-written test-models/omv-sample.ifc.
 import { readFileSync } from "node:fs";
 import { expandIndex, ModelIndex, type ModelIndexData, SPATIAL } from "@open-model-viewer/core";
-import { isPlacedProductType, readIndex } from "@open-model-viewer/engine-ifclite/reader";
+import { readIndex } from "@open-model-viewer/engine-ifclite/reader";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   aggOf,
@@ -26,6 +26,7 @@ import {
   workbook,
 } from "../src/index.ts";
 import { type Synthetic, synthetic } from "./fixtures/synthetic.ts";
+import { isPlaced } from "./golden/classes.ts";
 import { inputFromIndex } from "./golden/from-index.ts";
 import { checkInvariants, sampleFilters } from "./golden/invariants.ts";
 import { diff, elementRecords, stepCounts, summarize } from "./golden/summary.ts";
@@ -325,24 +326,36 @@ describe("a property figure the user sums or keeps a value", () => {
 
 describe("invariants", () => {
   it("hold for the synthetic model", () => {
-    expect(checkInvariants(m, { step: s.text, placed: isPlacedProductType })).toEqual([]);
+    expect(checkInvariants(m, { step: s.text, placed: isPlaced })).toEqual([]);
   });
 
   it("hold for a larger synthetic model", async () => {
     const big = synthetic({ storeys: 7, walls: 25, pipes: 60, doors: 12, spaces: 9 });
-    expect(checkInvariants(await read(big.text), { step: big.text, placed: isPlacedProductType })).toEqual([]);
+    expect(checkInvariants(await read(big.text), { step: big.text, placed: isPlaced })).toEqual([]);
   });
 
   it("hold for the hand-written test model", async () => {
     const text = readFileSync(new URL("../../../test-models/omv-sample.ifc", import.meta.url), "latin1");
-    expect(checkInvariants(await read(text), { step: text, placed: isPlacedProductType })).toEqual([]);
+    expect(checkInvariants(await read(text), { step: text, placed: isPlaced })).toEqual([]);
   });
 
-  it("catch an element outside the spatial structure", async () => {
+  it("hold for an element the model places nowhere, and catch one left out", async () => {
     const o = synthetic({ orphan: true });
-    const v = checkInvariants(await read(o.text), { step: o.text, placed: isPlacedProductType });
-    expect(v).toEqual([
-      `IFCPIPESEGMENT: ${o.classes.IfcPipeSegment} elements, ${o.classes.IfcPipeSegment + 1} instances in the STEP text`,
+    const om = await read(o.text);
+    expect(checkInvariants(om, { step: o.text, placed: isPlaced })).toEqual([]);
+    const rows = elementsDataset(
+      om,
+      [...om.elements()].filter((e) => !SPATIAL.has(e.cls)).map((e) => e.id),
+      L,
+    ).rows;
+    expect(rows.length).toBe(o.elements);
+    expect(rows.filter((r) => r.name === "Irrallinen").map((r) => r.storey || "")).toEqual([""]);
+    // one more in the file than the reader gives
+    const step = o.text.replace("ENDSEC;\nEND-ISO", "#99999=IFCPIPESEGMENT('x',$,$,$,$,$,$,$,$);\nENDSEC;\nEND-ISO");
+    expect(step).not.toBe(o.text);
+    const n = o.classes.IfcPipeSegment;
+    expect(checkInvariants(om, { step, placed: isPlaced })).toEqual([
+      `IFCPIPESEGMENT: ${n} elements, ${n + 1} instances in the STEP text`,
     ]);
   });
 
@@ -386,10 +399,8 @@ describe("the desktop's native engine", () => {
 
   it("holds the invariants and gives the same golden summary as the web reader", () => {
     const native = new ModelIndex(expandIndex(JSON.parse(file("native-index/omv-synthetic.json"))));
-    expect(checkInvariants(native, { step: s.text, placed: isPlacedProductType })).toEqual([]);
-    expect(summarize(inputFromIndex(native), s.text, isPlacedProductType)).toEqual(
-      summarize(inputFromIndex(m), s.text, isPlacedProductType),
-    );
+    expect(checkInvariants(native, { step: s.text, placed: isPlaced })).toEqual([]);
+    expect(summarize(inputFromIndex(native), s.text, isPlaced)).toEqual(summarize(inputFromIndex(m), s.text, isPlaced));
   });
 });
 
@@ -405,8 +416,8 @@ describe("dynamic columns", () => {
 
 describe("golden summary", () => {
   it("is the same for the same model and changes with any value", async () => {
-    const a = summarize(inputFromIndex(m), s.text, isPlacedProductType);
-    expect(summarize(inputFromIndex(await read(s.text)), s.text, isPlacedProductType)).toEqual(a);
+    const a = summarize(inputFromIndex(m), s.text, isPlaced);
+    expect(summarize(inputFromIndex(await read(s.text)), s.text, isPlaced)).toEqual(a);
     expect(a.stepMismatch).toEqual({});
     expect(a.groupSets).toEqual({ FI_Järjestelmä: s.inSystem });
     expect(a.globalIds.count).toBe(s.globalIds.length);
@@ -416,7 +427,7 @@ describe("golden summary", () => {
       "IFCQUANTITYLENGTH('Length',$,$,1001.,$)",
     );
     expect(changed).not.toBe(s.text);
-    const b = summarize(inputFromIndex(await read(changed)), changed, isPlacedProductType);
+    const b = summarize(inputFromIndex(await read(changed)), changed, isPlaced);
     const d = diff(a, b).map((x) => x.split(":")[0]);
     expect(d).toContain("elementsSha256");
     expect(d).toContain("takeoff.items.total.length");

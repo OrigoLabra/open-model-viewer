@@ -43,13 +43,15 @@ const pickLine = (l: Line, folded: ReadonlySet<string>, L: Labels): SessionRow =
       depth: g.depth,
       open: !folded.has(g.path),
       own: [],
-      ids: () => g.rows.map((r) => r.id),
+      ids: () => session.withCopies(g.rows.map((r) => r.id)),
       alone: { group: g.path, title: g.value === EMPTY ? L.empty : g.value },
     };
   }
-  const own = membersOf(l.item);
+  const own = elementsOf(l.item);
   return { key: itemKey(l.item), depth: l.depth, open: false, own, ids: () => own, alone: { alike: own.length > 1 } };
 };
+/** The elements a row stands for in the models, those counted first. */
+const elementsOf = (r: Row) => session.withCopies(membersOf(r));
 const itemKey = (r: Row) => `i:${r.id}`;
 
 export function DataTable({
@@ -108,7 +110,7 @@ export function DataTable({
   const lineOf = useMemo(() => {
     const m = new Map<number, number>();
     lines.forEach((l, i) => {
-      if (l.item) for (const id of membersOf(l.item)) m.set(id, i);
+      if (l.item) for (const id of elementsOf(l.item)) m.set(id, i);
     });
     return m;
   }, [lines]);
@@ -277,7 +279,7 @@ export function DataTable({
                 r={r}
                 depth={keys.length ? l.depth : 0}
                 shown={shown}
-                selected={marked({ key: itemKey(r), own: membersOf(r) })}
+                selected={marked({ key: itemKey(r), own: elementsOf(r) })}
                 onSelect={(e) => onPick(vi.index, e)}
               />
             );
@@ -368,7 +370,7 @@ const GroupLine = memo(function GroupLine({
       aria-expanded={!folded}
       style={{ top, gridTemplateColumns: grid }}
       onClick={onSelect}
-      onDoubleClick={() => session.fit(g.rows.map((r) => r.id))}
+      onDoubleClick={() => session.fit(session.withCopies(g.rows.map((r) => r.id)))}
       data-path={g.path}
     >
       <div role="cell" className="td" style={{ gridColumn: `1 / ${lead + 1}`, paddingLeft: 6 + g.depth * 18 }}>
@@ -418,7 +420,7 @@ const ItemLine = memo(function ItemLine({
       aria-selected={selected}
       style={{ top, gridTemplateColumns: grid }}
       onClick={onSelect}
-      onDoubleClick={() => session.fit(membersOf(r))}
+      onDoubleClick={() => session.fit(elementsOf(r))}
       data-id={r.id}
       data-members={n > 1 ? n : undefined}
     >

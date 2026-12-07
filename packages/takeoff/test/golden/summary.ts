@@ -6,6 +6,7 @@
 // reader can be summarised. Runs in Node as it is (type imports only), so a script outside the tests can use it too.
 import { createHash } from "node:crypto";
 import type { PropSet, TreeNode, Value } from "@open-model-viewer/core";
+import { stepRecords } from "./classes.ts";
 
 /** One node of the spatial tree (project excluded) with everything the reader says of it. */
 export interface GoldenElement {
@@ -111,8 +112,7 @@ const sorted = <T>(o: Record<string, T>): Record<string, T> =>
 /** Instances per entity type in the STEP text, counted with a regular expression (no parser): `#12=IFCWALL(`. */
 export function stepCounts(text: string): Record<string, number> {
   const out: Record<string, number> = {};
-  const re = /(?:^|;)\s*#\d+\s*=\s*([A-Za-z][A-Za-z0-9_]*)\s*\(/g;
-  for (let m = re.exec(text); m; m = re.exec(text)) inc(out, m[1].toUpperCase());
+  for (const [, cls] of stepRecords(text)) inc(out, cls);
   return out;
 }
 

@@ -16,6 +16,18 @@ The data area under the 3D view turns the model into tables, in the spirit of qu
 
 Columns with no value in the model are left out: an MEP model has no areas, an architectural one no systems.
 
+## Parts that are in the models more than once
+
+Two models often have the same part: an architect's and a structural engineer's model the same wall. A part with the
+same GUID, the same class and the same place (within a millimetre) is **one row and counted once**; the row has the
+figures of the model opened first. Parts with the same GUID in different places are all counted, and so are those whose
+place is not known: rather a part too many, with a note, than one missing.
+
+When there is something to know, a warning button with a number is at the top of the data area. It opens a list: how
+many parts were counted once (and whether their figures differ between the models), how many have the same GUID but
+were all counted, and how many wholes have a figure in the sum beside their parts. **Show** selects those parts. When
+you open or close a model, everything is counted again.
+
 ## All, visible or selected
 
 The switch at the top of the data area chooses which elements the tables are made of:
