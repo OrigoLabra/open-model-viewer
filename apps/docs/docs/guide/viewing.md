@@ -55,6 +55,31 @@ The properties panel shows the element's
 attributes, type, material, classification, systems, property sets and quantities. Measures are shown in metres,
 m² and m³ whatever the model's own units are.
 
+### The views of an element
+
+When one element is selected, the panel shows its information in three views:
+
+- **Info**: what the element is (name, class, type, GlobalId and the other attributes), where it is (model file, site,
+  building, storey, space) and what it belongs to (material, classification, system). What the model does not state is
+  left out.
+- **Quantities**: its quantity sets.
+- **Properties**: its property sets.
+
+A set of the element's type, system or parent group is marked so; the sets of its hosts are below its own. The view
+stays when you select another element. A view the element has nothing for is dimmed.
+
+**Search** looks in all the views at once, the hosts' sets too, and shows the sets and properties whose name or value has
+the text. Values are searched as they are shown (`0.24`, or `0,24` in Finnish). The text stays when you select another
+element; Esc or choosing a view clears it.
+
+Click a set's name to open or close it. It stays that way for the next element that has a set of that name. The button
+next to the search closes or opens all the sets of the view, for the elements you select later too: close all in
+**Properties**, then open only the sets you need.
+
+The view and the open and closed sets are remembered on your device.
+
+To copy a value or a name, select it with the mouse and press Ctrl + C (Cmd + C on a Mac).
+
 ## Structure tree and visibility
 
 The icon bar at the left edge is always there, its icons in the same order: the **Structure** panel (also with `[`), the

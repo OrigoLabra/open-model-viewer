@@ -112,8 +112,9 @@ for (const lang of ["en", "fi"] as const) {
     await tree.getByRole("button", { name: "Wall 1" }).click();
     await expect(insp).toContainText("Wall 1");
     await expect(insp).toContainText("0YvctVUKr0kugbFTf53OB0");
-    await expect(insp).toContainText("Pset_WallCommon");
     await expect(insp).toContainText(s(lang, "inspector.set.Material"));
+    await page.getByTestId("view-properties").click();
+    await expect(insp).toContainText("Pset_WallCommon");
 
     // the rooms table: one room with its areas
     const table = page.getByTestId("table");
