@@ -38,6 +38,55 @@ tai summa, joka ei täsmää, kaataa testin.
 - **Tarkistussumma**: mallin normalisoitu yhteenveto (alla) on sama joka lukukerralla ja muuttuu, kun mikä tahansa
   arvo muuttuu.
 
+## Taulukot lasketaan kahteen kertaan
+
+`pnpm test:oracle` laskee taulukot toiseen kertaan eri ohjelmistolla ja vertaa niitä sovelluksen taulukoihin. Toinen
+laskenta (`tools/takeoff-oracle`) lukee mallit IfcOpenShellillä, laskee tarkoilla desimaaliluvuilla ja noudattaa
+kirjoitettuja sääntöjä (kansion `SPEC.md`), ei sovelluksen koodia. Sovelluksen puolella ajetaan sovelluksen oma koodi
+mallitiedostosta vientitiedostoihin asti, sekä selainversion että työpöytäversion lukijalla.
+
+- **Mitä verrataan**: mitkä osat ovat riveinä; jokainen solu; jokainen ominaisuus sarakkeena (yksikkö ja arvot);
+  jokaisesta ryhmittelystä, mitkä osat kussakin ryhmässä ovat, montako niitä on ja jokainen summa; yhdistetyt rivit;
+  yhteensä-rivi; CSV-tiedoston ja työkirjan solut.
+- **Tapaukset**: jokainen malli yksin, jokainen pari ja kaikki yhdessä; ilman ryhmittelyä, jokaisen sarakkeen mukaan,
+  jokaisen sarakeparin mukaan ja kolmella sarakkeella; jokainen ominaisuus arvona ja summattuna; suodatettuna.
+- **Huomaako se virheen?** Jokainen ajo tekee myös virheitä tahallaan (väärä yksikkö, osa kahdesti, osa puuttuu, luku
+  millimetrin pielessä) ja epäonnistuu, jos vertailu ei löydä niitä.
+
+Ajo tarvitsee [uv](https://docs.astral.sh/uv/)-työkalun, joka asentaa Pythonin ja IfcOpenShellin työkalun omaan
+kansioon. Sovellus itse ei käytä niitä. CI ajaa vertailun julkisilla testimalleilla (`pnpm test:oracle --public`).
+Oikeilla malleilla ajat sen itse; mallit luetellaan samoin kuin [golden-ajossa](#golden-ajo-omilla-malleilla), ja
+worktree käyttää päähakemiston luetteloa. Kun kaikki täsmää, ajo kirjoittaa tiedoston
+`tools/takeoff-oracle/attestation.json`: laskennan lähdekoodin tiivisteen ja mallien lukumäärän, ei
+mitään itse malleista. Julkaisu estyy, jos laskenta on muuttunut sen jälkeen.
+
+### Mitä tämä ei lupaa
+
+- **Mallin väärä luku pysyy vääränä.** Sovellus näyttää, mitä malli sanoo. Se ei mittaa geometriaa, joten
+  mallinnusohjelman väärin kirjoittama pituus on väärin myös taulukossa.
+- **Puuttuva luku puuttuu**: osa, jolla ei ole pituutta, ei lisää summaan mitään. Suodattimella *Tyhjä* näet, mitkä ne
+  ovat.
+- **Molemmat laskennat noudattavat samoja sääntöjä.** Jos sääntö itsessään ei ole se, mitä tarvitset (esimerkiksi mikä
+  monesta pinta-alasta on osan pinta-ala), ne ovat siitä yhtä mieltä. Säännöt ovat tiedostossa `SPEC.md`.
+- **Kokonaisuus ja sen osat ovat kaikki rivejä.** Jos malli antaa määrät molemmille (lasiseinälle ja sen paneeleille),
+  yhteensä-rivillä ovat molemmat.
+- **Muissa malleissa voi olla jotain, mitä näissä ei ole.** Vertailu todistaa ne mallit, joilla se on ajettu, ja ne
+  tapaukset, joita varten testimallit on kirjoitettu.
+
+## Miten luvut lasketaan
+
+- **Yksiköt**: luku muunnetaan (pituudet metreiksi, alat m²:ksi, tilavuudet m³:ksi, massat kg:ksi) vain, kun malli kertoo
+  sen yksikön: ominaisuuden tai määrän oman yksikön tai projektin yksikön sille mittalajille. Jalat, tuumat ja muut
+  mallin määrittelemät yksiköt kelpaavat. Luku, jonka yksikköä malli ei kerro, näytetään sellaisenaan ilman yksikköä,
+  eikä sitä oteta pituudeksi, alaksi tai tilavuudeksi.
+- **Pituus, ala ja tilavuus** tulevat osan omista joukoista; tyypin joukoista vain, kun osalla ei ole omaa.
+  Järjestelmän määrät eivät ole koskaan osan määriä.
+- **Monta yksikköä samassa sarakkeessa**: sarake on tekstiä, jokaisessa luvussa oma yksikkönsä. Niitä ei lasketa yhteen.
+- **Sama arvo**: kaksi lukua on ryhmittelyssä, yhdistämisessä ja suodatuksessa sama arvo, kun ne ovat samat kuuden
+  desimaalin tarkkuudella (alle 1: kuuden merkitsevän numeron).
+- **Pyöristys**: summat lasketaan täydellä tarkkuudella ja pyöristetään näytettäessä, puolikkaat ylöspäin (1,45 → 1,5).
+  Taulukko, CSV-tiedosto ja suodattimet pyöristävät samoin; työkirjassa luku on kuuden desimaalin tarkkuudella.
+
 ## Miten lukija lukee mallin
 
 - **Attribuutit**: osan *Attribuutit*-joukossa on jokainen sen IFC-luokan suora attribuutti, jolla on arvo,
@@ -54,8 +103,8 @@ tai summa, joka ei täsmää, kaataa testin.
 - **Kaksi eri joukkoa samalla nimellä** (esimerkiksi osan oma `Pset_WallCommon` ja sen tyypin `Pset_WallCommon`):
   tarkastelija näyttää molemmat, oman ennen tyypin joukkoa. Taulukossa on yksi sarake joukon nimeä ja ominaisuutta
   kohden, ja jokainen osa lasketaan siinä kerran. Arvo on ensimmäisen joukon, jossa ominaisuudella on arvo: oma joukko
-  ennen tyypin joukkoa, ja omat joukot siinä järjestyksessä, jossa malli ne liittää. Sarakkeessa on yksi arvo osaa
-  kohden, joten mitään ei summata kahdesti.
+  ennen tyypin joukkoa, määräjoukko ennen ominaisuusjoukkoa ja muuten siinä järjestyksessä, jossa malli ne liittää.
+  Sarakkeessa on yksi arvo osaa kohden, joten mitään ei summata kahdesti.
 - **Järjestelmät ja ryhmät**: osalla on *Järjestelmä*-joukko (kaikkien sen järjestelmien nimet, koodit, tyypit ja
   IFC-luokat, eri arvot yhdistettynä " / ") ja järjestelmien omat joukot, kuten `FI_Järjestelmä`. Usean järjestelmän
   osalla (ilmanvaihtokone tulo-, poisto-, ulko- ja jäteilmajärjestelmässä) on yksi joukko nimeä kohden: ominaisuus,

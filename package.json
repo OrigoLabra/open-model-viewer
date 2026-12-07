@@ -15,6 +15,7 @@
     "docs:build": "pnpm --filter @open-model-viewer/docs build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "test:oracle": "node tools/takeoff-oracle/run.ts",
     "test:golden": "vitest run --config vitest.golden.config.ts",
     "bench": "pnpm --filter @open-model-viewer/bench bench",
     "bench:desktop": "pnpm --filter @open-model-viewer/bench bench:desktop",
@@ -25,7 +26,7 @@
     "format": "biome format --write .",
     "changeset": "changeset",
     "release:version": "changeset version && node scripts/app-version.mjs sync",
-    "release:check": "node scripts/app-version.mjs check && node scripts/app-version.mjs pending",
+    "release:check": "node scripts/app-version.mjs check && node scripts/app-version.mjs pending && node tools/takeoff-oracle/attestation.ts check",
     "release:notes": "node scripts/app-version.mjs notes"
   },
   "devDependencies": {

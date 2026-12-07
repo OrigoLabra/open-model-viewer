@@ -30,6 +30,11 @@ jobs:
       - run: node scripts/app-version.mjs check
       - run: pnpm typecheck
       - run: pnpm test
+      # the takeoff's figures against IfcOpenShell's, on the public test models (tools/takeoff-oracle, developer tool)
+      - run: pipx install uv==0.9.13
+      - run: pnpm test:oracle --public
+      # on real models it is run by hand before a release, which asks for it; here only a warning
+      - run: node tools/takeoff-oracle/attestation.ts check --warn
 
   e2e:
     name: E2E

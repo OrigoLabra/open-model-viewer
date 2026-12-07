@@ -24,19 +24,23 @@ function colName(i: number): string {
   return s;
 }
 
-/** Styles: 0 plain, 1 bold, 2 number 0.00, 3 bold number 0.00. */
+/** Decimals a number can be displayed with: 0 … 3. */
+const DIGITS = [0, 1, 2, 3];
+/** Styles: 0 plain, 1 bold, 2 + d a number with d decimals, 6 + d the same in bold. */
+const numberStyle = (digits: number | undefined, bold?: boolean) =>
+  (bold ? 6 : 2) + (DIGITS.includes(digits ?? 2) ? (digits ?? 2) : 2);
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
+<numFmts count="${DIGITS.length}">${DIGITS.map((d) => `<numFmt numFmtId="${164 + d}" formatCode="#,##0${d ? `.${"0".repeat(d)}` : ""}"/>`).join("")}</numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
+<cellXfs count="${2 + 2 * DIGITS.length}">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
+${DIGITS.map((d) => `<xf numFmtId="${164 + d}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join("")}
+${DIGITS.map((d) => `<xf numFmtId="${164 + d}" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`).join("")}
 </cellXfs>
 </styleSheet>`;
 
@@ -44,7 +48,7 @@ export function xlsx(
   sheetName: string,
   header: string[],
   rows: SheetRow[],
-  opts: { widths?: number[]; filter?: boolean } = {},
+  opts: { widths?: number[]; filter?: boolean; digits?: (number | undefined)[] } = {},
 ): Uint8Array {
   const widths = opts.widths ?? [];
   const all: SheetRow[] = [{ cells: header, bold: true }, ...rows];
@@ -59,7 +63,7 @@ export function xlsx(
           const ref = `${colName(ci)}${ri + 1}`;
           // rounded to 6 decimals: sums carry float tails (123.67999999999999)
           if (typeof c === "number" && isFinite(c))
-            return `<c r="${ref}" s="${r.bold ? 3 : 2}"><v>${Math.round(c * 1e6) / 1e6}</v></c>`;
+            return `<c r="${ref}" s="${numberStyle(opts.digits?.[ci], r.bold)}"><v>${Math.round(c * 1e6) / 1e6}</v></c>`;
           return `<c r="${ref}" t="inlineStr"${r.bold ? ' s="1"' : ""}><is><t xml:space="preserve">${esc(String(c))}</t></is></c>`;
         })
         .join("");
