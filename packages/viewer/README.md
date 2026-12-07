@@ -49,6 +49,16 @@ await viewer.fit();
   kept apart: an element is back when none is left. `hiddenClasses` are set aside as they arrive (`why`: `"class"`).
 - **See-through:** `setSeeThrough(ids, on)` draws elements faint (`seeThroughOpacity`, 0.1), and picking, turning and
   zooming pass them. Only meshes with such elements get a second draw; when none are see-through it costs nothing.
+- **Section:** `viewer.section` cuts everything with planes: `cutFace(hit)` along a face, `viewer.cutAbove(height)` above
+  a height (metres from IFC's zero), then `move`, `flip`, `remove`, `clear`. The GPU clips (`ClippingGroup`), so moving
+  a plane costs no more than drawing a frame, and with no plane there is no cost. Cut-away parts are not picked,
+  turned about or zoomed to. Opaque elements are filled where they are cut, their outlines found by
+  [`@ifc-lite/drawing-2d`](https://www.npmjs.com/package/@ifc-lite/drawing-2d) (loaded with the first cut) in at most
+  8 ms a frame: a large model's filling, and that of geometry tiles, comes when the plane rests. Not filled:
+  transparent and see-through elements, open surfaces, an element with over 5 000 lines in the plane.
+  `section.editing` shows the handles (`.section-*` in the page's styles); `section.onChange` follows the planes.
+- **Tools:** `setTool({ click, hover })` gives a tool the view's clicks and the faces under the pointer (`RayHit`:
+  element, point, normal); `setTool(null)` gives them back to picking. The host has `data-tool` meanwhile.
 - **Camera:** drag turns about the point under the pointer, the wheel zooms toward the point under the cursor (its step
   a share of the distance: it stops in front of a surface, never through it, and never stalls in empty space). The
   point is found by one ray per press and per wheel gesture: the elements' boxes cull, then only those elements'
@@ -59,7 +69,7 @@ await viewer.fit();
   `.viewcube-zone`, `.lit`).
 
 Main methods: `addMeshes(slot, meshes)`, `addInstanced(slot, templates)`, `addTile(slot, index, buffer, source)`, `removeModel(slot)`, `clear()`, `fit(ids?)`, `select(ids)`,
-`setVisible(ids, on)`, `isVisible(id)`, `setAside(ids, on, why?)`, `isAside(id, why?)`, `setSeeThrough(ids, on)`, `isSeeThrough(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
+`setVisible(ids, on)`, `isVisible(id)`, `setAside(ids, on, why?)`, `isAside(id, why?)`, `setSeeThrough(ids, on)`, `isSeeThrough(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `cutAbove(height)`, `setTool(tool)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
 `setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `seeThroughOpacity`, `forceWebGL`, `culling`.
 
 ## License

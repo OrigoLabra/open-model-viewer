@@ -65,6 +65,8 @@ function fakeViewer() {
     has: (id: number) => all.has(id),
     onPick: (_id: number | null, _add: boolean) => {},
     onVisibility: () => {},
+    section: { planes: [] as object[], editing: false, onChange: () => {}, clear: vi.fn() },
+    setTool: vi.fn(),
   };
   return v;
 }
@@ -160,7 +162,42 @@ describe("visibility", () => {
     });
   });
 
+  describe("the section tool", () => {
+    it("has the view's clicks while it is on, and leaves its cut when it is left", () => {
+      session.setTool("section");
+      expect([ui().tool, v.section.editing, v.setTool.mock.lastCall?.[0] != null]).toEqual(["section", true, true]);
+      v.section.planes = [{}];
+      v.section.onChange();
+      v.section.clear.mockClear();
+      session.setTool(null);
+      expect([ui().tool, v.section.editing, v.setTool.mock.lastCall?.[0]]).toEqual([null, false, null]);
+      expect(ui().cuts).toBe(1);
+      expect(v.section.clear).not.toHaveBeenCalled();
+    });
+
+    it("goes off and its cut with it when the last model is closed", () => {
+      session.setTool("section");
+      v.section.clear.mockClear();
+      session.closeAll();
+      expect(ui().tool).toBeNull();
+      expect(v.section.clear).toHaveBeenCalled();
+    });
+
+    it("leaves what is visible as it is", () => {
+      const before = visible();
+      v.section.planes = [{}];
+      v.section.onChange();
+      expect(visible()).toEqual(before);
+    });
+  });
+
   describe("show all", () => {
+    it("removes the section cut", () => {
+      v.section.clear.mockClear();
+      session.showAll();
+      expect(v.section.clear).toHaveBeenCalledOnce();
+    });
+
     it("leaves the spaces as the switch says", () => {
       session.show([wall1, pipe], false);
       session.showAll();

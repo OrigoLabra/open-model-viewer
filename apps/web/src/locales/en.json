@@ -42,6 +42,8 @@
     "visibilityHint": "Spaces, see-through, show all",
     "storeys": "Storeys",
     "storeysHint": "Show one storey or several",
+    "section": "Section",
+    "sectionHint": "Cut the model open",
     "noModel": "Open a model first",
     "noStoreys": "The model has no storeys"
   },
@@ -131,6 +133,15 @@
       "right": "Right",
       "label": "View cube"
     }
+  },
+  "section": {
+    "start": "Click a surface to cut along it",
+    "move": "Drag the arrow to move the cut, or Ctrl + wheel",
+    "storey": "At a storey",
+    "flip": "Flip",
+    "remove": "Remove",
+    "removeAll": "Remove all",
+    "done": "Done: keeps the cut (Esc)"
   },
   "inspector": {
     "title": "Properties",

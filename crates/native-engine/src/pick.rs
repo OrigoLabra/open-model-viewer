@@ -30,11 +30,12 @@ pub struct Ray {
     pub dir: [f64; 3],
 }
 
-/// The nearest hit: which candidate, and how far along the ray.
+/// The nearest hit: which candidate, how far along the ray, and the triangle's normal (unit, as it is wound).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct Hit {
     pub candidate: usize,
     pub distance: f64,
+    pub normal: [f64; 3],
 }
 
 /// The nearest triangle of the candidates the ray meets, no nearer than `near`. Candidates must come nearest box
@@ -57,9 +58,12 @@ pub fn pick(cache: &GeometryCache, key: &str, ray: Ray, candidates: &[Candidate]
                 [v[0] as f64, v[1] as f64, v[2] as f64]
             };
             for tri in g.indices[p.i0 as usize..(p.i0 + p.n) as usize].as_chunks::<3>().0 {
-                let Some(d) = intersect(&ray, at(tri[0]), at(tri[1]), at(tri[2])) else { continue };
+                let [v0, v1, v2] = tri.map(&at);
+                let Some(d) = intersect(&ray, v0, v1, v2) else { continue };
                 if d >= near && best.is_none_or(|b| d < b.distance) {
-                    best = Some(Hit { candidate: c, distance: d });
+                    let n = cross(sub(v1, v0), sub(v2, v0));
+                    let normal = n.map(|x| x / dot(n, n).sqrt());
+                    best = Some(Hit { candidate: c, distance: d, normal });
                 }
             }
         }
@@ -144,6 +148,8 @@ mod tests {
         assert_eq!(hit.candidate, 0);
         // within the tile cube's quantization step
         assert!((hit.distance - 8.0).abs() < 1e-3, "{hit:?}");
+        // the square's own side, whichever the ray comes from
+        assert!((hit.normal[2] - 1.0).abs() < 1e-9, "{hit:?}");
         // the near plane leaves the first out, a ray beside both meets nothing
         assert_eq!(pick(&cache, &key, DOWN, &cands, 9.0).unwrap().candidate, 1);
         let beside = Ray { origin: [3.0, 0.5, 10.0], ..DOWN };
