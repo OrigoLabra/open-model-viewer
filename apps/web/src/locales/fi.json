@@ -335,6 +335,15 @@
     "right": "Ominaisuuspaneeli (])",
     "data": "Data-alue (\\)"
   },
+  "assistant": {
+    "whole": "Koko malli",
+    "visible": "Näkyvät",
+    "selected": "Valitut",
+    "elements": "{{n}} / {{all}} osaa",
+    "rooms": "{{n}} / {{all}} tilaa",
+    "missing": "{{column}}: {{n}} / {{all}} osalta luku puuttuu mallista eikä ole summassa",
+    "varies": "vaihtelee"
+  },
   "about": {
     "title": "Tietoja: Open Model Viewer",
     "version": "Versio",

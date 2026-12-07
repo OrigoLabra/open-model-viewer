@@ -1,0 +1,19 @@
+{
+  "manifest_version": "0.3",
+  "name": "open-model-viewer",
+  "display_name": "Open Model Viewer",
+  "version": "0.1.1",
+  "description": "Use the Open Model Viewer desktop app by talking: open an IFC model, show parts of it, get quantities, export to Excel.",
+  "long_description": "Needs the Open Model Viewer desktop app, version 0.2 or later, installed on this computer. The model stays in the app: Claude gets what you ask about.",
+  "author": { "name": "OrigoLabra", "url": "https://github.com/OrigoLabra" },
+  "repository": { "type": "git", "url": "https://github.com/OrigoLabra/open-model-viewer.git" },
+  "homepage": "https://github.com/OrigoLabra/open-model-viewer",
+  "support": "https://github.com/OrigoLabra/open-model-viewer/issues",
+  "icon": "icon.png",
+  "license": "MPL-2.0",
+  "server": {
+    "type": "node",
+    "entry_point": "start.mjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/start.mjs"] }
+  }
+}

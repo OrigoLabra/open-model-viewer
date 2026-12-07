@@ -26,6 +26,10 @@ Updates…** reads the newest release's `latest.json` from GitHub and downloads 
 checks at startup or in the background, no telemetry. On Windows the `-setup.exe` installer can download Microsoft's
 WebView2 Runtime, again only if you answer yes; the `.msi` downloads nothing.
 
+**If you connect an assistant** such as [Claude](./claude), it gets the answers to what you ask it about the model, and
+those go to the assistant's provider. Nothing is connected until you do it yourself, and the app still opens no network
+port: the assistant runs on your computer and talks to the app through a local pipe.
+
 ## This website
 
 The documentation pages follow the same rules: search runs in your browser, nothing is loaded from other sites.

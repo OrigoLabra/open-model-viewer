@@ -1,7 +1,7 @@
 # Rust workspace: the desktop shell now, the IFClite → .frag crates later (crates/*).
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/native-engine", "crates/tiles"]
+members = ["apps/desktop/src-tauri", "crates/mcp", "crates/native-engine", "crates/tiles"]
 
 [workspace.package]
 edition = "2024"

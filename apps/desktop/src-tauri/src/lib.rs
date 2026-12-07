@@ -11,40 +11,58 @@ mod bench;
 mod dialogs;
 mod i18n;
 mod links;
+mod mcp;
 mod menu;
 mod native_engine;
 mod open;
 mod recent;
 mod updater;
 mod webview2;
+mod window;
 
 use std::sync::Mutex;
 
 use tauri::{DragDropEvent, Manager, WindowEvent};
+use tauri_plugin_window_state::StateFlags;
 
 use open::{OpenSource, OpenState};
 use recent::RecentFiles;
 
 pub fn run() {
+    let is = |arg: &str| std::env::args().skip(1).any(|a| a == arg);
+    let mut context = tauri::generate_context!();
+    // Claude's end of the pipe (mcp.rs), not the app: it needs no window.
+    if is(mcp::MCP) {
+        return mcp::serve(&context.config().identifier);
+    }
+    if is(window::BACKGROUND) {
+        window::start_in_background(context.config_mut());
+    }
     // Windows: without the WebView2 Runtime there is no window to show anything in. Say so and stop; never download.
     if !webview2::runtime_present() {
         webview2::explain_missing();
         return;
     }
-    tauri::Builder::default()
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = tauri::Builder::default()
         // First: a second launch (double-clicking another .ifc on Windows/Linux) hands its files to this instance.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             open::request_all(app, open::ifc_args(argv.iter().skip(1)), OpenSource::Association);
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
+            if !argv.iter().any(|a| a == window::BACKGROUND) {
+                window::bring_to_front(app);
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // whether the window is visible is not remembered: the app can run without it (window.rs)
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         // Registered only; nothing checks until the user picks the menu item (updater.rs).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Mutex::new(OpenState::default()))
+        .manage(Mutex::new(mcp::Calls::default()))
         .setup(|app| {
             i18n::setup(app.handle());
             let recent_file = app.path().app_config_dir().ok().map(|d| d.join("recent.json"));
@@ -56,6 +74,7 @@ pub fn run() {
             // Windows and Linux pass a double-clicked file as an argument.
             open::finish_setup(app.handle());
             open::request_all(app.handle(), open::ifc_args(std::env::args().skip(1)), OpenSource::Argv);
+            mcp::listen(app.handle());
             // the 3D view's benchmark: only in a build with the `bench` feature, and only with OMV_BENCH set
             #[cfg(feature = "bench")]
             bench::start(app.handle());
@@ -75,6 +94,10 @@ pub fn run() {
             recent::recent_files,
             recent::open_recent,
             recent::clear_recent_files,
+            mcp::mcp_take,
+            mcp::mcp_answer,
+            mcp::mcp_save,
+            window::app_window,
             native_engine::native_engine_status,
             native_engine::native_model_open,
             native_engine::native_model_close,
@@ -90,14 +113,23 @@ pub fn run() {
             native_engine::native_storeys,
             native_engine::native_clear_cache,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building Open Model Viewer")
-        .run(|_app, _event| {
+        .build(context)
+        .expect("error while building Open Model Viewer");
+    #[cfg(target_os = "macos")]
+    if window::in_background() {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
+    app.run(|_app, _event| {
+        #[cfg(target_os = "macos")]
+        match _event {
             // macOS delivers files opened from Finder (file association) as an event, also on first launch.
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = _event {
+            tauri::RunEvent::Opened { urls } => {
                 let paths = urls.into_iter().filter_map(|u| u.to_file_path().ok());
                 open::request_all(_app, paths, OpenSource::Association);
             }
-        });
+            // the user opens the app that runs without its window
+            tauri::RunEvent::Reopen { .. } => window::bring_to_front(_app),
+            _ => {}
+        }
+    });
 }

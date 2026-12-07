@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The data area under the 3D view: the tables (rooms, elements) with grouping, columns, sorting, sums and exports.
-import { type Dataset, delimited, type Group, groupTree, sums, workbook } from "@open-model-viewer/takeoff";
+import { type Dataset, type Group, groupTree, sums } from "@open-model-viewer/takeoff";
 import {
   ChevronDown,
   ChevronUp,
@@ -18,7 +18,8 @@ import { useEffect, useMemo, useState } from "react";
 import { fixed } from "../format.ts";
 import { formatNumber, t as tr, useT } from "../i18n/index.ts";
 import { session } from "../session.ts";
-import { SCOPES, setUi, toast, ui, useUi } from "../store.ts";
+import { SCOPES, setUi, toast, useUi } from "../store.ts";
+import { tableFile, tableText } from "../table-file.ts";
 import { ColumnsMenu, GroupMenu } from "./ColumnMenus.tsx";
 import { DataTable } from "./DataTable.tsx";
 import { dragResize } from "./drag.ts";
@@ -344,13 +345,9 @@ function download(data: BlobPart, name: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-const baseName = (d: Dataset) =>
-  `${session.fileName || "model"}_${d.label.toLowerCase().replace(/\s+/g, "_")}`.replace(/[\\/:*?"<>|]+/g, "_");
-
 function Exports({ d }: { d: Dataset | undefined }) {
-  const { t, L } = useT();
+  const { t } = useT();
   const menu = useMenu();
-  const textOf = (sep: string) => (d ? delimited(session.view(d), session.keysOf(d), ui().sort, sep, L) : "");
   const lineCount = (s: string) => s.split("\r\n").length - 2; // header and total excluded
   const item = (Icon: typeof Copy, label: string, hint: string, testid: string, act: () => void | Promise<void>) => (
     <button
@@ -386,23 +383,21 @@ function Exports({ d }: { d: Dataset | undefined }) {
       {menu.anchor && d && (
         <Menu anchor={menu.anchor} onClose={menu.close} label={t("export.menu")} align="end">
           {item(FileSpreadsheet, t("export.excel"), t("export.excelHint"), "export-xlsx", () => {
-            const keys = session.keysOf(d);
-            download(
-              workbook(session.view(d), keys, ui().sort, L) as BlobPart,
-              `${baseName(d)}.xlsx`,
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            );
+            const { name, data } = tableFile(d, "xlsx");
+            download(data as BlobPart, name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             toast(
-              keys.length ? tr("export.toExcelGrouped", { table: d.label }) : tr("export.toExcel", { table: d.label }),
+              session.keysOf(d).length
+                ? tr("export.toExcelGrouped", { table: d.label })
+                : tr("export.toExcel", { table: d.label }),
             );
           })}
           {item(FileText, t("export.csv"), t("export.csvHint"), "export-csv", () => {
-            const text = textOf(L.csvSep);
-            download(`\uFEFF${text}`, `${baseName(d)}.csv`, "text/csv;charset=utf-8");
-            toast(tr("export.rowsToCsv", { table: d.label, count: lineCount(text) }));
+            const { name, data } = tableFile(d, "csv");
+            download(data as BlobPart, name, "text/csv;charset=utf-8");
+            toast(tr("export.rowsToCsv", { table: d.label, count: lineCount(new TextDecoder().decode(data)) }));
           })}
           {item(Copy, t("export.copy"), t("export.copyHint"), "export-copy", async () => {
-            const text = textOf("\t");
+            const text = tableText(d, "\t");
             try {
               await navigator.clipboard.writeText(text);
             } catch {
