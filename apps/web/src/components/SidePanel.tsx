@@ -9,13 +9,14 @@ import { PANEL_W, setUi, togglePanel, useUi } from "../store.ts";
 import { dragResize } from "./drag.ts";
 
 const SIDES = {
-  left: { width: "leftW", title: "tree.title", grow: 1 },
-  right: { width: "rightW", title: "inspector.title", grow: -1 },
+  left: { width: "leftW", grow: 1 },
+  right: { width: "rightW", grow: -1 },
 } as const;
 
 export function SidePanel({ side, children }: { side: "left" | "right"; children: ReactNode }) {
   const { t } = useT();
-  const { width, title, grow } = SIDES[side];
+  const { width, grow } = SIDES[side];
+  const title = useUi((s) => (side === "right" ? "inspector.title" : (`tools.${s.leftPanel}` as const)));
   const open = useUi((s) => s[side]);
   const w = useUi((s) => s[width]);
   const aside = useRef<HTMLElement>(null);

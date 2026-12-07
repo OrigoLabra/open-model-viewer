@@ -39,16 +39,13 @@
     "label": "Tools",
     "structure": "Structure",
     "structureHint": "The model's parts as a tree",
-    "visibility": "Visibility",
-    "visibilityHint": "Spaces, see-through, show all",
-    "storeys": "Storeys",
-    "storeysHint": "Show one storey or several",
+    "transparency": "Transparency",
+    "transparencyHint": "Make parts see-through",
     "section": "Section",
     "sectionHint": "Cut the model open",
     "measure": "Measure",
     "measureHint": "The distance between two points",
     "noModel": "Open a model first",
-    "noStoreys": "The model has no storeys",
     "properties": "Properties",
     "propertiesHint": "The selected element's data"
   },
@@ -98,6 +95,7 @@
       "modelHint": "model › class"
     },
     "off": {
+      "storey": "The model has no storeys",
       "type": "The model has no elements",
       "material": "The model has no materials",
       "system": "The model has no systems",
@@ -107,6 +105,7 @@
     "grouping": "Grouping",
     "search": "Search the tree",
     "searchHint": "Search by name, type or class",
+    "allModels": "All models",
     "noStorey": "(no storey)",
     "noType": "(no type)",
     "noMaterial": "(no material)",
@@ -125,11 +124,8 @@
     "isolate": "Show only these (I)",
     "showAll": "Show all",
     "showAllHint": "Show all (Shift+H)",
-    "spaces": "Spaces",
-    "selectionSeeThrough": "Selection see-through",
-    "othersSeeThrough": "Others see-through",
-    "seeThroughHint": "select something first",
-    "allStoreys": "All storeys",
+    "seeThrough": "Make see-through",
+    "solid": "Make solid again",
     "clear": "Clear the selection (Esc)",
     "allVisible": "All visible",
     "cube": {
@@ -143,7 +139,7 @@
     }
   },
   "section": {
-    "start": "Click a surface to cut along it",
+    "start": "Click a surface to cut there",
     "move": "Drag the arrow to move the cut, or Ctrl + wheel",
     "storey": "At a storey",
     "flip": "Flip",
@@ -290,7 +286,7 @@
     "empty": {
       "none": "No rows.",
       "filters": "No row passes the filters.",
-      "spaces": "The spaces are not shown in the 3D view (Visibility › Spaces).",
+      "spaces": "The spaces are not shown in the 3D view (Structure › By class and type › Spaces).",
       "visible": "Nothing in this table is visible in the 3D view.",
       "selection": "Nothing is selected.",
       "selected": "Nothing selected is in this table."

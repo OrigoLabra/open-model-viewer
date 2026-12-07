@@ -35,7 +35,7 @@ const both = (...ids: number[]) => [...ids, ...ids.map(inB)];
 
 function fakeViewer() {
   const at = new Map<number, Box>();
-  const off: Record<string, Set<number>> = { hidden: new Set(), class: new Set(), storey: new Set() };
+  const off = { hidden: new Set<number>(), aside: new Set<number>() };
   const mark = (set: Set<number>, ids: Iterable<number>, on: boolean) => {
     for (const id of ids) if (at.has(id)) on ? set.add(id) : set.delete(id);
     v.onVisibility();
@@ -56,10 +56,10 @@ function fakeViewer() {
     fit: async () => {},
     select: async () => {},
     setVisible: async (ids: Iterable<number>, on: boolean) => mark(off.hidden, ids, !on),
-    setAside: (ids: Iterable<number>, on: boolean, why = "class") => mark(off[why], ids, on),
+    setAside: (ids: Iterable<number>, on: boolean) => mark(off.aside, ids, on),
     setSeeThrough: () => {},
     isSeeThrough: () => false,
-    isAside: (id: number, why?: string) => (why ? off[why].has(id) : off.class.has(id) || off.storey.has(id)),
+    isAside: (id: number) => off.aside.has(id),
     isVisible: (id: number) => !Object.values(off).some((set) => set.has(id)),
     ids: () => [...at.keys()],
     boxOf: (id: number) => at.get(id) ?? null,

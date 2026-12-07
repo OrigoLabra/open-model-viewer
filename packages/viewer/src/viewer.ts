@@ -534,6 +534,7 @@ export class Viewer {
       camera: this.camera,
       parts: (id) => this.triangles(id),
       planes: () => this.section.planes,
+      hit: (x, y) => this.hitAt(x, y),
     });
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -1765,6 +1766,16 @@ export class Viewer {
   /** Draws elements faint, or solid again. The ray passes faint ones: they are not picked, turned about or zoomed to. */
   setSeeThrough(ids: Iterable<number>, on: boolean): void {
     this.mark(this.faint, ids, on);
+  }
+
+  /** How opaque the see-through elements are, 0–1: of their materials only, so it costs a frame. */
+  setSeeThroughOpacity(opacity: number): void {
+    this.faintOpacity = opacity;
+    for (const of of [this.materials, this.instMaterials, this.tileMaterials]) {
+      const mat = of.get(FAINT);
+      if (mat) mat.opacity = opacity;
+    }
+    this.changed();
   }
 
   isSeeThrough(id: number): boolean {

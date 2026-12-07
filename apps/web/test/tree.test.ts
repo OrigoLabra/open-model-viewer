@@ -8,7 +8,7 @@ import { LABELS } from "@open-model-viewer/takeoff";
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 import type { TreeMode } from "../src/store.ts";
-import { buildTree, byStorey, flatten, noMode, type TNode, type TreeModel, treeElements } from "../src/tree.ts";
+import { buildTree, byStorey, flatten, noMode, type TNode, TOP, type TreeModel, treeElements } from "../src/tree.ts";
 
 const read = (name: string) =>
   expandIndex(
@@ -16,6 +16,8 @@ const read = (name: string) =>
   );
 const sample = read("omv-sample");
 const t = ((k: string) => k) as unknown as TFunction;
+/** The groups under the top row. */
+const under = ([top]: TNode[]) => top?.kids?.() ?? [];
 
 /** The tree by model of models of these names, every one the sample (one named "empty…" has no index). */
 function tree(...names: string[]) {
@@ -31,26 +33,29 @@ describe("the tree by model", () => {
   it("is model › class › elements, the models by their file in the order opened, also one alone", () => {
     const rows = (roots: ReturnType<typeof tree>) => flatten(roots, new Set()).map((r) => [r.depth, r.node.label]);
     const classes = [
-      [1, "Pipes"],
-      [1, "Spaces"],
-      [1, "Walls"],
+      [2, "Pipes"],
+      [2, "Spaces"],
+      [2, "Walls"],
     ];
-    expect(rows(tree("b.ifc", "a.ifc"))).toEqual([[0, "b.ifc"], ...classes, [0, "a.ifc"], ...classes]);
-    expect(rows(tree("only.ifc"))).toEqual([[0, "only.ifc"], ...classes]);
-    const walls = tree("b.ifc", "a.ifc")[1].kids?.()[2];
+    const both = [[1, "b.ifc"], ...classes, [1, "a.ifc"], ...classes];
+    expect(rows(tree("b.ifc", "a.ifc"))).toEqual([[0, "tree.allModels"], ...both]);
+    expect(rows(tree("only.ifc"))).toEqual([[0, "Test project"], [1, "only.ifc"], ...classes]);
+    const walls = under(tree("b.ifc", "a.ifc"))[1].kids?.()[2];
     expect(walls?.count).toBe(2);
     expect(walls?.kids?.().map((n) => n.label)).toEqual(["Wall 1", "Wall 2"]);
     expect(walls?.ids().every((id) => Math.floor(id / globalId(1, 0)) === 1)).toBe(true);
   });
 
   it("keeps two files of the same name apart", () => {
-    const [a, b] = tree("same.ifc", "same.ifc");
+    const [a, b] = under(tree("same.ifc", "same.ifc"));
     expect([a.label, b.label]).toEqual(["same.ifc", "same.ifc"]);
     expect(a.key).not.toBe(b.key);
   });
 
   it("a model's row stands for everything the model has, also without its properties", () => {
-    const [empty, full] = tree("empty.ifc", "a.ifc");
+    const roots = tree("empty.ifc", "a.ifc");
+    const [empty, full] = under(roots);
+    expect(roots[0].ids()).toEqual([globalId(0, 999), globalId(1, 999)]);
     expect([empty.label, empty.count, empty.kids]).toEqual(["empty.ifc", 0, null]);
     expect(empty.ids()).toEqual([globalId(0, 999)]);
     expect(full.ids()).toEqual([globalId(1, 999)]);
@@ -77,8 +82,8 @@ describe("storeys", () => {
   });
 
   it("are the same in the tree", () => {
-    const roots = buildTree(index, "storey", t, LABELS.en, []).roots;
-    expect(roots.map((n) => [n.label, n.count])).toEqual([
+    const { roots } = buildTree(index, "storey", t, LABELS.en, []);
+    expect(under(roots).map((n) => [n.label, n.count])).toEqual([
       ["2. krs", 2],
       ["1. krs", 4],
       ["tree.noStorey", 2],
@@ -136,7 +141,7 @@ const [WALL1, WALL2, PIPE, SPACE] = [100, 400, 300, 200];
 describe("the tree by material", () => {
   it("has a row in each of an element's materials, and those without one last", () => {
     const m = withMaterials({ [WALL1]: "Wool / Concrete / Wool", [WALL2]: "Concrete" });
-    const { roots } = buildTree(m, "material", t, LABELS.en, []);
+    const roots = under(buildTree(m, "material", t, LABELS.en, []).roots);
     expect(roots.map((n) => [n.label, n.count, n.ids()])).toEqual([
       ["Concrete", 2, [WALL1, WALL2]],
       ["Wool", 1, [WALL1]],
@@ -150,7 +155,8 @@ describe("the tree by material", () => {
 });
 
 describe("the tree by layer", () => {
-  const { roots, find } = buildTree(new ModelIndex(read("omv-layers")), "layer", t, LABELS.en, []);
+  const { roots: all, find } = buildTree(new ModelIndex(read("omv-layers")), "layer", t, LABELS.en, []);
+  const roots = under(all);
   const names = (n: TNode | undefined) => n?.kids?.().flatMap((c) => c.kids?.().map((e) => e.label) ?? []);
 
   it("has a row in each of an element's layers, and those on none last", () => {
@@ -177,19 +183,58 @@ describe("the tree by layer", () => {
   });
 
   it("is searched by layer", () => {
-    expect(find("vetim").map((n) => [n.label, n.count])).toEqual([["Vetimet", 1]]);
+    expect(under(find("vetim")).map((n) => [n.label, n.count])).toEqual([["Vetimet", 1]]);
   });
 });
 
 describe("the tree by class and type", () => {
   it("lists the spaces as a class, as the class list did", () => {
-    const { roots } = buildTree(new ModelIndex(sample), "type", t, LABELS.fi, []);
+    const roots = under(buildTree(new ModelIndex(sample), "type", t, LABELS.fi, []).roots);
     expect(roots.map((n) => [n.label, n.count])).toEqual([
       ["Putket", 1],
       ["Seinät", 2],
       ["Tilat", 1],
     ]);
     expect(roots[2].ids()).toEqual([SPACE]);
+  });
+});
+
+describe("the top row", () => {
+  it("is one in every grouping, open, for each element once", () => {
+    const m = withMaterials({ [WALL1]: "Wool / Concrete", [WALL2]: "Concrete" });
+    for (const mode of ["storey", "type", "material", "system"] as const) {
+      const spaces = mode === "storey" || mode === "type";
+      const { roots, find } = buildTree(m, mode, t, LABELS.en, []);
+      expect(
+        roots.map((n) => [n.key, n.label, n.count, n.open0]),
+        mode,
+      ).toEqual([[TOP, "Test project", spaces ? 4 : 3, true]]);
+      expect(new Set(roots[0].ids()), mode).toEqual(new Set([WALL1, WALL2, PIPE, ...(spaces ? [SPACE] : [])]));
+      // in a search what is left; nothing without a hit
+      expect(
+        find("wall 1").map((n) => [n.key, n.count, n.ids()]),
+        mode,
+      ).toEqual([[TOP, 1, [WALL1]]]);
+      expect(find("no such"), mode).toEqual([]);
+    }
+  });
+
+  it("by location is the model's own, and with several models one above them", () => {
+    const of = (n: number) => {
+      const parts = Array.from({ length: n }, (_, slot) => ({ label: `${slot}.ifc`, data: offsetIndex(sample, slot) }));
+      return buildTree(new ModelIndex(mergeIndexes(parts)), "spatial", t, LABELS.en, []);
+    };
+    const { roots, find } = of(2);
+    expect(of(1).roots.map((n) => n.label)).toEqual(["Test project"]);
+    expect(roots.map((n) => [n.key, n.label, n.count])).toEqual([[TOP, "tree.allModels", undefined]]);
+    expect(under(roots).map((n) => n.label)).toEqual(["0.ifc", "1.ifc"]);
+    expect(roots[0].ids()).toEqual(under(roots).flatMap((n) => n.ids()));
+    expect(
+      find("wall 1")[0]
+        .ids()
+        .filter((id) => id === WALL1 || id === globalId(1, WALL1)),
+    ).toHaveLength(2);
+    expect(find("no such")).toEqual([]);
   });
 });
 
@@ -206,7 +251,7 @@ describe("a grouping the models have nothing for", () => {
     const elements = sample.elements.map((e) => ({ ...e, storey: null, sets: [], systemTypes: [] }));
     expect(reasons(new ModelIndex({ ...sample, elements }))).toEqual([
       null,
-      "tools.noStoreys",
+      "tree.off.storey",
       null,
       "tree.off.material",
       "tree.off.system",
@@ -223,20 +268,21 @@ describe("the search", () => {
   const rows = (roots: TNode[]) =>
     flatten(roots, new Set()).map((r) => `${"  ".repeat(r.depth)}${r.node.label}${r.node.kids && !r.open ? " +" : ""}`);
   const find = (mode: TreeMode, text: string, m = index) => buildTree(m, mode, t, LABELS.en, []).find(text);
-  const top = ["Test project", "  Site", "    Building", "      1. krs"];
+  const model = "Test project";
+  const top = [model, "  Site", "    Building", "      1. krs"];
 
   it("shows the elements whose name matches, under their parents, in every grouping", () => {
     expect(rows(find("spatial", "pipe 1"))).toEqual([...top, "        Pipes", "          Pipe 1"]);
-    expect(rows(find("storey", "PIPE 1"))).toEqual(["1. krs", "  Pipes", "    Pipe 1"]);
-    expect(rows(find("type", "ipe 1"))).toEqual(["Pipes", "  tree.noType", "    Pipe 1"]);
-    expect(rows(find("material", "pipe 1"))).toEqual(["tree.noMaterial", "  Pipes", "    Pipe 1"]);
-    expect(rows(find("system", "pipe 1"))).toEqual(["Käyttövesi", "  Pipes", "    Pipe 1"]);
+    expect(rows(find("storey", "PIPE 1"))).toEqual([model, "  1. krs", "    Pipes", "      Pipe 1"]);
+    expect(rows(find("type", "ipe 1"))).toEqual([model, "  Pipes", "    tree.noType", "      Pipe 1"]);
+    expect(rows(find("material", "pipe 1"))).toEqual([model, "  tree.noMaterial", "    Pipes", "      Pipe 1"]);
+    expect(rows(find("system", "pipe 1"))).toEqual([model, "  Käyttövesi", "    Pipes", "      Pipe 1"]);
     expect(find("spatial", "no such")).toEqual([]);
     expect(find("storey", "no such")).toEqual([]);
   });
 
   it("takes the text as it is, also the marks of a regular expression", () => {
-    expect(rows(find("storey", "1. k"))).toEqual(["1. krs +"]);
+    expect(rows(find("storey", "1. k"))).toEqual([model, "  1. krs +"]);
     expect(find("storey", "1.k")).toEqual([]);
     for (const odd of ["(", "[a", "\\", "a|b", "*", "/", "{", "^$"]) expect(find("spatial", odd)).toEqual([]);
   });
@@ -244,8 +290,8 @@ describe("the search", () => {
   it("shows a class or a type that matches whole and folded, and an element found by its type with the type", () => {
     expect(rows(find("spatial", "walls"))).toEqual([...top, "        Walls +"]);
     expect(rows(find("spatial", "ifcwall"))).toEqual([...top, "        Walls +"]);
-    expect(rows(find("type", "us-200"))).toEqual(["Walls", "  US-200 Säiliö +"]);
-    const [storey] = find("storey", "SÄILIÖ");
+    expect(rows(find("type", "us-200"))).toEqual([model, "  Walls", "    US-200 Säiliö +"]);
+    const [storey] = under(find("storey", "SÄILIÖ"));
     expect(rows([storey])).toEqual(["1. krs", "  Walls", "    Wall 1", "    Wall 2"]);
     expect(
       storey
@@ -253,7 +299,7 @@ describe("the search", () => {
         .kids?.()
         .map((n) => n.sub),
     ).toEqual(["US-200 Säiliö", "US-200 Säiliö"]);
-    expect(find("storey", "wall 1")[0].kids?.()[0].kids?.()[0].sub).toBeUndefined();
+    expect(under(find("storey", "wall 1"))[0].kids?.()[0].kids?.()[0].sub).toBeUndefined();
   });
 
   it("shows a place that matches whole, unless something in it matches too", () => {
@@ -275,12 +321,12 @@ describe("the search", () => {
   });
 
   it("a row stands for what is shown under it", () => {
-    const [walls] = find("type", "wall 2");
+    const [walls] = under(find("type", "wall 2"));
     expect([walls.count, walls.ids()]).toEqual([1, [WALL2]]);
     const [project] = find("spatial", "wall 2");
     expect(project.ids().filter((id) => [WALL1, WALL2, PIPE, SPACE].includes(id))).toEqual([WALL2]);
     const models = [{ slot: 0, name: "a.ifc", ids: () => [WALL1, WALL2, PIPE, SPACE] }];
-    expect(buildTree(index, "model", t, LABELS.en, models).find("wall 2")[0].ids()).toEqual([WALL2]);
+    expect(under(buildTree(index, "model", t, LABELS.en, models).find("wall 2"))[0].ids()).toEqual([WALL2]);
   });
 
   it("of thousands leaves their groups folded, and is quick", () => {

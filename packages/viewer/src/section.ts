@@ -21,6 +21,7 @@ import {
   keptSpan,
   planeAxes,
   type Span,
+  straightCut,
 } from "./section-math.ts";
 
 /** What the section needs of the view. */
@@ -111,15 +112,22 @@ export class Section {
 
   // ---------- the planes ----------
 
-  /** Cuts along a face: what is in front of it goes away. On a plane that is already there: that one is the active one. */
-  cutFace({ point, normal }: Pick<RayHit, "point" | "normal">): void {
+  /** Cuts at a face, level or upright (`straightCut`): what is in front of it goes away. On a plane that is already
+   *  there: that one is the active one. */
+  cutFace(hit: Pick<RayHit, "point" | "normal">): void {
     this.hover(null);
+    const { point } = hit;
+    const normal = this.straight(hit);
     const inset = faceInset(point, this.view.bounds());
     const same = this.cuts.find(
       (c) => Math.abs(c.normal.dot(normal)) > SAME_TURN && Math.abs(beyond(c, point)) < inset + SAME_PLACE,
     );
     if (same) this.activate(same);
-    else this.add(normal.clone(), point.clone().addScaledVector(normal, -inset), false);
+    else this.add(normal, point.clone().addScaledVector(normal, -inset), false);
+  }
+
+  private straight({ point, normal }: Pick<RayHit, "point" | "normal">): THREE.Vector3 {
+    return straightCut(normal, new THREE.Vector3().subVectors(this.view.camera.position, point));
   }
 
   /** Takes away what is above a height (in the view's frame): one such plane, put where it is asked for last. */
@@ -254,7 +262,7 @@ export class Section {
 
   // ---------- the tool ----------
 
-  /** A face the pointer is on, or none: shown as what a click would cut along. */
+  /** A face the pointer is on, or none: how a click would cut there is shown. */
   hover(hit: RayHit | null): void {
     this.under = hit;
     this.place();
@@ -336,7 +344,8 @@ export class Section {
     const hit = this.under;
     const p = hit && this.screen(hit.point);
     this.preview.hidden = !p;
-    if (hit && p) this.preview.style.transform = `translate(${p.x}px, ${p.y}px) ${this.lying(hit.point, hit.normal)}`;
+    if (hit && p)
+      this.preview.style.transform = `translate(${p.x}px, ${p.y}px) ${this.lying(hit.point, this.straight(hit))}`;
   }
 
   /** A handle out of the view comes to its plane's point in the middle of the view. */

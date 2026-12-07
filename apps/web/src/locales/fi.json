@@ -39,16 +39,13 @@
     "label": "Työkalut",
     "structure": "Rakenne",
     "structureHint": "Mallin osat puuna",
-    "visibility": "Näkyvyys",
-    "visibilityHint": "Tilat, läpinäkyvyys, näytä kaikki",
-    "storeys": "Kerrokset",
-    "storeysHint": "Näytä yksi tai useampi kerros",
+    "transparency": "Läpinäkyvyys",
+    "transparencyHint": "Tee osia läpinäkyviksi",
     "section": "Leikkaus",
     "sectionHint": "Leikkaa malli auki",
     "measure": "Mittaus",
     "measureHint": "Kahden pisteen etäisyys",
     "noModel": "Avaa ensin malli",
-    "noStoreys": "Mallissa ei ole kerroksia",
     "properties": "Ominaisuudet",
     "propertiesHint": "Valitun osan tiedot"
   },
@@ -98,6 +95,7 @@
       "modelHint": "malli › luokka"
     },
     "off": {
+      "storey": "Mallissa ei ole kerroksia",
       "type": "Mallissa ei ole osia",
       "material": "Mallissa ei ole materiaaleja",
       "system": "Mallissa ei ole järjestelmiä",
@@ -107,6 +105,7 @@
     "grouping": "Ryhmittely",
     "search": "Hae puusta",
     "searchHint": "Hae nimellä, tyypillä tai luokalla",
+    "allModels": "Kaikki mallit",
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",
     "noMaterial": "(ei materiaalia)",
@@ -125,11 +124,8 @@
     "isolate": "Näytä vain nämä (I)",
     "showAll": "Näytä kaikki",
     "showAllHint": "Näytä kaikki (Shift+H)",
-    "spaces": "Tilat",
-    "selectionSeeThrough": "Valinta läpinäkyväksi",
-    "othersSeeThrough": "Muut läpinäkyviksi",
-    "seeThroughHint": "valitse ensin osia",
-    "allStoreys": "Kaikki kerrokset",
+    "seeThrough": "Tee läpinäkyväksi",
+    "solid": "Poista läpinäkyvyys",
     "clear": "Poista valinta (Esc)",
     "allVisible": "Kaikki näkyvät",
     "cube": {
@@ -143,7 +139,7 @@
     }
   },
   "section": {
-    "start": "Klikkaa pintaa, jota pitkin leikataan",
+    "start": "Klikkaa pintaa, jonka kohdalta leikataan",
     "move": "Siirrä leikkausta nuolesta tai Ctrl + rullalla",
     "storey": "Kerroksesta",
     "flip": "Käännä",
@@ -290,7 +286,7 @@
     "empty": {
       "none": "Ei rivejä.",
       "filters": "Mikään rivi ei läpäise suodattimia.",
-      "spaces": "Tilat eivät näy 3D-näkymässä (Näkyvyys › Tilat).",
+      "spaces": "Tilat eivät näy 3D-näkymässä (Rakenne › Luokittain ja tyypeittäin › Tilat).",
       "visible": "Mikään tämän taulukon osa ei näy 3D-näkymässä.",
       "selection": "Mitään ei ole valittu.",
       "selected": "Mikään valittu osa ei ole tässä taulukossa."

@@ -1,7 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The left panel: how the structure tree is grouped, a search, and the tree (virtualized: only the rows in view are in
-// the page).
+// the page). It is one panel for two things, so switching between them leaves the tree as it is: a row's button shows and
+// hides it (structure), or makes it see-through and solid (transparency, with the slider of how see-through).
 import type { ModelIndex } from "@open-model-viewer/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -9,6 +10,9 @@ import {
   Building2,
   ChevronDown,
   ChevronRight,
+  Circle,
+  CircleDashed,
+  Contrast,
   Eye,
   EyeOff,
   FileBox,
@@ -20,10 +24,10 @@ import {
   SquareStack,
 } from "lucide-react";
 import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useT } from "../i18n/index.ts";
+import { formatNumber, useT } from "../i18n/index.ts";
 import { marker } from "../selection.ts";
 import { session } from "../session.ts";
-import { setUi, type TreeMode, useUi } from "../store.ts";
+import { setUi, TRANSPARENCY, type TreeMode, useUi } from "../store.ts";
 import { buildTree, flatten, type NoMode, noMode, type TNode, type TRow, treePick } from "../tree.ts";
 import { noTextRange } from "./drag.ts";
 import { PanelSearch, PanelSwitch } from "./PanelTop.tsx";
@@ -56,6 +60,7 @@ export function StructurePanel() {
   // a grouping these models have nothing for, or one saved by another version: by location, the choice is kept
   const mode = off?.[chosen] === null ? chosen : "spatial";
   const search = useUi((s) => s.treeSearch);
+  const transparency = useUi((s) => s.leftPanel === "transparency");
   // the field keeps up with the typing, the tree follows
   const text = useDeferredValue(search.trim());
   return (
@@ -78,8 +83,31 @@ export function StructurePanel() {
         off={!open}
         testid="tree-search"
       />
-      {open ? <Tree mode={mode} text={text} /> : <p className="hint">{t("tree.empty")}</p>}
+      {transparency && <Transparency off={!open} />}
+      {open ? <Tree mode={mode} text={text} transparency={transparency} /> : <p className="hint">{t("tree.empty")}</p>}
     </div>
+  );
+}
+
+/** How see-through the see-through elements are. */
+function Transparency({ off }: { off: boolean }) {
+  const { t } = useT();
+  const value = useUi((s) => s.transparency);
+  const text = formatNumber(value / 100, { style: "percent" });
+  return (
+    <label className="panel-slider">
+      {t("tools.transparency")}
+      <input
+        type="range"
+        {...TRANSPARENCY}
+        value={value}
+        disabled={off}
+        aria-valuetext={text}
+        onChange={(e) => setUi({ transparency: e.target.valueAsNumber })}
+        data-testid="transparency"
+      />
+      <output>{text}</output>
+    </label>
   );
 }
 
@@ -98,7 +126,7 @@ function useFolds(roots: TNode[] | null) {
 }
 
 /** The tree, or what a search (`text`) finds in it. */
-const Tree = memo(function Tree({ mode, text }: { mode: TreeMode; text: string }) {
+const Tree = memo(function Tree({ mode, text, transparency }: { mode: TreeMode; text: string; transparency: boolean }) {
   const { t, L, lang } = useT();
   const dataVersion = useUi((s) => s.dataVersion);
   const visVersion = useUi((s) => s.visVersion);
@@ -156,9 +184,10 @@ const Tree = memo(function Tree({ mode, text }: { mode: TreeMode; text: string }
                 top={v.start}
                 selected={marked(treePick(r))}
                 visVersion={visVersion}
+                transparency={transparency}
                 onToggle={toggle}
                 onSelect={(e) => session.pickRow(list, rows.map(treePick), v.index, e)}
-                onEye={() => session.toggleRow(list, treePick(r))}
+                onEye={() => session[transparency ? "toggleRowSeeThrough" : "toggleRow"](list, treePick(r))}
               />
             );
           })}
@@ -168,10 +197,15 @@ const Tree = memo(function Tree({ mode, text }: { mode: TreeMode; text: string }
   );
 });
 
+/** A row's button by its state: shown and hidden, or solid and see-through ("none": no geometry). */
+const EYES = { on: Eye, mixed: Eye, off: EyeOff, none: SquareDashed };
+const SOLID = { on: Circle, mixed: Contrast, off: CircleDashed, none: SquareDashed };
+
 const TreeRow = memo(function TreeRow({
   row,
   top,
   selected,
+  transparency,
   onToggle,
   onSelect,
   onEye,
@@ -180,13 +214,16 @@ const TreeRow = memo(function TreeRow({
   top: number;
   selected: boolean;
   visVersion: number;
+  transparency: boolean;
   onToggle: (key: string) => void;
   onSelect: (e: React.MouseEvent) => void;
   onEye: () => void;
 }) {
   const { t } = useT();
   const { node, depth, open } = row;
-  const state = session.visState(node.ids());
+  const state = transparency ? session.solidState(node.ids()) : session.visState(node.ids());
+  const Icon = (transparency ? SOLID : EYES)[state];
+  const label = t(!transparency ? "tree.showHide" : state === "off" ? "view.solid" : "view.seeThrough");
   return (
     <div
       className={`tree-row${selected ? " selected" : ""}`}
@@ -213,14 +250,14 @@ const TreeRow = memo(function TreeRow({
       )}
       <button
         type="button"
-        className={`eye eye-${state}`}
-        aria-label={t("tree.showHide")}
-        title={t("tree.showHide")}
+        className={`eye eye-${state}${transparency ? " solid" : ""}`}
+        aria-label={label}
+        title={label}
         disabled={state === "none"}
         onClick={onEye}
         tabIndex={-1}
       >
-        {state === "off" ? <EyeOff size={14} /> : state === "none" ? <SquareDashed size={12} /> : <Eye size={14} />}
+        <Icon size={state === "none" ? 12 : 14} />
       </button>
       <button
         type="button"
