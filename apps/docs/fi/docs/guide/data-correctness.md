@@ -13,14 +13,17 @@ tai summa, joka ei täsmää, kaataa testin.
   toisiaan.
 - **Ei tuplia**: millään osalla ei ole samaa joukkoa, järjestelmää tai järjestelmätyyppiä kahdesti, vaikka malli
   liittäisi sen kahdesti.
-- **Mitään ei jää pois**: osien määrä IFC-luokittain on sama kuin STEP-tekstin instanssien määrä, laskettuna
-  säännöllisellä lausekkeella ilman parseria. Tämä koskee kaikkia luokkia, joiden instanssit kuuluvat tilarakenteeseen
-  (rakennusosat ja tilarakenne; ei aukkoja eikä virtuaalisia osia).
+- **Mitään ei jää pois**: rivit ovat täsmälleen STEP-tekstin rakennusosat, myös ne, joita malli ei sijoita mihinkään.
+  Ne haetaan säännöllisellä lausekkeella ja IfcOpenShellin luokkaluettelolla, joten lukijalta tai sen luokkatauluilta ei
+  kysytä, mitä tiedostosta pitäisi löytyä.
+- **Mitään ei lasketa kahdesti**: sama osa kahdessa mallissa tai kahdesti samassa on yksi rivi; kahteen kertaan avatun
+  mallin summat ovat yhden mallin summat. Osat, joilla on yhteistä vain GUID, jäävät kaikki.
 - **Summat mallin omia lukuja vasten**: pituus, pinta-ala, tilavuus ja määrä kerroksittain, järjestelmätyypeittäin ja
   yhteensä sekä tilojen lattiapinta-ala, piiri ja seinät vastaavat lukuja, joilla synteettinen malli kirjoitettiin.
   Pituudet ovat tiedostossa millimetreinä, joten myös yksikkömuunnos tarkistetaan.
-- **Ryhmät täsmäävät**: useilla ryhmittelyillä jokainen rivi on tasan yhdessä ryhmässä, ryhmän summat ovat sen
-  rivien ja alaryhmien summat, ja ryhmien summat ovat taulukon kokonaissumma.
+- **Ryhmät täsmäävät**: ryhmiteltynä millä tahansa sarakkeella, millä tahansa kahdella tai kaikilla ryhmissä ovat
+  täsmälleen taulukon rivit: yksikään ei puutu eikä ole kahdesti, ja rivi ilman arvoa on tyhjässä ryhmässä. Ryhmän summat
+  ovat sen rivien ja alaryhmien summat, ja ryhmien summat ovat taulukon kokonaissumma.
 - **Yhdistäminen ja näkymät**: yhdistetyt rivit (samanlaiset osat) ja piilotetut sarakkeet eivät hukkaa eivätkä
   tuplaa rivejä, ja yhdistettyjen rivien summat ovat kokonaissumma.
 - **Viennit**: CSV:n ja Excel-työkirjan yhteensä-rivi on taulukon kokonaissumma, ja niiden rivit summautuvat siihen.
@@ -68,6 +71,12 @@ mitään itse malleista. Julkaisu estyy, jos laskenta on muuttunut sen jälkeen.
   ovat.
 - **Molemmat laskennat noudattavat samoja sääntöjä.** Jos sääntö itsessään ei ole se, mitä tarvitset (esimerkiksi mikä
   monesta pinta-alasta on osan pinta-ala), ne ovat siitä yhtä mieltä. Säännöt ovat tiedostossa `SPEC.md`.
+- **Jokainen rakennusosa on rivi**, tasan kerran: kaikki `IfcElement`-lajit paitsi aukot ja muut piirteet sekä
+  virtuaaliset osat. Osa, jota malli ei sijoita mihinkään kerrokseen, on ryhmässä ilman kerrosta, ja rakennepuussa
+  projektin alla. Toiseen osaan liitetty osa (`IfcRelNests`) tai kokoonpanon osa on saman kerroksen osa kuin se.
+- **Sama osa lasketaan kerran**, myös kun se on usean mallin osa: sama GUID, luokka ja paikka
+  ([miten](./takeoff.md#osat-jotka-ovat-malleissa-useaan-kertaan)). Paikka on osan muotoa ympäröivä laatikko. Osa, jolla
+  ei ole muotoa ja jonka osillakaan ei ole, lasketaan joka kerta, ja siitä kerrotaan.
 - **Kokonaisuus ja sen osat ovat kaikki rivejä.** Jos malli antaa määrät molemmille (lasiseinälle ja sen paneeleille),
   yhteensä-rivillä ovat molemmat.
 - **Muissa malleissa voi olla jotain, mitä näissä ei ole.** Vertailu todistaa ne mallit, joilla se on ajettu, ja ne

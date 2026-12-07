@@ -320,7 +320,10 @@ export function synthetic(opts: SyntheticOptions = {}): Synthetic {
     if (members[i].length) rel((g) => `IFCRELASSIGNSTOGROUP('${g}',$,$,$,${list(members[i])},$,#${sys})`);
   });
   for (const [p, sys] of twice) rel((g) => `IFCRELASSIGNSTOGROUP('${g}',$,$,$,(#${p}),$,#${sys})`);
-  if (orphan) add((_, g) => `IFCPIPESEGMENT('${g}',$,'Irrallinen',$,$,$,$,$,.RIGIDSEGMENT.)`, "IfcPipeSegment", false);
+  if (orphan) {
+    add((_, g) => `IFCPIPESEGMENT('${g}',$,'Irrallinen',$,$,$,$,$,.RIGIDSEGMENT.)`, "IfcPipeSegment");
+    count("", "", {});
+  }
 
   const text = [
     "ISO-10303-21;",

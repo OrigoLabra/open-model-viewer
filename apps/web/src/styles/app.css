@@ -1765,6 +1765,28 @@ button.twisty:hover {
   gap: 8px;
   padding: 8px 20px 16px;
 }
+.notes {
+  color: var(--warn);
+}
+.notes-list {
+  margin: 0;
+  padding: 6px 20px 10px;
+  list-style: none;
+}
+.notes-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  line-height: 1.5;
+}
+.notes-list li + li {
+  border-top: 1px solid var(--line);
+}
+.notes-list .btn {
+  flex: none;
+}
 .about {
   display: grid;
   grid-template-columns: 110px 1fr;
