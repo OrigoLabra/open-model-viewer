@@ -350,7 +350,7 @@ h2 {
   min-width: 0;
 }
 
-/* the icon bar at the far left; a tool's name shows next to it */
+/* the icon bars at the two edges; a tool's name shows next to it, inside the window */
 .toolbar {
   position: relative;
   z-index: 5;
@@ -358,7 +358,14 @@ h2 {
   width: 44px;
   padding: 4px 0;
   background: var(--surface);
+}
+.toolbar-left,
+.side-left {
   border-right: 1px solid var(--line);
+}
+.toolbar-right,
+.side-right {
+  border-left: 1px solid var(--line);
 }
 .tool-group {
   display: flex;
@@ -422,6 +429,10 @@ h2 {
   white-space: nowrap;
   pointer-events: none;
 }
+.toolbar-right .tip {
+  left: auto;
+  right: calc(100% + 8px);
+}
 .tip-name {
   display: flex;
   gap: 8px;
@@ -440,38 +451,15 @@ h2 {
   display: none;
 }
 
+/* in a narrow window the panels give way: the icon bars stay in it */
 .side {
   position: relative;
-  flex: none;
+  flex: 0 1 auto;
   overflow: hidden;
   background: var(--surface);
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.side-left {
-  border-right: 1px solid var(--line);
-}
-.side-right {
-  border-left: 1px solid var(--line);
-}
-.side-fold {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
-}
-.side.folded {
-  width: 36px;
-  align-items: center;
-  padding-top: 6px;
-  gap: 10px;
-}
-.side-label {
-  writing-mode: vertical-rl;
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.03em;
 }
 
 .splitter {
@@ -509,24 +497,8 @@ h2 {
   min-height: 0;
   height: 100%;
 }
-.panel-head {
-  display: flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--line);
-  flex: none;
-}
-.side-right .panel-head {
-  padding: 0 40px 0 14px;
-}
-.panel-title {
-  font-weight: 600;
-}
-
-/* ---------- tree ---------- */
-/* the groupings: seven icons fit the narrowest panel; the tip is below them, inside the panel */
-.modes {
+/* the top: seven icons or three words fit the narrowest panel; the tip is below them, inside the panel */
+.panel-switch {
   position: relative;
   z-index: 2;
   flex: none;
@@ -536,35 +508,55 @@ h2 {
   padding: 0 6px;
   align-items: center;
 }
-.mode {
+.choice {
   position: static;
   width: 28px;
   height: 28px;
 }
-.mode .tip {
+.choice.text {
+  width: auto;
+  padding: 0 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.choice.dim .nm {
+  opacity: 0.5;
+}
+.choice.on.dim .nm {
+  opacity: 0.8;
+}
+.choice .tip {
   left: 6px;
   top: 100%;
   translate: none;
   max-width: calc(100% - 12px);
   white-space: normal;
 }
-.modes:has(.mode:hover) .mode:not(:hover) .tip {
+.panel-switch:has(.choice:hover) .choice:not(:hover) .tip {
   display: none;
 }
-.tree-search {
-  position: relative;
+.panel-search {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 0 8px 8px;
   border-bottom: 1px solid var(--line);
 }
-.tree-search > svg {
+.search-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.search-field > svg {
   position: absolute;
-  left: 16px;
+  left: 8px;
   top: 8px;
   color: var(--muted);
   pointer-events: none;
 }
-.tree-search input {
+.search-field input {
+  display: block;
   width: 100%;
   height: 30px;
   padding: 0 30px 0 28px;
@@ -573,20 +565,24 @@ h2 {
   background: var(--surface-2);
   text-overflow: ellipsis;
 }
-.tree-search input:focus {
+.search-field input:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
+.search-field:has(input:disabled) {
+  opacity: 0.45;
+}
 /* the cross of our own: the same in every browser, with a name */
-.tree-search input::-webkit-search-cancel-button {
+.search-field input::-webkit-search-cancel-button {
   display: none;
 }
-.tree-search .btn {
+.search-field .btn {
   position: absolute;
-  right: 12px;
+  right: 4px;
   top: 4px;
-  width: 22px;
 }
+
+/* ---------- tree ---------- */
 .tree {
   flex: 1 1 auto;
   min-height: 80px;
@@ -969,57 +965,11 @@ button.twisty:hover {
   min-height: 0;
   padding-bottom: 12px;
 }
-/* one element: the search in the panel's head, then the views */
-.side-right .insp-search {
-  gap: 4px;
-  padding: 0 38px 0 8px;
-  border-bottom: 0;
-}
-.insp-search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-}
-.insp-search input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-.insp-views {
-  flex: none;
-  padding: 0 8px 7px;
-  border-bottom: 1px solid var(--line);
-}
-.insp-views .segmented {
-  display: flex;
-}
-.insp-views .segmented button {
-  flex: 1 1 auto;
-  padding: 0 4px;
-  display: grid;
-  place-items: center;
-}
-.insp-views .segmented button + button {
-  border-left: 1px solid var(--line);
-}
-.insp-views .segmented button.dim > * {
-  opacity: 0.5;
-}
-.insp-views .segmented button.dim[aria-pressed="true"] > * {
-  opacity: 0.8;
-}
-.insp-views .segmented button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: -3px;
-}
 .insp-head {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 14px 10px;
+  padding: 8px 14px 7px;
   border-bottom: 1px solid var(--line);
 }
 .insp-title {
@@ -1055,12 +1005,28 @@ button.twisty:hover {
 .set summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 6px;
+  padding: 4px 10px;
   cursor: pointer;
   font-weight: 600;
   background: var(--surface-2);
-  list-style-position: inside;
+  list-style: none;
+}
+.set summary::-webkit-details-marker {
+  display: none;
+}
+.set summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 3px 0 2px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.set[open] > summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
 }
 .set-name {
   overflow: hidden;
@@ -1072,67 +1038,50 @@ button.twisty:hover {
   margin: 0;
   padding: 4px 14px 8px;
 }
-/* one element: denser, its sets open or closed */
-.inspector.one .insp-head {
-  padding: 8px 14px 7px;
-}
-.inspector.one .set > summary {
-  padding: 4px 10px;
-  gap: 6px;
-}
-.inspector.one .set > summary::before {
-  content: "";
-  flex: none;
-  width: 5px;
-  height: 5px;
-  margin: 0 3px 0 2px;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-.inspector.one .set[open] > summary::before {
-  transform: rotate(45deg) translate(-1px, -1px);
-}
-/* one element's properties: a value that does not fit beside its name goes whole on the line below it */
-.inspector.one .props {
+.set > .props {
   padding: 2px 12px 4px 26px;
 }
-.inspector.one .prop {
-  display: flex;
-  flex-wrap: wrap;
+/* the values in a column; a long text and a path (.wide) below their name */
+.prop {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr); /* a GlobalId fits */
   gap: 0 10px;
   padding: 2px 0;
+  border-bottom: 1px dashed var(--line);
   font-size: 12.5px;
   line-height: 18px;
 }
-.inspector.one .prop dt {
-  flex: 1 1 auto;
-  min-width: 44%;
-  max-width: 100%;
-  color: var(--muted);
-}
-.inspector.one .prop dd {
-  flex: 999 1 auto;
-}
-.prop {
-  display: grid;
-  grid-template-columns: minmax(90px, 44%) 1fr;
-  gap: 10px;
-  padding: 3px 0;
-  border-bottom: 1px dashed var(--line);
+.prop.wide {
+  grid-template-columns: minmax(0, 1fr);
 }
 .prop:last-child {
   border-bottom: 0;
 }
 .prop dt {
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .prop dd {
   margin: 0;
   min-width: 0;
+}
+/* a system or group under those it is in: a level's indent with a thin line, the element's own last */
+.path {
+  margin: 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+  color: var(--muted);
+}
+.path li {
+  padding-left: calc(var(--level) * 11px);
+  background:
+    repeating-linear-gradient(to right, transparent 0 3px, var(--line) 3px 4px, transparent 4px 11px) no-repeat 0 0 /
+    calc(var(--level) * 11px) 100%;
+  overflow-wrap: anywhere;
+}
+.path li:last-child {
+  color: var(--text);
+  font-weight: 600;
 }
 .val {
   overflow-wrap: anywhere;

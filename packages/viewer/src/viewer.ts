@@ -350,6 +350,14 @@ interface Glide {
 
 const GLIDE_MS = 450;
 
+/** Ease in and out, 0…1. */
+const ease = (s: number) => (s < 0.5 ? 4 * s * s * s : 1 - (-2 * s + 2) ** 3 / 2);
+
+const reducedMotion = () => !!matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** How far inside the view a point that is kept in it comes, in pixels. */
+const KEEP_PX = 60;
+
 /** How long the pointer is still before a tool is told what is under it, where the ray is tried on the tiles on disk. */
 const HOVER_REST_MS = 60;
 
@@ -441,6 +449,12 @@ export class Viewer {
   private frame = 0;
   private disposed = false;
   private resizeObserver: ResizeObserver;
+  /** The view as last laid out: its size, its middle on the page, and the window's width. */
+  private laid: { w: number; h: number; middle: number; window: number } | null = null;
+  /** How far the view's middle is to the right of the picture's, in pixels; and on its way to another. */
+  private shift = 0;
+  private slide: { t0: number; shift: [number, number] } | null = null;
+  private keep: { x: number; y: number } | null = null;
   private forceWebGL: boolean;
   /** How many times the view was drawn anew after the GPU dropped its context. */
   restored = 0;
@@ -473,8 +487,9 @@ export class Viewer {
   onRender: (() => void) | null = null;
   private debug: ViewerDebug | undefined;
   private variant: ViewerVariant;
-  /** A click on the model: the element under the pointer (or null), and whether a modifier key adds to the selection. */
-  onPick: (id: number | null, add: boolean) => void = () => {};
+  /** A click on the model: the element under the pointer (or null), whether a modifier key adds to the selection, and
+   *  where on the page it was (client coordinates). */
+  onPick: (id: number | null, add: boolean, at: { x: number; y: number }) => void = () => {};
   /** After every change of the selection. */
   onSelect: (ids: readonly number[]) => void = () => {};
   /** After every change of visibility. */
@@ -531,6 +546,7 @@ export class Viewer {
     const loop = () => {
       if (this.disposed) return;
       if (this.glide) this.glideStep();
+      if (this.slide) this.slideStep();
       // the controls move the camera as the pointer moves; here the camera follows a glide's target and a pivot's shift
       if (this.controls.update()) this.dirty = true;
       const now = performance.now();
@@ -602,6 +618,7 @@ export class Viewer {
     this.controls.connect(next.domElement);
     for (const c of this.chunks) this.restore(c);
     for (const t of this.tiles) this.reloadTile(t);
+    this.laid = null;
     this.resize();
     // its GPU objects are gone with the context; the meshes' arrays are not three's to free
     r.dispose().catch(() => {});
@@ -677,13 +694,59 @@ export class Viewer {
     this.lastCull = { px: plan.px, triangles: plan.triangles };
   }
 
+  /**
+   * The view's size from its host's. When the page around the view changed (a panel opened next to it) and not the
+   * window, the picture stays where it is on the page: the view is then a window onto it that is off its middle.
+   */
   private resize(): void {
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
+    const left = this.host.getBoundingClientRect().left;
+    const last = this.laid;
+    const now = { w, h, middle: left + w / 2, window: window.innerWidth };
+    if (last && last.w === w && last.h === h && last.middle === now.middle) return;
+    this.laid = now;
+    if (last && last.window === now.window) {
+      const d = now.middle - last.middle;
+      this.shift += d;
+      if (this.slide) for (const i of [0, 1]) this.slide.shift[i] += d;
+      const at = this.keep;
+      if (at && at.x > left + w) this.slideTo(this.shift + at.x - (left + w - Math.min(KEEP_PX, w / 2)));
+    }
+    this.keep = null;
     this.renderer.setSize(w, h, false);
+    this.lens();
+    // its new size emptied the canvas: drawn before the page is
+    if (this.initialized) this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The projection: the view's shape, and how far it is off the picture's middle. */
+  private lens(): void {
+    const { w, h } = this.laid ?? { w: 1, h: 1 };
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    if (this.shift) this.camera.setViewOffset(w, h, this.shift, 0, w, h);
+    else this.camera.clearViewOffset();
     this.changed();
+  }
+
+  /** A point of the page (client coordinates) that the next change of the view's size does not leave out of the view. */
+  keepInView(at: { x: number; y: number }): void {
+    this.keep = at;
+  }
+
+  /** The picture slides sideways (at once where the system asks for reduced motion). */
+  private slideTo(shift: number): void {
+    this.slide = { t0: performance.now(), shift: [this.shift, shift] };
+    if (reducedMotion()) this.slide.t0 -= GLIDE_MS;
+  }
+
+  private slideStep(): void {
+    const g = this.slide;
+    if (!g) return;
+    const s = Math.min((performance.now() - g.t0) / GLIDE_MS, 1);
+    this.shift = g.shift[0] + (g.shift[1] - g.shift[0]) * ease(s);
+    if (s >= 1) this.slide = null;
+    this.lens();
   }
 
   // ---------- models ----------
@@ -1439,9 +1502,13 @@ export class Viewer {
 
   /** The camera to every visible element, or to the given elements, seen from the south-east and above. */
   async fit(ids?: readonly number[]): Promise<void> {
+    this.resize(); // a panel that opened with the same click
     const f = this.framing(ids);
     if (!f) return;
     this.stopCamera();
+    this.slide = null;
+    this.shift = 0;
+    this.lens();
     this.camera.position.copy(f.center).addScaledVector(new THREE.Vector3(0.6, 0.7, 0.9).normalize(), f.dist);
     this.controls.target.copy(f.center);
     this.controls.update();
@@ -1456,6 +1523,7 @@ export class Viewer {
     const f = this.framing();
     if (!f) return;
     this.stopCamera();
+    this.slideTo(0);
     const t = this.controls.target;
     const from = new THREE.Vector3().subVectors(this.camera.position, t);
     const d0 = from.length();
@@ -1468,7 +1536,7 @@ export class Viewer {
       turn: new THREE.Quaternion().setFromUnitVectors(from, to),
       dist: [d0 || f.dist, f.dist],
     };
-    if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) this.glide.t0 -= GLIDE_MS;
+    if (reducedMotion()) this.glide.t0 -= GLIDE_MS;
     this.changed();
   }
 
@@ -1477,7 +1545,7 @@ export class Viewer {
     const g = this.glide;
     if (!g) return;
     const s = Math.min((performance.now() - g.t0) / GLIDE_MS, 1);
-    const e = s < 0.5 ? 4 * s * s * s : 1 - (-2 * s + 2) ** 3 / 2; // ease in and out
+    const e = ease(s);
     const turn = new THREE.Quaternion().slerp(g.turn, e);
     const dist = g.dist[0] * (g.dist[1] / g.dist[0]) ** e;
     this.controls.target.lerpVectors(g.target[0], g.target[1], e);
@@ -1864,7 +1932,7 @@ export class Viewer {
       const tool = this.tool;
       if (tool) return void this.hitAt(e.clientX, e.clientY).then((hit) => tool === this.tool && tool.click(hit));
       const add = e.ctrlKey || e.metaKey || e.shiftKey;
-      void this.pickAt(e.clientX, e.clientY).then((id) => this.onPick(id, add));
+      void this.pickAt(e.clientX, e.clientY).then((id) => this.onPick(id, add, { x: e.clientX, y: e.clientY }));
     });
     const over = (e: PointerEvent) => {
       const on = this.tool && !e.buttons && e.pointerType !== "touch" && onCanvas(e) && e.type === "pointermove";
@@ -1982,11 +2050,16 @@ export class Viewer {
     return best;
   }
 
-  /** Where an element is on the page (client coordinates of its box's centre), or null: for tests and tools. */
-  screenPoint(id: number): { x: number; y: number } | null {
-    const e = this.elements.get(id);
-    if (!e) return null;
-    const p = e.box.getCenter(new THREE.Vector3()).project(this.camera);
+  /** Where an element, or several, is on the page (client coordinates of their box's centre); null: not in front. */
+  screenPoint(ids: number | readonly number[]): { x: number; y: number } | null {
+    const box = new THREE.Box3();
+    for (const id of typeof ids === "number" ? [ids] : ids) {
+      const e = this.elements.get(id);
+      if (e) box.union(e.box);
+    }
+    if (box.isEmpty()) return null;
+    const p = box.getCenter(new THREE.Vector3()).project(this.camera);
+    if (p.z > 1) return null;
     const r = this.renderer.domElement.getBoundingClientRect();
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
   }

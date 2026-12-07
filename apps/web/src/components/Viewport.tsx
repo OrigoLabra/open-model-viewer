@@ -16,6 +16,10 @@ import { SectionBar } from "./SectionBar.tsx";
 const highlight3d = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--highlight-3d").trim() || "#1f6bff";
 
+/** Two presses are a double click: at most this far apart in time and place. */
+const DOUBLE_MS = 500;
+const DOUBLE_PX = 6;
+
 export function Viewport() {
   const host = useRef<HTMLDivElement>(null);
   const model = useUi((s) => s.model);
@@ -43,8 +47,21 @@ export function Viewport() {
     });
     session.attach(v);
     const unCulling = useUi.subscribe((s, prev) => s.culling !== prev.culling && v.setCulling(s.culling));
+    // the click before, if it opened the right panel: the element under the pointer may be another now, or the panel
+    const before = (e: MouseEvent) => {
+      const o = session.opener;
+      if (
+        !o ||
+        performance.now() - o.time > DOUBLE_MS ||
+        Math.hypot(e.clientX - o.at.x, e.clientY - o.at.y) > DOUBLE_PX
+      )
+        return null;
+      return o;
+    };
     const dbl = (e: MouseEvent) => {
       if (useUi.getState().tool) return; // two clicks of a tool
+      const o = before(e);
+      if (o) return session.fit([o.id]);
       if (e.target !== v.renderer.domElement) return; // the canvas (made anew if the GPU drops it), not the view cube
       void v.pickAt(e.clientX, e.clientY).then((id) => {
         const sel = useUi.getState().selection.ids;
@@ -52,7 +69,20 @@ export function Viewport() {
       });
     };
     el.addEventListener("dblclick", dbl);
+    // a double click whose second press is on the panel that came under the pointer: it is the 3D view's, not the panel's
+    const onPanel = (e: MouseEvent) => {
+      const o = before(e);
+      if (!o || e.button !== 0 || el.contains(e.target as Node)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type !== "pointerdown") return;
+      o.time = performance.now(); // its click too
+      session.fit([o.id]);
+    };
+    const presses = ["pointerdown", "mousedown", "click", "dblclick"] as const;
+    for (const type of presses) window.addEventListener(type, onPanel, true);
     return () => {
+      for (const type of presses) window.removeEventListener(type, onPanel, true);
       el.removeEventListener("dblclick", dbl);
       unCulling();
       if (session.viewer === v) session.viewer = null;

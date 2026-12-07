@@ -8,7 +8,15 @@ import { expandIndex } from "@open-model-viewer/core";
 import { describe, expect, it } from "vitest";
 import { readIndex } from "../src/reader.ts";
 
-const MODELS = ["omv-sample", "omv-index-features", "omv-index-ifc2x3", "omv-synthetic", "omv-units", "omv-units-feet"];
+const MODELS = [
+  "omv-sample",
+  "omv-index-features",
+  "omv-index-ifc2x3",
+  "omv-layers",
+  "omv-synthetic",
+  "omv-units",
+  "omv-units-feet",
+];
 const dir = new URL("../../../test-models/", import.meta.url);
 
 describe("native model index parity", () => {

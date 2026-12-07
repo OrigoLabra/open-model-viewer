@@ -13,8 +13,15 @@ use omv_native_engine::index::{IndexError, IndexStatus, build_in_thread};
 use omv_native_engine::model::Model;
 use serde_json::Value;
 
-const MODELS: &[&str] =
-    &["omv-sample", "omv-index-features", "omv-index-ifc2x3", "omv-synthetic", "omv-units", "omv-units-feet"];
+const MODELS: &[&str] = &[
+    "omv-sample",
+    "omv-index-features",
+    "omv-index-ifc2x3",
+    "omv-layers",
+    "omv-synthetic",
+    "omv-units",
+    "omv-units-feet",
+];
 
 fn models() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-models")

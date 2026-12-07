@@ -2,6 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The properties panel of one element: its views, the search, copying, and the sets open and closed, remembered from
 // element to element and over a reload. On test-models/omv-index-features.ifc: a door in a wall's opening.
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -51,7 +52,7 @@ test("three views of an element: what it is, its quantities and its properties",
   await open(page);
   await select(page, DOOR);
   // at first what it is, where it is and what it belongs to
-  await expect(view(page, "info")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "info")).toHaveAttribute("aria-checked", "true");
   await expect(insp(page).locator(":scope > .set .set-name")).toHaveText(["Basics", "Location", "Belongs to"]);
   await expect(set(page, "Location").locator("dt")).toHaveText(["Model", "Site", "Building", "Storey"]);
   await expect(set(page, "Location").locator("dd").first()).toHaveText("omv-index-features.ifc");
@@ -64,7 +65,7 @@ test("three views of an element: what it is, its quantities and its properties",
 
   // the view stays for the next element; one it has nothing for stays in its place, dimmed, and says so
   await select(page, BEAM);
-  await expect(view(page, "properties")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "properties")).toHaveAttribute("aria-checked", "true");
   await expect(view(page, "properties")).toHaveClass(/dim/);
   await expect(insp(page).getByRole("status")).toHaveText("This element has no property sets.");
   await expect(view(page, "quantities")).not.toHaveClass(/dim/);
@@ -73,12 +74,15 @@ test("three views of an element: what it is, its quantities and its properties",
   await select(page, WALL);
   await expect(insp(page).getByRole("status")).toHaveText("This element has no quantities.");
   await expect(view(page, "quantities")).toHaveClass(/dim/);
-  await expect(page.locator(".insp-views button")).toHaveCount(3);
+  await expect(page.getByTestId("views").getByRole("radio")).toHaveCount(3);
+  // pointing at it tells the same
+  await view(page, "quantities").hover();
+  await expect(view(page, "quantities").locator(".tip")).toHaveText("This element has no quantities.");
 
   // and over a reload
   await open(page, null);
   await select(page, BEAM);
-  await expect(view(page, "quantities")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "quantities")).toHaveAttribute("aria-checked", "true");
   await expect(set(page, "Quantities")).toContainText("GrossArea");
 });
 
@@ -87,7 +91,7 @@ test("a search looks in all the views; choosing a view ends it", async ({ page }
   await select(page, BEAM);
   await search(page).fill("a");
   await expect(insp(page).locator(".set-name")).toHaveText(["Basics", "Location", "Belongs to", "Quantities"]);
-  for (const v of VIEWS) await expect(view(page, v)).toHaveAttribute("aria-pressed", "false");
+  for (const v of VIEWS) await expect(view(page, v)).toHaveAttribute("aria-checked", "false");
   await view(page, "quantities").click();
   await expect(search(page)).toHaveValue("");
   await expect(insp(page).locator(".set-name")).toHaveText(["Quantities"]);
@@ -99,11 +103,11 @@ test("the views fit the narrowest panel", async ({ page }) => {
     await select(page, DOOR);
     for (const v of VIEWS) {
       expect(await view(page, v).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-      const span = view(page, v).locator("span");
+      const span = view(page, v).locator(".nm");
       expect(await span.evaluate((el) => el.getClientRects().length)).toBe(1); // on one line
     }
     // nothing wider than the panel
-    for (const part of [".insp-search", ".insp-views", ".inspector"])
+    for (const part of [".side-right .panel-search", ".side-right .panel-switch", ".inspector"])
       expect(await page.locator(part).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
@@ -145,7 +149,7 @@ test("settings saved with favourites by an earlier build", async ({ page }) => {
   const settings = { propView: "favourites", favourites: ["cls"], setsOpen: { "favourites:own:Mitat": false } };
   await open(page, { lang: "en", theme: "light", data: false, ...settings });
   await select(page, WALL);
-  await expect(view(page, "info")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "info")).toHaveAttribute("aria-checked", "true");
   await expect(insp(page)).toContainText("GlobalId");
 });
 
@@ -153,7 +157,7 @@ test("the search narrows the properties as you type, the hosts' too, and stays f
   page,
 }) => {
   await open(page);
-  await expect(search(page)).toHaveCount(0); // only for an element
+  await expect(search(page)).toBeDisabled(); // only for an element
   await select(page, DOOR);
   await search(page).fill("PAKSUUS");
   // the door has none, the wall it is in has: its closed set opens for the search
@@ -180,6 +184,13 @@ test("the search narrows the properties as you type, the hosts' too, and stays f
   await expect(search(page)).toHaveValue("");
   await expect(insp(page)).toContainText("GlobalId");
   await expect(search(page)).toBeFocused();
+
+  // the cross too
+  await search(page).fill("paksuus");
+  await page.getByTestId("prop-search-clear").click();
+  await expect(search(page)).toHaveValue("");
+  await expect(search(page)).toBeFocused();
+  await expect(page.getByTestId("prop-search-clear")).toHaveCount(0);
 });
 
 test("a search opens closed sets and leaves what is remembered as it was", async ({ page }) => {
@@ -261,14 +272,17 @@ test("from the keyboard alone: search, open a set, switch the view", async ({ pa
   await search(page).focus();
   await page.keyboard.type("paksuus");
   await expect(names(page)).toHaveText(["Paksuus"]);
-  // close all, the three views, the set
-  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+  // the cross, close all, the set
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   await expect(set(page, "Mitat").locator("summary")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(names(page)).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(names(page)).toHaveText(["Paksuus"]);
-  await page.keyboard.press("Shift+Tab");
+  // the views are one Tab stop before the search, the arrows move between them
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
+  await expect(view(page, "info")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
   await expect(view(page, "properties")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(search(page)).toHaveValue("");
@@ -276,7 +290,7 @@ test("from the keyboard alone: search, open a set, switch the view", async ({ pa
   await expect(set(page, "Muut")).toBeVisible();
 });
 
-test("rows picked with Ctrl and Shift: one element has the search, several and a table group do not", async ({
+test("rows picked with Ctrl and Shift: the search is for one element, not for several or a table group", async ({
   page,
 }) => {
   await open(page);
@@ -287,7 +301,7 @@ test("rows picked with Ctrl and Shift: one element has the search, several and a
   // Ctrl (Cmd on a Mac): two, one again, none
   await row(WALL).click({ modifiers: ["ControlOrMeta"] });
   await expect(insp(page)).toContainText("2 elements selected");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await row(DOOR).click({ modifiers: ["ControlOrMeta"] });
   await expect(search(page)).toHaveValue("paksuus");
   await expect(insp(page).locator(".insp-title").first()).toHaveText("Seinä 1");
@@ -298,9 +312,9 @@ test("rows picked with Ctrl and Shift: one element has the search, several and a
   await row(DOOR).click();
   await row(BEAM).click({ modifiers: ["Shift"] });
   await expect(insp(page)).toContainText("elements selected");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await row(DOOR).click({ modifiers: ["Shift"] });
-  await expect(search(page)).toBeVisible();
+  await expect(search(page)).toBeEnabled();
 
   // the table: a group's sums, two groups, a group and back
   await tree.getByRole("button", { name: /^1\. kerros/ }).click();
@@ -310,13 +324,13 @@ test("rows picked with Ctrl and Shift: one element has the search, several and a
   const group = (name: string) => page.getByTestId("table").locator(".tr.grp", { hasText: `Class: ${name}` });
   await group("Beams").click();
   await expect(insp(page)).toContainText("Class: Beams");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await group("Columns").click({ modifiers: ["ControlOrMeta"] });
   await expect(insp(page)).toContainText("2 elements selected");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await group("Columns").click({ modifiers: ["ControlOrMeta"] });
   await expect(insp(page)).toContainText("Class: Beams");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
 });
 
 test("identical items of a merged table row have the search", async ({ page }) => {
@@ -360,4 +374,76 @@ test("typing in the search does not hide, isolate, fold panels or clear the sele
   await expect(search(page)).not.toBeFocused();
   await page.keyboard.press("h");
   await expect(page.getByTestId("visible-count")).not.toHaveText(before as string);
+});
+
+test("what an element belongs to: each system and group, its hierarchy from the top down", async ({ page }) => {
+  // the test model's duct in two more hierarchies
+  const id = (i: number) => `2YvctVUKr0kugbFTf53Z${String(i).padStart(2, "0")}`;
+  const names = ["Codes", "Ducts and parts", "Rectangular duct", "Zones", "Zone A"];
+  const groups = names.map((name, i) => `#${9000 + i}=IFCGROUP('${id(i)}',$,'${name}',$,$);`);
+  const links = [
+    [9001, 9000],
+    [9002, 9001],
+    [160, 9002],
+    [9004, 9003],
+    [160, 9004],
+  ].map(([of, to], i) => `#${9010 + i}=IFCRELASSIGNSTOGROUP('${id(10 + i)}',$,$,$,(#${of}),$,#${to});`);
+  const text = readFileSync(MODEL, "utf8");
+  const end = text.lastIndexOf("ENDSEC;");
+  const buffer = Buffer.from(`${text.slice(0, end)}${[...groups, ...links].join("\n")}\n${text.slice(end)}`);
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("omv:settings", JSON.stringify({ lang: "en", data: false })));
+  await page.reload();
+  await page.getByTestId("file-input").setInputFiles({ name: "groups.ifc", mimeType: "text/plain", buffer });
+  await expect(page.getByTestId("status")).toContainText("14", { timeout: 30_000 });
+  await expect(page.getByTestId("progress")).toBeHidden();
+  await page.getByTestId("tree").locator('[data-key="n:52:IfcDuctSegment"] .twisty').click();
+  await page.getByTestId("tree").getByRole("button", { name: "Kanava", exact: true }).click();
+
+  const belongs = set(page, "Belongs to");
+  const path = (i: number) => belongs.locator(".path").nth(i).locator("li");
+  await expect(path(0)).toHaveText(["Kaikki", "Ilmanvaihto", "TK01 (Tulo)"]);
+  await expect(path(1)).toHaveText(["Codes", "Ducts and parts", "Rectangular duct"]);
+  await expect(path(2)).toHaveText(["Zones", "Zone A"]);
+  // each level further right, the element's own emphasised
+  const at = (i: number) =>
+    path(1)
+      .nth(i)
+      .evaluate((el) => getComputedStyle(el).paddingLeft);
+  expect([await at(0), await at(1), await at(2)]).toEqual(["0px", "11px", "22px"]);
+  await expect(path(1).last()).toHaveCSS("font-weight", "600");
+  // nothing technical
+  for (const no of ["IFC class", "IfcGroup", "NOTDEFINED", "Part of"]) await expect(belongs).not.toContainText(no);
+  // a name above finds it
+  await search(page).fill("ducts and");
+  await expect(insp(page).locator(".path")).toHaveCount(1);
+  await expect(path(0).last()).toHaveText("Rectangular duct");
+  await search(page).fill("");
+  await page.getByTestId("lang-fi").click();
+  await expect(set(page, "Mihin kuuluu").locator("dt").filter({ hasText: "Järjestelmä · Tyyppi" })).toHaveCount(1);
+});
+
+test("the values are in one column and the properties in order", async ({ page }) => {
+  for (const rightW of [220, 340]) {
+    await open(page, { lang: "fi", langSet: true, theme: "light", data: false, rightW });
+    await select(page, DOOR);
+    const x = await insp(page)
+      .locator(".prop:not(.wide) dd")
+      .evaluateAll((all) => [...new Set(all.map((el) => Math.round(el.getBoundingClientRect().x)))]);
+    expect(x).toHaveLength(1);
+    expect(await page.locator(".inspector").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await select(page, WALL);
+  await view(page, "properties").click();
+  await expect(set(page, "Mitat").locator("dt")).toHaveText([
+    "Alue",
+    "Asetus",
+    "Kerroin",
+    "Lista",
+    "Luokka",
+    "Paksuus",
+    "Pinta-ala",
+    "Taulukko",
+    "Tilavuus",
+  ]);
 });
