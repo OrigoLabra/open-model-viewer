@@ -20,6 +20,7 @@ import {
   type Dataset,
   delimited,
   EMPTY,
+  findCopies,
   type Group,
   groupableKeys,
   groupTree,
@@ -31,6 +32,7 @@ import {
   setPropCols,
   tableLines,
   tableView,
+  takeoffNotes,
   takeoffTables,
   totals,
   workbook,
@@ -71,7 +73,10 @@ export interface OracleTable {
   cases: OracleCase[];
 }
 
-export type OracleResult = Record<"elements" | "rooms", OracleTable>;
+export type OracleResult = Record<"elements" | "rooms", OracleTable> & {
+  /** What the user is told of the count: how many objects each is about. */
+  notes: Record<string, number>;
+};
 
 export interface Report {
   /** Cases run per kind ("two columns", "filtered" …), and how many of them did not agree. */
@@ -96,7 +101,13 @@ export function federate(models: { name: string; data: ModelIndexData }[]): Mode
   return new ModelIndex(mergeIndexes(models.map((m, i) => ({ data: offsetIndex(m.data, i), label: m.name }))));
 }
 
-export function compare(m: ModelIndex, names: string[], oracle: OracleResult): Report {
+/** `boxOf`: where an element is in the world, as the app's engine meshes it (null: no geometry). */
+export function compare(
+  m: ModelIndex,
+  names: string[],
+  oracle: OracleResult,
+  boxOf: (id: number) => readonly number[] | null = () => null,
+): Report {
   const report: Report = { cases: new Map(), compared: 0, differences: [], more: 0 };
   let failed = false;
   let where = "";
@@ -141,7 +152,17 @@ export function compare(m: ModelIndex, names: string[], oracle: OracleResult): R
   };
   const digestRows = (rows: readonly Row[]) => digest(rows.map((r) => r.id));
 
-  const tables = takeoffTables(m, L);
+  const copies = findCopies(m, boxOf);
+  const tables = takeoffTables(m, L, copies);
+  testCase("notes", () => {
+    where = names.join("+");
+    const ours = takeoffNotes(m, copies, tables, L).flatMap((n): [string, number][] => [
+      [n.kind, n.count],
+      ...(n.differ ? ([[`${n.kind} differ`, n.differ]] as [string, number][]) : []),
+    ]);
+    for (const [k, n] of ours) same(k, n, oracle.notes[k]);
+    for (const k of Object.keys(oracle.notes)) if (!ours.some((x) => x[0] === k)) differ(k, undefined, oracle.notes[k]);
+  });
   for (const id of ["elements", "rooms"] as const) {
     const ds = tables.find((d) => d.id === id) as Dataset;
     const want = oracle[id];

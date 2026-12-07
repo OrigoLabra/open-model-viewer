@@ -16,6 +16,8 @@ tai summa, joka ei täsmää, kaataa testin.
 - **Mitään ei jää pois**: rivit ovat täsmälleen STEP-tekstin rakennusosat, myös ne, joita malli ei sijoita mihinkään.
   Ne haetaan säännöllisellä lausekkeella ja IfcOpenShellin luokkaluettelolla, joten lukijalta tai sen luokkatauluilta ei
   kysytä, mitä tiedostosta pitäisi löytyä.
+- **Mitään ei lasketa kahdesti**: sama osa kahdessa mallissa tai kahdesti samassa on yksi rivi; kahteen kertaan avatun
+  mallin summat ovat yhden mallin summat. Osat, joilla on yhteistä vain GUID, jäävät kaikki.
 - **Summat mallin omia lukuja vasten**: pituus, pinta-ala, tilavuus ja määrä kerroksittain, järjestelmätyypeittäin ja
   yhteensä sekä tilojen lattiapinta-ala, piiri ja seinät vastaavat lukuja, joilla synteettinen malli kirjoitettiin.
   Pituudet ovat tiedostossa millimetreinä, joten myös yksikkömuunnos tarkistetaan.
@@ -72,6 +74,9 @@ mitään itse malleista. Julkaisu estyy, jos laskenta on muuttunut sen jälkeen.
 - **Jokainen rakennusosa on rivi**, tasan kerran: kaikki `IfcElement`-lajit paitsi aukot ja muut piirteet sekä
   virtuaaliset osat. Osa, jota malli ei sijoita mihinkään kerrokseen, on ryhmässä ilman kerrosta, ja rakennepuussa
   projektin alla. Toiseen osaan liitetty osa (`IfcRelNests`) tai kokoonpanon osa on saman kerroksen osa kuin se.
+- **Sama osa lasketaan kerran**, myös kun se on usean mallin osa: sama GUID, luokka ja paikka
+  ([miten](./takeoff.md#osat-jotka-ovat-malleissa-useaan-kertaan)). Paikka on osan muotoa ympäröivä laatikko. Osa, jolla
+  ei ole muotoa ja jonka osillakaan ei ole, lasketaan joka kerta, ja siitä kerrotaan.
 - **Kokonaisuus ja sen osat ovat kaikki rivejä.** Jos malli antaa määrät molemmille (lasiseinälle ja sen paneeleille),
   yhteensä-rivillä ovat molemmat.
 - **Muissa malleissa voi olla jotain, mitä näissä ei ole.** Vertailu todistaa ne mallit, joilla se on ajettu, ja ne

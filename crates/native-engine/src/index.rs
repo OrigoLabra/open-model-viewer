@@ -49,8 +49,8 @@ use crate::model::Model;
 /// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
 ///    not guessed; masses in kg.
 /// 6: units: any SI or derived unit a property or quantity states as its own (flow, power, pressure …).
-/// 9: every building element, also one the model places nowhere; nested elements under what they are nested in.
-pub const INDEX_FORMAT_VERSION: u32 = 9;
+/// 12: every building element, also one the model places nowhere; nested elements under what they are nested in.
+pub const INDEX_FORMAT_VERSION: u32 = 12;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.

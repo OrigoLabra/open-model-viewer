@@ -15,6 +15,8 @@ and the hand-written test model in `test-models/`:
 - **Nothing left out**: the rows are exactly the building elements of the STEP text, also those the model places
   nowhere. They are found with a regular expression and IfcOpenShell's list of classes, so neither the reader nor its
   class tables are asked what there is to find.
+- **Nothing counted twice**: the same part in two models, or twice in one, is one row; the same model opened twice has
+  the sums of one. Parts with only their GUID in common all stay.
 - **Sums against the model's own figures**: length, area, volume and count per storey, per system type and in total,
   and the rooms' floor area, perimeter and walls, equal what the synthetic model was written with. Lengths are in
   millimetres in the file, so the unit conversion is checked too.
@@ -69,6 +71,9 @@ is refused when the calculation has changed since.
 - **Every building element is a row**, once: any kind of `IfcElement`, except openings and other features, and virtual
   elements. One the model places in no storey is in the group without a storey, and in the structure tree under the
   project. A part that is nested in an element (`IfcRelNests`) or assembled into one is in that element's storey.
+- **The same part is counted once**, also when several models have it: the same GUID, class and place
+  ([how](./takeoff.md#parts-that-are-in-the-models-more-than-once)). The place is the box around the part's shape; a
+  part without a shape, whose parts have none either, is counted every time, and you are told.
 - **A whole and its parts are all rows.** If a model gives quantities to both (a curtain wall and its panels), the total
   has both.
 - **Other models can have something these do not.** The comparison proves the models it was run on, and every case the

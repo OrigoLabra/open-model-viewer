@@ -12,8 +12,16 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expandIndex, type ModelIndexData, SPATIAL } from "../../packages/core/src/index.ts";
+import {
+  expandIndex,
+  expressIdOf,
+  type ModelIndexData,
+  SPATIAL,
+  slotOf,
+  type TreeNode,
+} from "../../packages/core/src/index.ts";
 import { readIndex } from "../../packages/engine-ifclite/src/reader.ts";
+import { type Box, Boxes } from "../../packages/engine-ifclite/test/boxes.ts";
 import { LABELS } from "../../packages/takeoff/src/index.ts";
 import { attest, sourcesHash } from "./attestation.ts";
 import { compare, federate, type OracleResult, type Report } from "./compare.ts";
@@ -58,6 +66,36 @@ function desktopIndex(m: LocalModel, out: string): ModelIndexData {
   return expandIndex(JSON.parse(readFileSync(file, "utf8")));
 }
 
+/** The boxes of the elements whose GlobalId more than one in these models has, and of what is under them: model → express
+ *  id → box. Of models without such elements nothing is meshed. */
+async function boxesOf(
+  models: LocalModel[],
+  index: Map<string, ModelIndexData>,
+): Promise<Map<string, Map<number, Box>>> {
+  const guidOf = (e: ModelIndexData["elements"][number]) => e.attrs.find((a) => a.name === "GlobalId")?.value;
+  const times = new Map<unknown, number>();
+  for (const d of index.values())
+    for (const e of d.elements) {
+      const g = guidOf(e);
+      if (g && (!SPATIAL.has(e.cls) || e.cls === "IfcSpace")) times.set(g, (times.get(g) ?? 0) + 1);
+    }
+  const boxes = new Boxes();
+  const out = new Map<string, Map<number, Box>>();
+  for (const m of models) {
+    const d = index.get(m.name) as ModelIndexData;
+    const wanted = new Set(d.elements.filter((e) => (times.get(guidOf(e)) ?? 0) > 1).map((e) => e.id));
+    if (!wanted.size) continue;
+    const walk = (n: TreeNode, within: boolean) => {
+      const is = within || wanted.has(n.id);
+      if (is) wanted.add(n.id);
+      for (const c of n.children) walk(c, is);
+    };
+    walk(d.tree, false);
+    out.set(m.name, await boxes.of(new Uint8Array(readFileSync(m.path)), (id) => wanted.has(id)));
+  }
+  return out;
+}
+
 interface Result {
   set: string;
   reader: Reader;
@@ -82,13 +120,15 @@ async function run(models: LocalModel[], sets: string[][], out: string): Promise
   });
   const index = new Map<string, Record<Reader, ModelIndexData>>();
   for (const m of models) index.set(m.name, { web: await webIndex(m), desktop: desktopIndex(m, out) });
+  const boxes = await boxesOf(models, new Map([...index].map(([name, d]) => [name, d.web])));
   const results: Result[] = [];
   sets.forEach((names, i) => {
     const file = join(out, `expected-${i}.json`);
     const expected = JSON.parse(readFileSync(file, "utf8")) as OracleResult;
     for (const reader of READERS) {
       const parts = names.map((name) => ({ name, data: (index.get(name) as Record<Reader, ModelIndexData>)[reader] }));
-      const report = compare(federate(parts), names, expected);
+      const boxOf = (id: number) => boxes.get(names[slotOf(id)])?.get(expressIdOf(id)) ?? null;
+      const report = compare(federate(parts), names, expected, boxOf);
       results.push({ set: names.join(" + "), reader, report });
       console.log(
         `  ${total(report).failed || report.differences.length ? "FAIL" : "ok  "} ${names.join(" + ")} (${reader})`,
@@ -183,6 +223,14 @@ const self = faults(
   sample.name,
   JSON.parse(readFileSync(join(pubOut, `expected-${at}.json`), "utf8")),
 );
+// copies are found by where they are: without the boxes the beam that is in the model twice is two rows
+const twice = publicModels.find((m) => m.name === "omv-copies-a");
+if (twice) {
+  const i = subsets(publicModels.map((m) => m.name)).findIndex((s) => s.length === 1 && s[0] === twice.name);
+  const expected = JSON.parse(readFileSync(join(pubOut, `expected-${i}.json`), "utf8")) as OracleResult;
+  const r = compare(federate([{ name: twice.name, data: await webIndex(twice) }]), [twice.name], expected);
+  self.push({ fault: "one part counted twice", noticed: r.differences.length > 0 });
+}
 for (const f of self) console.log(`  ${f.noticed ? "ok  " : "FAIL"} ${f.fault}`);
 rmSync(pubOut, { recursive: true, force: true });
 

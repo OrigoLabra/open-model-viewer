@@ -16,6 +16,18 @@ hiottavaa: tarkista luvut mallista ennen kuin luotat niihin.
 
 Sarakkeet, joilla ei ole mallissa arvoja, jätetään pois: talotekniikkamallissa ei ole aloja eikä arkkitehtimallissa järjestelmiä.
 
+## Osat, jotka ovat malleissa useaan kertaan
+
+Kahdessa mallissa on usein sama osa: sama seinä arkkitehdin ja rakennesuunnittelijan mallissa. Osa, jolla on sama GUID,
+sama luokka ja sama paikka (millimetrin tarkkuudella), on **yksi rivi ja lasketaan kerran**; rivillä on ensin avatun
+mallin luvut. Osat, joilla on sama GUID eri paikoissa, lasketaan kaikki, ja samoin ne, joiden paikkaa ei tiedetä:
+mieluummin osa liikaa ja siitä huomio kuin osa liian vähän.
+
+Kun laskennasta on kerrottavaa, data-alueen yläreunassa on varoitusnappi, jossa on luku. Siitä avautuu luettelo: montako
+osaa laskettiin kerran (ja eroavatko niiden luvut mallien välillä), montako osaa laskettiin, vaikka niillä on sama GUID,
+ja monellako kokonaisuudella on luku summassa osiensa lisäksi. **Näytä** valitsee kyseiset osat. Kun avaat tai suljet
+mallin, kaikki lasketaan uudestaan.
+
 ## Kaikki, näkyvät tai valitut
 
 Data-alueen yläreunan kytkin valitsee, mistä osista taulukot tehdään:

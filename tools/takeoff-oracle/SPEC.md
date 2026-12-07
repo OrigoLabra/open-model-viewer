@@ -4,7 +4,7 @@ The rules both sides implement: the app (`packages/core`, `packages/engine-ifcli
 `crates/native-engine`) and, independently, the oracle (`oracle.py`, on IfcOpenShell). Written from IFC and the user
 guide, not from the code. Where the two disagree, this file decides; a rule is changed here first.
 
-We report what the model says. Nothing is measured from geometry, nothing is estimated, and a wrong value in the model
+We report what the model says. No figure is measured from geometry, nothing is estimated, and a wrong value in the model
 stays wrong.
 
 ## 1. Rows
@@ -12,6 +12,7 @@ stays wrong.
 1. A *building element* is an `IfcElement` of any kind, except `IfcFeatureElement` (openings and the like, which are
    holes or bumps of an element) and `IfcVirtualElement` (a boundary, nothing built). **Every building element and every
    `IfcSpace` in the file is a row, exactly once**, wherever the model places it and also when it places it nowhere.
+   (The same part more than once is one row: 7.)
 2. An object has one parent: the first of
    - the whole it is a part of (`IfcRelAggregates`),
    - the spatial element that contains it (`IfcRelContainedInSpatialStructure`),
@@ -28,9 +29,26 @@ stays wrong.
 4. **Elements** table: every object of the structure that is not spatial (`IfcProject`, and every kind of
    `IfcSpatialElement` / `IfcSpatialStructureElement`). One row each. A whole and its parts are all rows.
 5. **Rooms** table: every `IfcSpace` of the structure. One row each.
-6. Several models open together: the rows of each, one after another. Nothing is matched between models: an object
-   with the same GlobalId in two models is two rows, storeys with the same name are one group and storeys with
-   different names (the spelling counts: `Level 1`, `LEVEL 1`) are two.
+6. Several models open together: the rows of each, one after another. Storeys with the same name are one group and
+   storeys with different names (the spelling counts: `Level 1`, `LEVEL 1`) are two.
+7. *Copies.* Objects of the open models that have the same GlobalId, the same class and the same place are one part,
+   in one model or in several: **one row, counted once**. The row is the first one's, of the model opened first and in
+   it of the smallest STEP id; its cells, storey and figures are that one's alone.
+   - Its place is the box around its geometry in the world's axes. Places are the same when each of the box's six sides
+     is within a millimetre. Of an object without geometry the place is the box around everything under it in the
+     structure (a stair of flights); where that has no geometry either, the place is not known.
+   - Not known to be the same part is not the same part. With the GlobalId alone in common (another place, another
+     class, a place not known) each is a row, and nothing is left out.
+   - Closing or opening a model counts again: the copy is the row once the first one's model is closed.
+
+   (Where geometry is used, it is only to tell whether two objects are one: no figure comes from it.)
+8. *Notes.* The user is told, each with the number of objects it is about:
+   - copies: how many parts are counted once, those with a copy in another model and those only within one, and of how
+     many the figures differ: the table's own figures, or a figure in a quantity set;
+   - rows that share their GlobalId with another row: in different places (the same class, every place known), or not
+     sure;
+   - wholes: rows with a figure in a summed column of the table where a part of theirs (`IfcRelAggregates`, to any
+     depth) has one too. Both are in the sum.
 
 ## 2. Figures and units
 

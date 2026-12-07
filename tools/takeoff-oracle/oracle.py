@@ -21,6 +21,7 @@ from decimal import ROUND_HALF_UP, Context, Decimal
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.geom
 import ifcopenshell.ifcopenshell_wrapper as wrapper
 
 CTX = Context(prec=60)
@@ -212,6 +213,7 @@ class Model:
         self._structure()
         self.set_cache = {}
         self.own_cache = {}
+        self.place_cache = {}
 
     # ------------------------------------------------------------ figures
 
@@ -326,7 +328,7 @@ class Model:
                 top = [x for x in chain if building(x) or x.is_a("IfcSpatialStructureElement")][-1]
                 parent[top.id()] = self.project
         self.parent = parent
-        children = defaultdict(list)
+        self.children = children = defaultdict(list)
         for o, p in parent.items():
             children[p.id()].append(f.by_id(o))
         self.structure, seen, stack = [], set(), [self.project]
@@ -740,19 +742,42 @@ class Model:
             "volume": q(["NetVolume", "GrossVolume", "Tilavuus"], "m³"),
         }
 
-    def wholes_and_parts(self):
-        """How many parts have a figure in a column where a whole above them has one too (§1.4 counts both)."""
-        n = 0
-        for o in self.elements:
-            row = self.rows_cache[o.id()]
-            p = self.parent.get(o.id())
-            while p is not None:
-                w = self.rows_cache.get(p.id())
-                if w and any(row[c] is not None and w[c] is not None for c in ("length", "area", "volume")):
-                    n += 1
-                    break
-                p = self.parent.get(p.id())
-        return n
+    # ------------------------------------------------------------ where it is (§1.7)
+
+    def place(self, o):
+        """The box around the object's geometry, else around everything under it; None: there is no geometry."""
+        if o.id() not in self.place_cache:
+            own = self._box(o)
+            self.place_cache[o.id()] = own or around(self._under(o, {o.id()}))
+        return self.place_cache[o.id()]
+
+    def _under(self, o, seen):
+        for c in self.children[o.id()]:
+            if c.id() not in seen:
+                seen.add(c.id())
+                yield self._box(c)
+                yield from self._under(c, seen)
+
+    def _box(self, o):
+        if not getattr(o, "Representation", None):
+            return None
+        settings = ifcopenshell.geom.settings()
+        settings.set("use-world-coords", True)
+        try:
+            v = ifcopenshell.geom.create_shape(settings, o).geometry.verts
+        except RuntimeError:
+            return None
+        return [f(v[k::3]) for f in (min, max) for k in range(3)] if v else None
+
+    def figures(self, o, row, table):
+        """Its figures: the table's own, and those of its quantity sets and its type's."""
+        out = {k: row[k] for k, d in COLS[table] if d is not None and row[k] is not None}
+        for scope, name, kind, source, ps in self.sets(o):
+            if scope == "" and kind == "qto" and source != "group":
+                for p, (v, u) in ps.items():
+                    if isinstance(v, Decimal):
+                        out[(name, source, p, u)] = v
+        return out
 
     def table(self, table, classes):
         """[(identity, own columns, {(scope, set, property): [(value, unit, kind, source), ..]})]"""
@@ -791,10 +816,79 @@ DIGITS = {"m": 3, "m²": 2, "m³": 3, "pcs": 0}
 EMPTY = None
 
 
+def row_id(r):
+    """A row's STEP id."""
+    return int(r[0].rsplit("/", 1)[1])
+
+
+def around(boxes):
+    """The box around boxes."""
+    some = [b for b in boxes if b]
+    return [f(b[k] for b in some) for f, ks in ((min, (0, 1, 2)), (max, (3, 4, 5))) for k in ks] if some else None
+
+
+def together(models):
+    """The models open together (SPEC 1.7, 1.8): the rows that are copies of another one, and what the user is told."""
+    every = defaultdict(list)
+    for i, m in enumerate(models):
+        for table in COLS:
+            for o in m.elements if table == "elements" else m.rooms:
+                if o.GlobalId:
+                    every[o.GlobalId].append((i, o.id(), o, table))
+    copy_of, once = {}, defaultdict(list)
+    notes = Counter()
+    for same in every.values():
+        if len(same) < 2:
+            continue
+        firsts = []
+        for x in sorted(same, key=lambda x: x[:2]):
+            i, n, o, _ = x
+            at = models[i].place(o)
+            for f, place in firsts:
+                if at and place and f[2].is_a() == o.is_a() and all(abs(a - b) < 0.001001 for a, b in zip(at, place)):
+                    copy_of[(i, n)] = f[:2]
+                    once[f].append(x)
+                    break
+            else:
+                firsts.append((x, at))
+        if len(firsts) > 1:
+            sure = all(place for _, place in firsts) and len({f[2].is_a() for f, _ in firsts}) == 1
+            notes["apart" if sure else "unsure"] += len(firsts)
+
+    def row(i, n):
+        return models[i].rows_cache[n]
+
+    for first, others in once.items():
+        kind = "models" if any(x[0] != first[0] for x in others) else "model"
+        notes[kind] += 1
+        a, *rest = [models[i].figures(o, row(i, n), table) for i, n, o, table in (first, *others)]
+        agree = lambda b: a.keys() == b.keys() and all(abs(a[k] - b[k]) <= abs(a[k]) * Decimal("1e-9") for k in a)  # noqa: E731
+        notes[f"{kind} differ"] += not all(map(agree, rest))
+    wholes = set()
+    for i, m in enumerate(models):
+        for table, cols in (("elements", ("length", "area", "volume")), ("rooms", ("floor", "walls", "perimeter"))):
+            rows = {o.id() for o in (m.elements if table == "elements" else m.rooms)}
+            for n in rows:
+                if (i, n) in copy_of:
+                    continue
+                todo, seen = [n], {n}
+                while todo:
+                    for kind, p in m.hosts_of.get(todo.pop(), ()):
+                        if kind != 3 or p in seen:
+                            continue
+                        seen.add(p)
+                        todo.append(p)
+                        w = copy_of.get((i, p), (i, p))
+                        if p in rows and w != (i, n) and any(row(i, n)[c] is not None and row(*w)[c] is not None for c in cols):  # fmt: skip
+                            wholes.add(w)
+    notes["wholes"] = len(wholes)
+    return copy_of, {k: n for k, n in notes.items() if n}
+
+
 class Table:
-    def __init__(self, models, table, classes):
+    def __init__(self, models, table, classes, copies):
         self.table = table
-        data = [r for m in models for r in m.tables[table]]
+        data = [r for i, m in enumerate(models) for r in m.tables[table] if (i, row_id(r)) not in copies]
         self.ids = [d[0] for d in data]
         self.hash = [int.from_bytes(hashlib.sha256(i.encode()).digest()[:16], "big") for i in self.ids]
         self.col = {}
@@ -1047,13 +1141,15 @@ def main():
     for name, path in job["models"].items():
         m = models[name] = Model(name, path)
         m.tables = {t: m.table(t, job["classes"]) for t in COLS}
-        m.rows_cache = {int(i.rsplit("/", 1)[1]): row for i, row, _ in m.tables["elements"]}
-        print(f"oracle: {name}: {len(m.elements)} elements, {len(m.rooms)} rooms, "
-              f"{m.wholes_and_parts()} parts with a figure their whole has too", flush=True)  # fmt: skip
+        m.rows_cache = {row_id(r): r[1] for t in COLS for r in m.tables[t]}
+        print(f"oracle: {name}: {len(m.elements)} elements, {len(m.rooms)} rooms", flush=True)
     for i, names in enumerate(job["sets"]):
-        result = {}
+        open_models = [models[n] for n in names]
+        copies, notes = together(open_models)
+        print(f"oracle: {'+'.join(names)}: {notes}", flush=True)
+        result = {"notes": notes}
         for t in COLS:
-            tab = Table([models[n] for n in names], t, job["classes"])
+            tab = Table(open_models, t, job["classes"], copies)
             # JSON keys: a property column is [scope, set, property]
             result[t] = {
                 "ids": tab.ids,

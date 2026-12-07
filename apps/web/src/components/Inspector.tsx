@@ -35,7 +35,8 @@ export function Inspector() {
   if (!model || !session.index) body = <p className="hint">{t("inspector.noModel")}</p>;
   else if (sel.group && session.groups.get(sel.group)) body = <GroupView path={sel.group} />;
   else if (sel.ids.length === 1 || (sel.alike && sel.ids.length)) {
-    body = <ElementView id={sel.ids[0]} alike={sel.ids.length} />;
+    // (of copies of one part, the one that is counted)
+    body = <ElementView id={sel.ids[0]} alike={sel.ids.filter((id) => !session.copies.counted.has(id)).length} />;
     one = true;
   } else if (sel.ids.length) body = <ManyView ids={sel.ids} title={sel.title ?? t("common.selection")} />;
   else body = <p className="hint">{t("inspector.empty")}</p>;

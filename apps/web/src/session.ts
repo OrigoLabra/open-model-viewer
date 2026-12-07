@@ -20,19 +20,24 @@ import {
   activeFilters,
   type CatalogSet,
   type ColFilter,
+  type Copies,
   catalogOf,
   type Dataset,
   type Filters,
   filterRows,
+  findCopies,
   GROUP_SORT,
   type Group,
   groupableKeys,
   groupingAfter,
   LABELS,
+  NO_COPIES,
+  type Note,
   type Row,
   setPropCols,
   tableView,
   takeoffElements,
+  takeoffNotes,
   takeoffTables,
   viewOf,
   withFilter,
@@ -89,7 +94,11 @@ class Session {
   viewer: Viewer | null = null;
   index: ModelIndex | null = null;
   datasets: Dataset[] = [];
-  /** The models' elements (not their spatial containers), in the models' order. */
+  /** Parts that are in the open models more than once and counted once. */
+  copies: Copies = NO_COPIES;
+  /** What to tell of how the models' parts were counted. */
+  notes: Note[] = [];
+  /** The tables' elements: the models' (not their spatial containers), copies left out, in the models' order. */
   elementIds: number[] = [];
   /** Class → its elements (spatial containers included). */
   byClass = new Map<string, number[]>();
@@ -462,6 +471,8 @@ class Session {
     if (!ms.length) {
       this.index = null;
       this.datasets = [];
+      this.copies = NO_COPIES;
+      this.notes = [];
       this.elementIds = [];
       this.byClass = new Map();
       this.storeys = [];
@@ -475,7 +486,8 @@ class Session {
     this.index = index;
     this.fileName = ms.map((m) => m.name.replace(/\.ifc$/i, "")).join("+");
     this.byClass = new Map(index.classes());
-    this.elementIds = takeoffElements(index);
+    this.copies = findCopies(index, (id) => this.viewer?.boxOf(id) ?? null);
+    this.elementIds = takeoffElements(index, this.copies);
     // what the tree by storey lists, and everything else in the view (it has a storey or it has none)
     this.storeys = byStorey(index, new Set([...treeElements(index, true), ...(this.viewer?.ids() ?? [])]));
     const shown = ui().storeys;
@@ -503,7 +515,8 @@ class Session {
     const m = this.index;
     if (!m) return;
     const L = LABELS[ui().lang];
-    this.datasets = takeoffTables(m, L, this.elementIds);
+    this.datasets = takeoffTables(m, L, this.copies, this.elementIds);
+    this.notes = takeoffNotes(m, this.copies, this.datasets, L);
     this.catalogs.clear();
     setUi({ dataVersion: ui().dataVersion + 1 });
   }
@@ -837,13 +850,20 @@ class Session {
     const c = this.rowsCache.get(d);
     if (c?.at === at) return c.rows;
     const ids = scope === "visible" ? this.visibleIds() : new Set(scopeIds);
-    let rows: readonly Row[] = d.rows.filter((r) => ids.has(r.id));
+    const { of } = this.copies;
+    let rows: readonly Row[] = d.rows.filter((r) => ids.has(r.id) || of.get(r.id)?.some((id) => ids.has(id)));
     if (rows.length === d.rows.length) rows = d.rows;
     else if (c?.rows.length === rows.length && c.rows.every((r, i) => r === rows[i])) rows = c.rows;
     this.rowsCache.set(d, { at, rows });
     return rows;
   }
   private rowsCache = new WeakMap<Dataset, { at: number | readonly number[]; rows: readonly Row[] }>();
+
+  /** Elements of the tables' rows in the models: with them the copies they were counted once for. */
+  withCopies(ids: readonly number[]): readonly number[] {
+    const { of } = this.copies;
+    return of.size ? ids.flatMap((id) => [id, ...(of.get(id) ?? [])]) : ids;
+  }
 
   /** The elements visible in the 3D view (see-through ones are), and the wholes without geometry of their own that a
    *  visible part belongs to: a stair is seen as its flights. */
@@ -898,13 +918,12 @@ class Session {
     return filterRows(this.rowsOf(d), d.cols, ui().filters[d.id], key);
   }
 
-  /** How many of these elements are visible in the 3D view (of those that have geometry). */
+  /** How many of these rows' elements are visible in the 3D view (of those that have geometry). */
   visibleOf(ids: readonly number[]): number {
     const v = this.viewer;
     if (!v) return 0;
-    let n = 0;
-    for (const id of ids) if (v.has(id) && v.isVisible(id)) n++;
-    return n;
+    const seen = (id: number) => v.has(id) && v.isVisible(id);
+    return ids.filter((id) => seen(id) || this.copies.of.get(id)?.some(seen)).length;
   }
 
   /** The table as shown: the chosen columns in their order (grouped columns always), the rows of the elements it is made
