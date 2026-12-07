@@ -115,6 +115,8 @@ pub(crate) struct Index {
     pub(crate) spans: Arc<EntityIndex>,
     /// Ids of [`INDEXED_TYPES`] records by (upper-case) type, in file order.
     pub(crate) by_type: HashMap<&'static str, Vec<u32>>,
+    /// Ids of the building elements and the spatial structure ([`crate::index::placed`]), ascending.
+    pub(crate) placed: Vec<u32>,
     /// spatial or element parent → aggregated parts and contained elements, in file order
     children: HashMap<u32, Vec<u32>>,
     project: Option<u32>,
@@ -223,6 +225,8 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
     let mut storeys = Vec::new();
     let mut project = None;
     let mut by_type: HashMap<&'static str, Vec<u32>> = HashMap::new();
+    let mut placed = Vec::new();
+    let mut placed_types: HashMap<&str, bool> = HashMap::new();
     let mut shapes: Vec<(u32, usize, usize)> = Vec::new();
     let mut scanner = EntityScanner::new(bytes);
     while let Some((id, kw, start, end)) = scanner.next_entity() {
@@ -236,6 +240,9 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
         if let Some(t) = INDEXED_TYPES.iter().find(|t| t.eq_ignore_ascii_case(kw)) {
             by_type.entry(t).or_default().push(id);
         }
+        if *placed_types.entry(kw).or_insert_with(|| crate::index::placed(kw)) {
+            placed.push(id);
+        }
         match kw {
             "IFCRELAGGREGATES" | "IFCRELNESTS" | "IFCRELCONTAINEDINSPATIALSTRUCTURE" => rels.push((id, kw, start, end)),
             "IFCBUILDINGSTOREY" => storeys.push(id),
@@ -243,6 +250,8 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
             _ => {}
         }
     }
+    placed.sort_unstable();
+    placed.dedup();
     if LAYERS.iter().any(|t| by_type.contains_key(t)) {
         spans.extend(shapes.into_iter().map(|(id, start, end)| (id, (start, end))));
     }
@@ -267,5 +276,5 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
             }
         }
     }
-    Ok(Index { spans, by_type, children, project, storeys, length_scale })
+    Ok(Index { spans, by_type, placed, children, project, storeys, length_scale })
 }
