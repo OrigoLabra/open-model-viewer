@@ -1,0 +1,83 @@
+ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');
+FILE_NAME('omv-unplaced.ifc','2026-12-07T00:00:00',('open-model-viewer'),('open-model-viewer'),'hand-written','','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('2YvctVUKr0kugbFTf53R00',$,'Unplaced',$,$,$,$,$,#10);
+#10=IFCUNITASSIGNMENT((#11,#12,#13));
+#11=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#12=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
+#13=IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.);
+#30=IFCSITE('2YvctVUKr0kugbFTf53R01',$,'Tontti',$,$,$,$,$,.ELEMENT.,$,$,$,$,$);
+#40=IFCBUILDING('2YvctVUKr0kugbFTf53R02',$,'Talo',$,$,$,$,$,.ELEMENT.,$,$,$);
+#50=IFCBUILDINGSTOREY('2YvctVUKr0kugbFTf53R03',$,'Kerros 1',$,$,$,$,$,.ELEMENT.,0.);
+#52=IFCBUILDINGSTOREY('2YvctVUKr0kugbFTf53R04',$,'Kerros 2',$,$,$,$,$,.ELEMENT.,3000.);
+#60=IFCSPACE('2YvctVUKr0kugbFTf53R05',$,'Huone 1',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);
+#70=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R06',$,$,$,#1,(#30));
+#71=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R07',$,$,$,#30,(#40));
+#72=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R08',$,$,$,#40,(#50,#52));
+#73=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R09',$,$,$,#50,(#60));
+#74=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53R0A',$,$,$,(#100,#113,#190),#50);
+#75=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53R0B',$,$,$,(#101,#142),#52);
+/* placed */
+#100=IFCWALL('2YvctVUKr0kugbFTf53R0C',$,'Seina',$,$,$,$,$,.SOLIDWALL.);
+#101=IFCSANITARYTERMINAL('2YvctVUKr0kugbFTf53R0D',$,'Allas',$,$,$,$,$,.WASHHANDBASIN.);
+/* nested: the storey of what it is nested in (110, and 111 in it), its own where it has one (113); a port is no element */
+#110=IFCVALVE('2YvctVUKr0kugbFTf53R0E',$,'Hana',$,$,$,$,$,.FAUCET.);
+#111=IFCSENSOR('2YvctVUKr0kugbFTf53R0F',$,'Anturi',$,$,$,$,$,.FLOWSENSOR.);
+#112=IFCDISTRIBUTIONPORT('2YvctVUKr0kugbFTf53R0G',$,'Portti',$,$,$,$,.SINK.,.PIPE.,$);
+#113=IFCVALVE('2YvctVUKr0kugbFTf53R0H',$,'Sulku',$,$,$,$,$,.ISOLATING.);
+#114=IFCRELNESTS('2YvctVUKr0kugbFTf53R0I',$,$,$,#101,(#112,#110,#113));
+#115=IFCRELNESTS('2YvctVUKr0kugbFTf53R0J',$,$,$,#110,(#111));
+/* in nothing (120), and nested in that (121) */
+#120=IFCPIPESEGMENT('2YvctVUKr0kugbFTf53R0K',$,'Irrallinen',$,$,$,$,$,.RIGIDSEGMENT.);
+#121=IFCPIPEFITTING('2YvctVUKr0kugbFTf53R0L',$,'Irrallisen osa',$,$,$,$,$,.CONNECTOR.);
+#122=IFCRELNESTS('2YvctVUKr0kugbFTf53R0M',$,$,$,#120,(#121));
+/* only referenced, in a system, in an opening, on a wall: no storey; the opening is no element */
+#130=IFCCOLUMN('2YvctVUKr0kugbFTf53R0N',$,'Pilari',$,$,$,$,$,.COLUMN.);
+#131=IFCDUCTSEGMENT('2YvctVUKr0kugbFTf53R0O',$,'Kanava',$,$,$,$,$,.RIGIDSEGMENT.);
+#132=IFCOPENINGELEMENT('2YvctVUKr0kugbFTf53R0P',$,'Aukko',$,$,$,$,$,.OPENING.);
+#133=IFCDOOR('2YvctVUKr0kugbFTf53R0Q',$,'Ovi',$,$,$,$,$,2100.,900.,.DOOR.,$,$);
+#134=IFCCOVERING('2YvctVUKr0kugbFTf53R0R',$,'Rappaus',$,$,$,$,$,.CLADDING.);
+#135=IFCSYSTEM('2YvctVUKr0kugbFTf53R0S',$,'Tuloilma',$,$);
+#136=IFCRELREFERENCEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53R0T',$,$,$,(#130),#50);
+#137=IFCRELASSIGNSTOGROUP('2YvctVUKr0kugbFTf53R0U',$,$,$,(#131),$,#135);
+#138=IFCRELVOIDSELEMENT('2YvctVUKr0kugbFTf53R0V',$,$,$,#100,#132);
+#139=IFCRELFILLSELEMENT('2YvctVUKr0kugbFTf53R0W',$,$,$,#132,#133);
+#230=IFCRELCOVERSBLDGELEMENTS('2YvctVUKr0kugbFTf53R0X',$,$,$,#100,(#134));
+/* an assembly in nothing, with its parts: 142 is also in a storey */
+#140=IFCELEMENTASSEMBLY('2YvctVUKr0kugbFTf53R0Y',$,'Ristikko',$,$,$,$,$,.FACTORY.,.TRUSS.);
+#141=IFCMEMBER('2YvctVUKr0kugbFTf53R0Z',$,'Paarre',$,$,$,$,$,.CHORD.);
+#142=IFCMEMBER('2YvctVUKr0kugbFTf53R10',$,'Sauva',$,$,$,$,$,.STRUT.);
+#143=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R11',$,$,$,#140,(#141,#142));
+/* a storey in no building, with a wall and a room; a room in nothing */
+#150=IFCBUILDINGSTOREY('2YvctVUKr0kugbFTf53R12',$,'Ullakko',$,$,$,$,$,.ELEMENT.,6000.);
+#151=IFCWALL('2YvctVUKr0kugbFTf53R13',$,'Ullakon seina',$,$,$,$,$,.SOLIDWALL.);
+#152=IFCSPACE('2YvctVUKr0kugbFTf53R14',$,'Huone 2',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);
+#153=IFCSPACE('2YvctVUKr0kugbFTf53R15',$,'Huone 3',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);
+#154=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53R16',$,$,$,(#151),#150);
+#155=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R17',$,$,$,#150,(#152));
+/* two nested in each other */
+#160=IFCPUMP('2YvctVUKr0kugbFTf53R18',$,'Pumppu',$,$,$,$,$,.CIRCULATOR.);
+#161=IFCELECTRICMOTOR('2YvctVUKr0kugbFTf53R19',$,'Moottori',$,$,$,$,$,.INDUCTION.);
+#162=IFCRELNESTS('2YvctVUKr0kugbFTf53R1A',$,$,$,#160,(#161));
+#163=IFCRELNESTS('2YvctVUKr0kugbFTf53R1B',$,$,$,#161,(#160));
+/* in a zone, which is no place */
+#170=IFCSPATIALZONE('2YvctVUKr0kugbFTf53R1C',$,'Palo-osasto',$,$,$,$,$,.FIRESAFETY.);
+#171=IFCFURNITURE('2YvctVUKr0kugbFTf53R1D',$,'Poyta',$,$,$,$,$,.TABLE.);
+#172=IFCRELCONTAINEDINSPATIALSTRUCTURE('2YvctVUKr0kugbFTf53R1E',$,$,$,(#171),#170);
+/* no elements: a virtual element, an opening, an annotation */
+#180=IFCVIRTUALELEMENT('2YvctVUKr0kugbFTf53R1F',$,'Raja',$,$,$,$,$);
+#181=IFCOPENINGELEMENT('2YvctVUKr0kugbFTf53R1G',$,'Aukko 2',$,$,$,$,$,.OPENING.);
+#182=IFCANNOTATION('2YvctVUKr0kugbFTf53R1H',$,'Teksti',$,$,$,$);
+/* a part of something the file does not have, in a storey */
+#190=IFCPLATE('2YvctVUKr0kugbFTf53R1I',$,'Levy',$,$,$,$,$,.SHEET.);
+#191=IFCRELAGGREGATES('2YvctVUKr0kugbFTf53R1J',$,$,$,#9999,(#190));
+/* every element is one metre long, the openings and the like too */
+#200=IFCQUANTITYLENGTH('Length',$,$,1000.,$);
+#201=IFCELEMENTQUANTITY('2YvctVUKr0kugbFTf53R1K',$,'BaseQuantities',$,$,(#200));
+#202=IFCRELDEFINESBYPROPERTIES('2YvctVUKr0kugbFTf53R1L',$,$,$,(#100,#101,#110,#111,#113,#120,#121,#130,#131,#132,#133,#134,#140,#141,#142,#151,#160,#161,#171,#180,#181,#190),#201);
+ENDSEC;
+END-ISO-10303-21;
