@@ -172,7 +172,7 @@ class Session {
   }
 
   /** The open models (for the model list). */
-  openModels(): readonly { slot: number; name: string; size: number }[] {
+  openModels(): readonly Pick<OpenModel, "slot" | "name" | "size" | "data">[] {
     return this.models;
   }
 
