@@ -702,6 +702,36 @@ button.twisty:hover {
   min-height: 0;
   padding-bottom: 12px;
 }
+/* one element: the search, all or the favourites, open or close all; on two rows in a narrow panel */
+.insp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.insp-tools input {
+  flex: 1 1 110px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.insp-tools input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.insp-tools .segmented button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}
+.insp-tools .btn-icon {
+  margin-left: auto;
+}
 .insp-head {
   display: flex;
   flex-direction: column;
@@ -758,6 +788,68 @@ button.twisty:hover {
 .props {
   margin: 0;
   padding: 4px 14px 8px;
+}
+/* one element's sets: open or closed */
+.set.one > summary {
+  padding-left: 10px;
+  gap: 6px;
+}
+.set.one > summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 3px 0 2px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.set.one[open] > summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+/* one element's properties: a star in the margin, seen when the row is pointed at or the star is on or focused */
+.set.one .props {
+  padding-left: 26px;
+}
+.set.one .prop {
+  position: relative;
+}
+.star {
+  position: absolute;
+  left: -24px;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.star:hover,
+.star[aria-pressed="true"] {
+  color: var(--accent);
+}
+.star[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.prop:hover > dd > .star,
+.star:focus-visible,
+.star[aria-pressed="true"] {
+  opacity: 1;
+}
+.star:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+@media (hover: none) {
+  .star {
+    opacity: 1;
+  }
 }
 .prop {
   display: grid;

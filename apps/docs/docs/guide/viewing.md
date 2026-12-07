@@ -54,6 +54,22 @@ The properties panel shows the element's
 attributes, type, material, classification, systems, property sets and quantities. Measures are shown in metres,
 m² and m³ whatever the model's own units are.
 
+### Many properties
+
+When one element is selected, the top of the panel helps you find what you need:
+
+- **Search** shows the sets and properties whose name or value has the text you type. Values are searched as they are
+  shown (`0.24`, or `0,24` in Finnish). The sets of hosts and parent groups are searched too. The text stays when you
+  select another element; Esc clears it.
+- **All / Favourites**: point at a property and click its star to make it a favourite. **Favourites** shows only those,
+  for every element and model that has them. A property that comes through a host or a parent group is a favourite of
+  its own, apart from the element's own property of the same name.
+- Click a set's name to open or close it. It stays that way for the next element that has a set of that name. The
+  button next to **Favourites** closes or opens all the sets shown.
+
+Favourites and open and closed sets are remembered on your device. The panel works from the keyboard too: Tab also
+reaches the stars.
+
 ## Spatial tree and visibility
 
 The tree lists project → site → building → storey → elements. Hide or isolate a storey, a class or the selection.
