@@ -27,6 +27,7 @@ own models there (or symlinks to them) and they never end up in git.
 | Focus | double-click (view, tree, table row) or **F**; **Fit** shows the whole model |
 | Hide / isolate / show all | **H** / **I** / **Shift+H**, or the selection badge in the 3D view; eye icons per node, class check boxes |
 | Cut the model open | the scissors icon, then click a surface (or **At a storey**); drag the arrow or Ctrl+wheel moves the cut, **Esc** leaves the tool, **Shift+H** removes the cuts too |
+| Measure a distance | the ruler icon, then click two points; **Esc** leaves the tool |
 | Select all / clear | **Ctrl+A** / **Esc** |
 | Panels | **[** structure, **]** properties, **\\** data area; drag their edges to resize |
 | Group | the Grouping menu (order = nesting), a column's menu (right-click a header), or drag a header onto Grouping |

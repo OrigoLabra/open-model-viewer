@@ -133,6 +133,7 @@ class Session {
       pick(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
     };
     v.section.onChange = () => setUi({ cuts: v.section.planes.length });
+    v.measure.onChange = () => setUi({ measure: { points: v.measure.points, result: v.measure.result } });
     this.attached();
   }
 
@@ -732,16 +733,19 @@ class Session {
   }
 
   // ---------- tools ----------
-  /** The tool that has the 3D view's clicks, or (null) none: they select again. A tool's work stays when it is left. */
+  /** The tool that has the 3D view's clicks, or (null) none: they select again. The section's
+   *  cuts stay when it is left. */
   setTool(tool: Tool | null): void {
     setUi({ tool });
     const v = this.viewer;
     if (!v) return;
-    const { section } = v;
+    const { section, measure } = v;
+    v.setTool(null); // the tool before lets go of the pointer
     section.editing = tool === "section";
-    v.setTool(
-      tool === "section" ? { click: (hit) => hit && section.cutFace(hit), hover: (hit) => section.hover(hit) } : null,
-    );
+    measure.editing = tool === "measure";
+    if (tool === "section")
+      v.setTool({ click: (hit) => hit && section.cutFace(hit), hover: (hit) => section.hover(hit) });
+    else if (tool === "measure") v.setTool({ click: (hit) => measure.click(hit), hover: (hit) => measure.hover(hit) });
   }
 
   /** The storeys the model can be cut at, from the top down, with the heights they are cut at. */

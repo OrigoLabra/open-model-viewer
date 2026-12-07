@@ -44,6 +44,8 @@
     "storeysHint": "Näytä yksi tai useampi kerros",
     "section": "Leikkaus",
     "sectionHint": "Leikkaa malli auki",
+    "measure": "Mittaus",
+    "measureHint": "Kahden pisteen etäisyys",
     "noModel": "Avaa ensin malli",
     "noStoreys": "Mallissa ei ole kerroksia"
   },
@@ -142,6 +144,14 @@
     "remove": "Poista",
     "removeAll": "Poista kaikki",
     "done": "Valmis: leikkaus jää voimaan (Esc)"
+  },
+  "measure": {
+    "first": "Klikkaa ensimmäistä pistettä",
+    "second": "Klikkaa toista pistettä",
+    "horizontal": "vaaka {{value}}",
+    "vertical": "pysty {{value}}",
+    "remove": "Poista",
+    "done": "Valmis (Esc)"
   },
   "inspector": {
     "title": "Ominaisuudet",

@@ -9,6 +9,7 @@ import { useT } from "../i18n/index.ts";
 import { SPACE, session } from "../session.ts";
 import { useUi } from "../store.ts";
 import { EmptyState } from "./EmptyState.tsx";
+import { MeasureBar } from "./MeasureBar.tsx";
 import { SectionBar } from "./SectionBar.tsx";
 
 /** The theme's colour of selected elements in 3D (--highlight-3d in @open-model-viewer/theme). */
@@ -76,6 +77,7 @@ export function Viewport() {
       {!model && !indexing && <EmptyState />}
       <ViewBadges />
       <SectionBar />
+      <MeasureBar />
     </section>
   );
 }
