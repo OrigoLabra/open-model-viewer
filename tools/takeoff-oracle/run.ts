@@ -26,6 +26,7 @@ const publicModels: LocalModel[] = [
   "omv-sample",
   "omv-index-features",
   "omv-index-ifc2x3",
+  "omv-layers",
   "omv-synthetic",
   "omv-units",
   "omv-units-feet",
@@ -100,12 +101,12 @@ async function run(models: LocalModel[], sets: string[][], out: string): Promise
 const total = (r: Report) =>
   [...r.cases.values()].reduce((a, c) => ({ run: a.run + c.run, failed: a.failed + c.failed }), { run: 0, failed: 0 });
 
+type Fault = [string, (d: ModelIndexData) => void];
+
 /** The comparison must notice a fault: each of these is put into the app's side of a run that agrees. */
-function faults(data: ModelIndexData, name: string, expected: OracleResult): { fault: string; noticed: boolean }[] {
-  const copy = () => JSON.parse(JSON.stringify(data)) as ModelIndexData;
+function faults(): Fault[] {
   const part = (d: ModelIndexData) => d.elements.findIndex((e) => !SPATIAL.has(e.cls) && e.storey != null);
-  const list: [string, (d: ModelIndexData) => void][] = [
-    ["none (the run agrees)", () => {}],
+  return [
     [
       "a unit: lengths left in millimetres",
       (d) => {
@@ -141,11 +142,36 @@ function faults(data: ModelIndexData, name: string, expected: OracleResult): { f
       },
     ],
   ];
-  return list.map(([fault, put], i) => {
-    const d = copy();
+}
+
+/** Faults of the layers, in a model that has some. */
+function layerFaults(): Fault[] {
+  const several = (d: ModelIndexData) => d.elements.find((e) => !SPATIAL.has(e.cls) && (e.layers?.length ?? 0) > 1);
+  return [
+    [
+      "one element off its layers",
+      (d) => {
+        delete several(d)?.layers;
+      },
+    ],
+    ["one element off one of its layers", (d) => several(d)?.layers?.pop()],
+    ["one element's layers in another order", (d) => several(d)?.layers?.reverse()],
+    [
+      "one layer named as two",
+      (d) => {
+        const e = d.elements.find((x) => x.layers?.[0].includes(" / "));
+        if (e) e.layers = e.layers?.[0].split(" / ");
+      },
+    ],
+  ];
+}
+
+function notices(data: ModelIndexData, name: string, expected: OracleResult, list: Fault[]) {
+  const run: Fault[] = [[`none in ${name} (the run agrees)`, () => {}], ...list];
+  return run.map(([fault, put], i) => {
+    const d = JSON.parse(JSON.stringify(data)) as ModelIndexData;
     put(d);
-    const r = compare(federate([{ name, data: d }]), [name], expected);
-    const failed = r.differences.length > 0;
+    const failed = compare(federate([{ name, data: d }]), [name], expected).differences.length > 0;
     return { fault, noticed: i === 0 ? !failed : failed };
   });
 }
@@ -175,13 +201,16 @@ const pubOut = join(tmpdir(), `omv-oracle-${process.pid}`);
 all.push(...(await run(publicModels, subsets(publicModels.map((m) => m.name)), pubOut)));
 
 console.log("\nFaults put in on purpose");
-const sample = publicModels.find((m) => m.name === "omv-synthetic") as LocalModel;
-const at = subsets(publicModels.map((m) => m.name)).findIndex((s) => s.length === 1 && s[0] === sample.name);
-const self = faults(
-  await webIndex(sample),
-  sample.name,
-  JSON.parse(readFileSync(join(pubOut, `expected-${at}.json`), "utf8")),
-);
+const self: { fault: string; noticed: boolean }[] = [];
+for (const [name, list] of [
+  ["omv-synthetic", faults()],
+  ["omv-layers", layerFaults()],
+] as const) {
+  const model = publicModels.find((m) => m.name === name) as LocalModel;
+  const at = subsets(publicModels.map((m) => m.name)).findIndex((s) => s.length === 1 && s[0] === name);
+  const expected = JSON.parse(readFileSync(join(pubOut, `expected-${at}.json`), "utf8")) as OracleResult;
+  self.push(...notices(await webIndex(model), name, expected, list));
+}
 for (const f of self) console.log(`  ${f.noticed ? "ok  " : "FAIL"} ${f.fault}`);
 rmSync(pubOut, { recursive: true, force: true });
 

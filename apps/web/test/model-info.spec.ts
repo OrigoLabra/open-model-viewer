@@ -49,7 +49,10 @@ test("the models' files until something is selected", async ({ page }) => {
     .click();
   await expect(insp(page).locator(".insp-title").first()).toBeVisible();
   await expect(insp(page).locator("section")).toHaveCount(0);
+  // Esc clears the selection and closes the panel
   await page.keyboard.press("Escape");
+  await expect(insp(page)).toBeHidden();
+  await page.keyboard.press("]");
   await expect(features).toBeVisible();
 });
 
