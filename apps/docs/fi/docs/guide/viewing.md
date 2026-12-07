@@ -54,6 +54,9 @@ Ominaisuuspaneeli näyttää osan
 attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Luvut näytetään
 SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data-correctness.md#miten-luvut-lasketaan).
 
+Kun mitään ei ole valittuna, paneeli näyttää, kuka kunkin avoimen mallin tiedoston on tehnyt, millä ohjelmalla ja
+milloin, sekä sen IFC-version, niin kuin ne tiedostossa lukevat. Se, minkä tiedosto jättää tyhjäksi, jätetään pois.
+
 ### Osan tiedot näkymittäin
 
 Kun valittuna on yksi osa, paneeli näyttää sen tiedot kolmessa näkymässä:
