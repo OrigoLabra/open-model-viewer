@@ -18,8 +18,11 @@ Then ask, for example: *Open a model in Open Model Viewer.*
 
 ### Cowork
 
-In Claude Desktop: **Cowork → Plugins → Add → Add marketplace**, write `OrigoLabra/open-model-viewer`, and install
-**Open Model Viewer**. This needs [Node.js](https://nodejs.org) on the computer.
+Cowork uses the same extension: install it as above. New Cowork tasks run in the cloud and reach your computer through
+Claude Desktop, so keep it open. If Cowork does not find Open Model Viewer, ask in a chat in Claude Desktop instead.
+
+There is no need to connect the model's folder to Cowork: the app opens the model itself. Claude can copy files of a
+connected folder to the cloud.
 
 ### Other assistants
 
