@@ -2,6 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 export * from "./aggregate.ts";
+export * from "./copies.ts";
 export * from "./export.ts";
 export { clean, decimals, round, shown, valueKey } from "./figures.ts";
 export * from "./filters.ts";

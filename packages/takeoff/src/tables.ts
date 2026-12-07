@@ -85,9 +85,9 @@ const storeyName = (m: ModelIndex, id: number) => {
   return st != null ? m.get(st)?.name || m.get(st)?.longName || "" : "";
 };
 
-export function roomsDataset(m: ModelIndex, L: Labels): Dataset {
+export function roomsDataset(m: ModelIndex, L: Labels, ids: Iterable<number> = m.ofClass("IfcSpace")): Dataset {
   const rows: Row[] = [];
-  for (const id of m.ofClass("IfcSpace")) {
+  for (const id of ids) {
     const e = m.get(id);
     if (!e) continue;
     const sets = m.propertySets(id);

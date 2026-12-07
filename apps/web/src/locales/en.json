@@ -227,6 +227,22 @@
       "Properties": "Properties"
     }
   },
+  "notes": {
+    "title": "About the count",
+    "models_one": "{{count, number}} part is in several models. Counted once.",
+    "models_other": "{{count, number}} parts are in several models. Counted once.",
+    "model_one": "{{count, number}} part is in the model several times in the same place. Counted once.",
+    "model_other": "{{count, number}} parts are in the model several times in the same place. Counted once.",
+    "differ_one": "The figures of {{count, number}} part differ: the first one's are used.",
+    "differ_other": "The figures of {{count, number}} parts differ: the first one's are used.",
+    "apart_one": "{{count, number}} part has the same GUID as another in a different place. All are counted.",
+    "apart_other": "{{count, number}} parts have the same GUID in different places. All are counted.",
+    "unsure_one": "{{count, number}} part has the same GUID as another, and it is not sure that they are the same part. All are counted.",
+    "unsure_other": "{{count, number}} parts have the same GUID, and it is not sure that they are the same part. All are counted.",
+    "wholes_one": "{{count, number}} whole and its parts are both in the sum.",
+    "wholes_other": "{{count, number}} wholes and their parts are both in the sum.",
+    "show": "Show"
+  },
   "table": {
     "data": "Data",
     "grouping": "Grouping",

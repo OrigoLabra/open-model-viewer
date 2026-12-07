@@ -30,6 +30,7 @@ import {
   viewOf,
   workbook,
 } from "../../src/index.ts";
+import { checkGroupings } from "./groupings.ts";
 import { stepCounts } from "./summary.ts";
 
 export interface InvariantOptions {
@@ -117,6 +118,7 @@ export function checkInvariants(m: ModelIndex, opts: InvariantOptions = {}): str
       bad(`elements of ${cls}: ${ds.rows.length} rows, ${of.length} elements`);
   }
 
+  for (const ds of [items, rooms]) checkGroupings(ds, bad);
   for (const ds of [items, rooms]) checkTable(ds, opts.groupings, bad);
   for (const ds of [items, rooms]) checkFilters(ds, opts.groupings, bad);
 
@@ -126,6 +128,7 @@ export function checkInvariants(m: ModelIndex, opts: InvariantOptions = {}): str
     const { ds, keys } = withFigureColumns(m, building, agg);
     if (!keys.length) continue;
     const groupings = agg === "value" ? [[keys[0]], ["cls", keys[0]], ["storey", ...keys.slice(0, 2)]] : undefined;
+    if (agg === "value") checkGroupings(ds, bad);
     checkTable({ ...ds, id: `elements with ${keys.length} property figures as ${agg}` }, groupings, bad);
   }
 

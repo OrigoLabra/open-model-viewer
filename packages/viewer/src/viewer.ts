@@ -385,6 +385,8 @@ const NO_U16 = new Uint16Array(0);
 const _box = new THREE.Box3();
 const _m4 = new THREE.Matrix4();
 const _hit = new THREE.Vector3();
+/** A 32-bit coordinate below this (metres) is good to half a millimetre. */
+const EXACT = 8192;
 
 export class Viewer {
   /** The renderer and its canvas: made anew when the GPU drops the view's context (see `restored`). */
@@ -2081,6 +2083,28 @@ export class Viewer {
     const box = this.elements.get(id)?.box;
     const y = this.base?.[1] ?? 0;
     return box ? [box.min.y + y, box.max.y + y] : null;
+  }
+
+  /** The box around an element's geometry in the models' common frame: min x, y, z, max x, y, z in metres. Exact, also
+   *  of an element drawn from a template (its `box` is around the template's box). Null: it is not in the view, or so
+   *  far from the first model that the view's coordinates are no longer good to a millimetre. */
+  boxOf(id: number): number[] | null {
+    const e = this.elements.get(id);
+    if (!e || e.box.isEmpty()) return null;
+    if ([...e.box.min.toArray(), ...e.box.max.toArray()].some((v) => Math.abs(v) >= EXACT)) return null;
+    let box = e.box;
+    if (e.placed.length && !e.tiles.length) {
+      box = new THREE.Box3();
+      for (const { chunk, v0, vn } of e.parts)
+        for (let i = v0 * 3; i < (v0 + vn) * 3; i += 3) box.expandByPoint(_hit.fromArray(chunk.pos, i));
+      for (const { template, matrix } of e.placed) {
+        _m4.fromArray(matrix);
+        for (let i = 0; i < template.pos.length; i += 3)
+          box.expandByPoint(_hit.fromArray(template.pos, i).applyMatrix4(_m4));
+      }
+    }
+    const base = this.base ?? [0, 0, 0];
+    return [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z].map((v, i) => v + base[i % 3]);
   }
 
   /** Cuts away what is above a height, in metres from IFC's zero. */

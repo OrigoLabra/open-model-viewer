@@ -16,6 +16,9 @@ const MODELS = [
   "omv-synthetic",
   "omv-units",
   "omv-units-feet",
+  "omv-unplaced",
+  "omv-copies-a",
+  "omv-copies-b",
 ];
 const dir = new URL("../../../test-models/", import.meta.url);
 
