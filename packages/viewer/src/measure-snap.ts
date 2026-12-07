@@ -6,13 +6,11 @@
 import { SnapDetector } from "@ifc-lite/renderer/core";
 import { Matrix4, Vector3 } from "three";
 import type { RayHit } from "./camera.ts";
-import type { MeasureView, Spot } from "./measure.ts";
+import { CORNER_PX, type MeasureView, type Spot } from "./measure.ts";
 import { beyond, type CutMesh } from "./section-math.ts";
 
 /** An edge catches a point a triple of this away (IFClite's own multiple), in pixels. */
 const SNAP_PX = 4;
-/** A corner catches a point this many pixels away. */
-const CORNER_PX = 12;
 /** Whose corners are looked at: what is seen this many pixels from the pointer. */
 const AROUND_PX = 16;
 const AROUND = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
@@ -40,9 +38,10 @@ export class Snapper {
     this.detector.clearCache();
   }
 
-  async snap(hit: RayHit): Promise<Spot> {
+  /** What is caught at a point; `beside`: also a corner of the elements beside the one it is on, which takes more picks. */
+  async snap(hit: RayHit, beside = true): Promise<Spot> {
     const own = await this.under(hit);
-    return own.on === "corner" ? own : ((await this.beside(hit)) ?? own);
+    return own.on === "corner" || !beside ? own : ((await this.beside(hit)) ?? own);
   }
 
   /** What is caught of the element under the pointer. */

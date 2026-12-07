@@ -105,7 +105,9 @@ function scene(boxes: CutMesh[], from: Vector3, to: Vector3) {
     id,
     { box: new Box3().setFromArray(chunk.pos as Float32Array), parts: [{ chunk, i0: 0, in: chunk.in }] },
   ]);
-  const doc = { createElement: element, createElementNS: element, defaultView: new EventTarget() };
+  const made: ReturnType<typeof element>[] = [];
+  const createElement = () => made[made.push(element()) - 1];
+  const doc = { createElement, createElementNS: createElement, defaultView: new EventTarget() };
   const host = Object.assign(new EventTarget(), element(), {
     ownerDocument: doc,
     clientWidth: 800,
@@ -129,7 +131,7 @@ function scene(boxes: CutMesh[], from: Vector3, to: Vector3) {
     const { x, y } = p.clone().project(camera);
     return { x: 100 + (x + 1) * 400, y: (1 - y) * 400 };
   };
-  return { view, host, page, window: doc.defaultView };
+  return { view, host, page, window: doc.defaultView, made };
 }
 
 /** As much of an element as measuring uses. */
@@ -177,6 +179,45 @@ describe("a corner ten pixels from the pointer", () => {
     const hit = await view.hit(at.x, at.y);
     expect(hit?.id).toBe(2);
     expect(hit && (await new Snapper(view).snap(hit))).toMatchObject({ on: "corner", point: near(1.8, 1.8, 1.1) });
+  });
+});
+
+describe("the pointer moving over the model", () => {
+  it("is looked for one place at a time, beside it only when it rests", async () => {
+    const { view, page, made } = scene(
+      [box(v(0, 0, 0), v(2, 2, 0.2)), box(v(-9, -9, -0.5), v(9, 9, 0))],
+      v(1, 1, 8),
+      v(1, 1, 0),
+    );
+    let [picks, snaps] = [0, 0];
+    const measure = new Measure({
+      ...view,
+      planes: () => (snaps++, []),
+      hit: (x, y) => (picks++, view.hit(x, y)),
+    });
+    measure.editing = true;
+    const preview = made.find((el) => el.dataset.testid === "measure-preview");
+    const corner = page(v(2, 2, 0.2));
+    // on the wall, towards the plate's corner
+    for (let x = 60; x >= 8; x--) measure.hover(await view.hit(corner.x + x, corner.y));
+    await expect.poll(() => preview?.dataset.on, { interval: 1 }).toBe("face");
+    expect(picks).toBe(0);
+    await expect.poll(() => preview?.dataset.on).toBe("corner");
+    expect(picks).toBeLessThan(13);
+    // it stays while the pointer moves near it, and goes when it moves away
+    picks = 0;
+    measure.hover(await view.hit(corner.x + 9, corner.y));
+    await new Promise((done) => setTimeout(done, 10));
+    expect(preview?.dataset.on).toBe("corner");
+    snaps = 0;
+    const hit = await view.hit(corner.x + 40, corner.y);
+    for (let n = 0; n < 50; n++) measure.hover(hit);
+    await expect.poll(() => preview?.dataset.on, { interval: 1 }).toBe("face");
+    expect(snaps).toBeLessThan(3); // the first and the last
+    measure.hover(null);
+    await new Promise((done) => setTimeout(done, 90));
+    expect(picks).toBe(0);
+    expect(preview?.hidden).toBe(true);
   });
 });
 

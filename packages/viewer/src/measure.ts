@@ -38,6 +38,15 @@ export interface Distances {
   vertical: number;
 }
 
+/** A place the pointer came to. */
+interface Hover {
+  hit: RayHit;
+  /** Which of the hovers. */
+  now: number;
+  /** The pointer has been there a moment. */
+  rests: boolean;
+}
+
 /** A point being dragged. */
 interface Held {
   /** Which of the points. */
@@ -54,6 +63,10 @@ interface Held {
   looking: boolean;
 }
 
+/** A corner catches a point this many pixels away. */
+export const CORNER_PX = 12;
+/** How long the pointer is still before the elements beside it are looked at, too. */
+const REST_MS = 60;
 /** A dot is taken hold of this many pixels from its middle, with a finger from farther. */
 const GRAB_PX = 12;
 const GRAB_TOUCH_PX = 22;
@@ -78,6 +91,10 @@ export class Measure {
   private under: Spot | null = null;
   /** Counts what the pointer met, the drags, and the clicks' measurements: an answer that comes late is let go. */
   private hovers = 0;
+  /** The hover to be looked at next, and whether one is being looked at. */
+  private next: Hover | null = null;
+  private looking = false;
+  private rest?: ReturnType<typeof setTimeout>;
   private drags = 0;
   private round = 0;
   private held: Held | null = null;
@@ -108,6 +125,7 @@ export class Measure {
 
   dispose(): void {
     this.listen("removeEventListener");
+    clearTimeout(this.rest);
     this.overlay.remove();
   }
 
@@ -161,23 +179,50 @@ export class Measure {
     });
   }
 
-  /** What the pointer is on, or nothing: shown where a click would put a point. */
+  /** What the pointer is on, or nothing: shown where a click would put a point. Moving, it is only the element under
+   *  the pointer that is looked at; the ones beside it too once the pointer rests. */
   hover(hit: RayHit | null): void {
     if (this.held) return;
     const now = ++this.hovers;
-    const show = (spot: Spot | null) => {
-      if (now !== this.hovers) return;
-      this.under = spot;
+    clearTimeout(this.rest);
+    this.next = null;
+    if (hit && !this.overDot) {
+      void this.look({ hit, now, rests: false });
+      this.rest = setTimeout(() => void this.look({ hit, now, rests: true }), REST_MS);
+    } else {
+      this.under = null;
       this.place();
-    };
-    if (hit && !this.overDot) void this.snap(hit).then(show);
-    else show(null);
+    }
   }
 
-  private async snap(hit: RayHit): Promise<Spot> {
+  /** Finds what a hover catches, one at a time: of those that come meanwhile, the last one. */
+  private async look(hover: Hover): Promise<void> {
+    this.next = hover;
+    if (this.looking) return;
+    this.looking = true;
+    for (let h = this.next as Hover | null; h; h = this.next) {
+      this.next = null;
+      const spot = await this.snap(h.hit, h.rests);
+      if (h.now !== this.hovers) continue;
+      // a corner caught beside stays while the pointer is near it
+      if (!h.rests && spot.on !== "corner" && this.nearCorner(h.hit)) continue;
+      this.under = spot;
+      this.place();
+    }
+    this.looking = false;
+  }
+
+  private nearCorner(hit: RayHit): boolean {
+    const p = this.under?.on === "corner" && this.screen(this.under.point);
+    const q = this.screen(hit.point);
+    return !!p && !!q && Math.hypot(p.x - q.x, p.y - q.y) <= CORNER_PX;
+  }
+
+  /** What a point catches; `beside`: also the corners of the elements beside the one under it. */
+  private async snap(hit: RayHit, beside = true): Promise<Spot> {
     try {
       this.snapper ??= import("./measure-snap.ts").then((m) => new m.Snapper(this.view));
-      return await (await this.snapper).snap(hit);
+      return await (await this.snapper).snap(hit, beside);
     } catch (e) {
       console.warn(`open-model-viewer: no corner or edge to measure from (${e})`);
       return { id: hit.id, point: hit.point, on: "face" };
@@ -212,7 +257,7 @@ export class Measure {
   };
 
   private onMove = (e: PointerEvent) => {
-    if (!this.held) return this.look(e);
+    if (!this.held) return this.overDots(e);
     e.stopPropagation();
     if (e.pointerId === this.held.pointerId) this.drag(this.held, e);
   };
@@ -225,7 +270,7 @@ export class Measure {
     if (e.type === "pointerup") this.drag(h, e); // it stays where it was let go
     this.held = null;
     this.hover(null);
-    this.look(e);
+    this.overDots(e);
   };
 
   /** Esc: the point goes back. */
@@ -239,7 +284,7 @@ export class Measure {
   };
 
   /** The pointer moves over the view with nothing held: over a dot or not. */
-  private look(e: PointerEvent): void {
+  private overDots(e: PointerEvent): void {
     const on = !e.buttons && e.pointerType !== "touch" && this.dotAt(e) >= 0;
     this.point(on ? "grab" : null);
     if (on && !this.overDot) this.hover(null);
