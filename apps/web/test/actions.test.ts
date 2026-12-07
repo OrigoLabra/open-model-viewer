@@ -240,6 +240,15 @@ describe("quantities are the table's", () => {
       expect(tableText(table(same.table ?? "elements"), ";")).toBe(here.csv);
     });
 
+  it("also of columns that are hidden: they come back, the others stay away", async () => {
+    session.setPrefs(table(), (p) => ({ ...p, hidden: ["name", "count", "length", "area", "volume"] }));
+    const heads = (await ask("quantities", { classes: ["seinät"], group_by: ["type"] })).split("\n")[1].split(" | ");
+    const onScreen = tableText(table(), ";").split("\n")[0].trim().split(";");
+    expect(heads.length).toBe(5);
+    expect(onScreen).toEqual(expect.arrayContaining(heads));
+    expect(session.prefsOf(table()).hidden).toEqual(["name"]);
+  });
+
   it("and the model's own, counted from its elements", async () => {
     const n = index.elements.filter((e) => e.cls === "IfcWall").length;
     const text = await ask("quantities", { classes: ["walls"] });
