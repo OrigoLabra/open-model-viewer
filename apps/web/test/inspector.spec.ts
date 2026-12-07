@@ -1,6 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The properties panel with many sets: the search, the favourites and the sets open and closed, remembered from
+// The properties panel of one element: its views, the search, copying, and the sets open and closed, remembered from
 // element to element and over a reload. On test-models/omv-index-features.ifc: a door in a wall's opening.
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
@@ -37,15 +37,117 @@ async function select(page: Page, [, name]: readonly [string, string]) {
 
 const insp = (page: Page) => page.getByTestId("inspector");
 const search = (page: Page) => page.getByTestId("prop-search");
-const favourites = (page: Page) => page.getByTestId("favourites");
+const VIEWS = ["info", "quantities", "properties"] as const;
+const view = (page: Page, v: (typeof VIEWS)[number]) => page.getByTestId(`view-${v}`);
 /** The element's own set of a name, or one of its host's. */
 const set = (page: Page, name: string, host = false) =>
   insp(page)
     .locator(host ? ".insp-host > .set" : ":scope > .set")
     .filter({ has: page.locator(".set-name", { hasText: new RegExp(`^${name}$`) }) });
-const star = (page: Page, name: string) => insp(page).getByRole("button", { name: `Favourite: ${name}`, exact: true });
 /** The properties shown, by name. */
 const names = (page: Page) => insp(page).locator(".prop dt");
+
+test("three views of an element: what it is, its quantities and its properties", async ({ page }) => {
+  await open(page);
+  await select(page, DOOR);
+  // at first what it is, where it is and what it belongs to
+  await expect(view(page, "info")).toHaveAttribute("aria-pressed", "true");
+  await expect(insp(page).locator(":scope > .set .set-name")).toHaveText(["Basics", "Location", "Belongs to"]);
+  await expect(set(page, "Location").locator("dt")).toHaveText(["Model", "Site", "Building", "Storey"]);
+  await expect(set(page, "Location").locator("dd").first()).toHaveText("omv-index-features.ifc");
+  await expect(set(page, "Belongs to").locator("dt")).toHaveText(["Material", "Classification · Talo 2000"]);
+  await expect(insp(page)).not.toContainText("Pset_DoorCommon");
+  await view(page, "properties").click();
+  await expect(set(page, "Pset_DoorCommon").locator(".tag")).toHaveText("type");
+  await expect(set(page, "Mitat", true)).toBeVisible();
+  await expect(insp(page)).not.toContainText("GlobalId");
+
+  // the view stays for the next element; one it has nothing for stays in its place, dimmed, and says so
+  await select(page, BEAM);
+  await expect(view(page, "properties")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "properties")).toHaveClass(/dim/);
+  await expect(insp(page).getByRole("status")).toHaveText("This element has no property sets.");
+  await expect(view(page, "quantities")).not.toHaveClass(/dim/);
+  await view(page, "quantities").click();
+  await expect(set(page, "Quantities")).toContainText("GrossArea");
+  await select(page, WALL);
+  await expect(insp(page).getByRole("status")).toHaveText("This element has no quantities.");
+  await expect(view(page, "quantities")).toHaveClass(/dim/);
+  await expect(page.locator(".insp-views button")).toHaveCount(3);
+
+  // and over a reload
+  await open(page, null);
+  await select(page, BEAM);
+  await expect(view(page, "quantities")).toHaveAttribute("aria-pressed", "true");
+  await expect(set(page, "Quantities")).toContainText("GrossArea");
+});
+
+test("a search looks in all the views; choosing a view ends it", async ({ page }) => {
+  await open(page);
+  await select(page, BEAM);
+  await search(page).fill("a");
+  await expect(insp(page).locator(".set-name")).toHaveText(["Basics", "Location", "Belongs to", "Quantities"]);
+  for (const v of VIEWS) await expect(view(page, v)).toHaveAttribute("aria-pressed", "false");
+  await view(page, "quantities").click();
+  await expect(search(page)).toHaveValue("");
+  await expect(insp(page).locator(".set-name")).toHaveText(["Quantities"]);
+});
+
+test("the views fit the narrowest panel", async ({ page }) => {
+  for (const lang of ["fi", "en"]) {
+    await open(page, { lang, langSet: true, theme: "light", data: false, rightW: 220 });
+    await select(page, DOOR);
+    for (const v of VIEWS) {
+      expect(await view(page, v).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const span = view(page, v).locator("span");
+      expect(await span.evaluate((el) => el.getClientRects().length)).toBe(1); // on one line
+    }
+    // nothing wider than the panel
+    for (const part of [".insp-search", ".insp-views", ".inspector"])
+      expect(await page.locator(part).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});
+
+test("a value and a name are copied with the mouse and Ctrl+C", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await select(page, WALL);
+  await view(page, "properties").click();
+  const copied = async () => {
+    await page.keyboard.press("ControlOrMeta+c");
+    return (await page.evaluate(() => navigator.clipboard.readText())).trim();
+  };
+  const row = set(page, "Mitat").locator(".prop", { has: page.getByText("Paksuus", { exact: true }) });
+  // dragged over
+  const box = await row.locator(".val").boundingBox();
+  if (!box) throw new Error("no value");
+  await page.mouse.move(box.x - 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 2, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(await copied()).toBe("0.24 m");
+  // clicked
+  await row.locator("dt").dblclick({ position: { x: 10, y: 9 } });
+  expect(await copied()).toBe("Paksuus");
+  // over two sets: neither folds
+  const last = await set(page, "Muut").locator(".val").first().boundingBox();
+  if (!last) throw new Error("no value");
+  await page.mouse.move(box.x - 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last.x + last.width + 2, last.y + last.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(await copied()).toMatch(/^0\.24 m[\s\S]*Muut/);
+  await expect(insp(page).locator(".set[open]")).toHaveCount(2);
+  await expect(insp(page).locator(".insp-title").first()).toHaveText("Seinä 1");
+});
+
+test("settings saved with favourites by an earlier build", async ({ page }) => {
+  const settings = { propView: "favourites", favourites: ["cls"], setsOpen: { "favourites:own:Mitat": false } };
+  await open(page, { lang: "en", theme: "light", data: false, ...settings });
+  await select(page, WALL);
+  await expect(view(page, "info")).toHaveAttribute("aria-pressed", "true");
+  await expect(insp(page)).toContainText("GlobalId");
+});
 
 test("the search narrows the properties as you type, the hosts' too, and stays for the next element", async ({
   page,
@@ -57,7 +159,7 @@ test("the search narrows the properties as you type, the hosts' too, and stays f
   // the door has none, the wall it is in has: its closed set opens for the search
   await expect(names(page)).toHaveText(["Paksuus"]);
   await expect(set(page, "Mitat", true)).toHaveAttribute("open", "");
-  await expect(insp(page).locator(".insp-host")).toContainText("0.24m");
+  await expect(insp(page).locator(".insp-host")).toContainText("0.24 m");
   // a set's name shows the whole set
   await search(page).fill("mitat");
   await expect(names(page)).toHaveCount(9);
@@ -77,13 +179,13 @@ test("the search narrows the properties as you type, the hosts' too, and stays f
   await search(page).press("Escape");
   await expect(search(page)).toHaveValue("");
   await expect(insp(page)).toContainText("GlobalId");
-  await expect(insp(page)).toContainText("Pinta-ala");
   await expect(search(page)).toBeFocused();
 });
 
 test("a search opens closed sets and leaves what is remembered as it was", async ({ page }) => {
   await open(page);
   await select(page, WALL);
+  await view(page, "properties").click();
   await set(page, "Mitat").locator("summary").click();
   await expect(set(page, "Mitat")).not.toHaveAttribute("open");
   await search(page).fill("paksuus");
@@ -97,118 +199,81 @@ test("a search opens closed sets and leaves what is remembered as it was", async
   await expect(names(page)).toHaveCount(0);
   await search(page).fill("");
   await expect(set(page, "Mitat")).not.toHaveAttribute("open");
-  await expect(set(page, "Basics")).toHaveAttribute("open", "");
-});
-
-test("favourites: marked once, shown for every element, kept over a reload", async ({ page }) => {
-  await open(page);
-  await select(page, WALL);
-  await favourites(page).click();
-  await expect(insp(page)).toContainText("No favourites yet.");
-  await page.getByRole("button", { name: "All", exact: true }).click();
-
-  // the star is seen when the row is pointed at, and always once it is on
-  await expect(star(page, "Paksuus")).toHaveCSS("opacity", "0");
-  await set(page, "Mitat").locator(".prop", { hasText: "Paksuus" }).hover();
-  await expect(star(page, "Paksuus")).toHaveCSS("opacity", "1");
-  await star(page, "Paksuus").click();
-  await expect(star(page, "Paksuus")).toHaveAttribute("aria-pressed", "true");
-  await star(page, "Pinta-ala").click();
-  await star(page, "Name").click();
-  await page.mouse.move(400, 400);
-  await expect(star(page, "Paksuus")).toHaveCSS("opacity", "1");
-
-  await favourites(page).click();
-  // in the order of All, under their sets
-  await expect(names(page)).toHaveText(["Name", "Pinta-ala", "Paksuus"]);
-  await expect(insp(page).locator(".set-name")).toHaveText(["Basics", "Mitat"]);
-
-  // another element: those it has; its host's property is another one
-  await select(page, DOOR);
-  await expect(names(page)).toHaveText(["Name"]);
-  await page.getByRole("button", { name: "All", exact: true }).click();
-  await set(page, "Mitat", true).locator("summary").click();
-  await expect(star(page, "Paksuus")).toHaveAttribute("aria-pressed", "false");
-
-  await favourites(page).click();
-  await open(page, null); // reload, with what is remembered
-  await select(page, WALL);
-  await expect(favourites(page)).toHaveAttribute("aria-pressed", "true");
-  await expect(names(page)).toHaveText(["Name", "Pinta-ala", "Paksuus"]);
-
-  // taken away from the keyboard: the focus goes on to the next one
-  await star(page, "Name").focus();
-  await page.keyboard.press("Enter");
-  await expect(names(page)).toHaveText(["Pinta-ala", "Paksuus"]);
-  await expect(star(page, "Pinta-ala")).toBeFocused();
-  await select(page, BEAM);
-  await expect(insp(page)).toContainText("This element has none of your favourites.");
-});
-
-test("a search finds among the favourites", async ({ page }) => {
-  await open(page);
-  await select(page, WALL);
-  await star(page, "Paksuus").click({ force: true });
-  await star(page, "Pinta-ala").click({ force: true });
-  await favourites(page).click();
-  await search(page).fill("paksu");
-  await expect(names(page)).toHaveText(["Paksuus"]);
-  await search(page).fill("tilavuus");
-  await expect(insp(page)).toContainText("Nothing found for “tilavuus”.");
+  await expect(set(page, "Muut")).toHaveAttribute("open", "");
 });
 
 test("a set closed or opened stays so for the next element and over a reload", async ({ page }) => {
   await open(page);
   await select(page, DOOR);
-  const basics = set(page, "Basics");
+  await view(page, "properties").click();
+  const own = set(page, "Pset_DoorCommon");
   const host = set(page, "Mitat", true);
-  await expect(basics).toHaveAttribute("open", "");
+  await expect(own).toHaveAttribute("open", "");
   await expect(host).not.toHaveAttribute("open");
-  await basics.locator("summary").click();
+  await own.locator("summary").click();
   await host.locator("summary").click();
   await expect(host).toContainText("Paksuus");
-  await expect(basics.locator(".prop")).toHaveCount(0);
+  await expect(own.locator(".prop")).toHaveCount(0);
 
   await select(page, WALL);
-  await expect(set(page, "Basics")).not.toHaveAttribute("open");
   await expect(set(page, "Mitat")).toHaveAttribute("open", ""); // the wall's own: another set
   await open(page, null);
   await select(page, DOOR);
-  await expect(set(page, "Basics")).not.toHaveAttribute("open");
-  await expect(set(page, "Mitat", true)).toHaveAttribute("open", "");
+  await expect(own).not.toHaveAttribute("open");
+  await expect(host).toHaveAttribute("open", "");
+});
 
-  // all closed, all opened
+test("all closed holds for elements not seen yet, all opened too", async ({ page }) => {
+  await open(page);
+  await select(page, DOOR);
+  await view(page, "properties").click();
   const all = page.getByTestId("open-all");
   await expect(all).toHaveAttribute("aria-label", "Close all");
   await all.click();
   await expect(insp(page).locator(".set[open]")).toHaveCount(0);
+  // the wall's sets are closed too; the one opened stays open, over a reload
+  await select(page, WALL);
+  await expect(insp(page).locator(".set")).toHaveCount(2);
+  await expect(insp(page).locator(".set[open]")).toHaveCount(0);
+  await set(page, "Mitat").locator("summary").click();
+  await open(page, null);
+  await select(page, WALL);
+  await expect(set(page, "Mitat")).toHaveAttribute("open", "");
+  await expect(set(page, "Muut")).not.toHaveAttribute("open");
+  // the other views are as they were
+  await select(page, BEAM);
+  await view(page, "quantities").click();
+  await expect(set(page, "Quantities")).toHaveAttribute("open", "");
+
+  await view(page, "properties").click();
+  await select(page, WALL);
+  await all.click(); // one is open: all closed
   await expect(all).toHaveAttribute("aria-label", "Open all");
   await all.click();
+  await select(page, DOOR); // its host's sets too
+  await expect(set(page, "Mitat", true)).toHaveAttribute("open", "");
   await expect(insp(page).locator(".set:not([open])")).toHaveCount(0);
 });
 
-test("from the keyboard alone: search, open a set, mark a favourite, switch", async ({ page }) => {
+test("from the keyboard alone: search, open a set, switch the view", async ({ page }) => {
   await open(page);
   await select(page, WALL);
   await search(page).focus();
   await page.keyboard.type("paksuus");
   await expect(names(page)).toHaveText(["Paksuus"]);
-  // All, Favourites, close all, the set, the star
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  // close all, the three views, the set
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
   await expect(set(page, "Mitat").locator("summary")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(names(page)).toHaveCount(0);
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  await expect(star(page, "Paksuus")).toBeFocused();
-  await expect(star(page, "Paksuus")).toHaveCSS("opacity", "1");
-  await page.keyboard.press("Space");
-  await expect(star(page, "Paksuus")).toHaveAttribute("aria-pressed", "true");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+Tab");
-  await expect(favourites(page)).toBeFocused();
-  await page.keyboard.press("Enter");
-  await search(page).press("Escape");
   await expect(names(page)).toHaveText(["Paksuus"]);
+  await page.keyboard.press("Shift+Tab");
+  await expect(view(page, "properties")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(search(page)).toHaveValue("");
+  await expect(view(page, "properties")).toBeFocused();
+  await expect(set(page, "Muut")).toBeVisible();
 });
 
 test("rows picked with Ctrl and Shift: one element has the search, several and a table group do not", async ({

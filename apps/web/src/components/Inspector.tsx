@@ -1,26 +1,29 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The right panel: one element's sets, a selection's summary by class, or a table group's sums.
-import type { PropSet, Value } from "@open-model-viewer/core";
+import { slotOf, type Value } from "@open-model-viewer/core";
 import { classLabel, unitLabel } from "@open-model-viewer/takeoff";
-import type { TFunction } from "i18next";
-import { ChevronsDownUp, ChevronsUpDown, Star } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
 import { figure, valueText } from "../format.ts";
 import { formatNumber, setName, useT } from "../i18n/index.ts";
 import {
   allSets,
+  inView,
   isOpen,
-  narrow,
+  type PanelProp,
   type PanelSet,
   panelSets,
+  search,
   searchText,
-  toggleFavourite,
+  VIEWS,
+  type View,
   type Words,
+  withAllOpen,
   withOpen,
 } from "../properties.ts";
 import { session } from "../session.ts";
-import { setUi, ui, useUi } from "../store.ts";
+import { setUi, useUi } from "../store.ts";
 
 export function Inspector() {
   const { t } = useT();
@@ -38,18 +41,24 @@ export function Inspector() {
   else body = <p className="hint">{t("inspector.empty")}</p>;
   return (
     <div className="panel">
-      <div className="panel-head">
-        <span className="panel-title">{t("inspector.title")}</span>
-      </div>
-      {/* one element's view has its search above the part that scrolls */}
-      {one ? body : <Scroll>{body}</Scroll>}
+      {/* one element's view has its search in the head */}
+      {one ? (
+        body
+      ) : (
+        <>
+          <div className="panel-head">
+            <span className="panel-title">{t("inspector.title")}</span>
+          </div>
+          <Scroll>{body}</Scroll>
+        </>
+      )}
     </div>
   );
 }
 
-function Scroll({ children }: { children: ReactNode }) {
+function Scroll({ children, one }: { children: ReactNode; one?: boolean }) {
   return (
-    <div className="inspector" data-testid="inspector">
+    <div className={`inspector${one ? " one" : ""}`} data-testid="inspector">
       {children}
     </div>
   );
@@ -63,7 +72,8 @@ function Val({ v, unit }: { v: Value; unit?: string }) {
     return (
       <span className="val num">
         {figure(v, L)}
-        {unit && <span className="unit">{unitLabel(L, unit)}</span>}
+        {/* the space is there for copying: "0.24 m" */}
+        {unit && <span className="unit">{` ${unitLabel(L, unit)}`}</span>}
       </span>
     );
   return (
@@ -73,56 +83,25 @@ function Val({ v, unit }: { v: Value; unit?: string }) {
   );
 }
 
-const KINDS = ["qto", "type", "material", "class", "rel", "system", "pset", "attr"] as const;
-type Kind = (typeof KINDS)[number];
-const isKind = (k: string): k is Kind => (KINDS as readonly string[]).includes(k);
-
-function kindTag(
-  ps: Pick<PropSet, "kind" | "fromType" | "fromGroup" | "via">,
-  t: TFunction,
-): { text: string; tone: string } {
-  if (ps.via) return { text: t("inspector.kind.up"), tone: "neutral" };
-  if (ps.fromGroup || ps.kind === "group") return { text: t("inspector.kind.system"), tone: "info" };
-  if (ps.kind === "pset")
-    return ps.fromType
-      ? { text: t("inspector.kind.type"), tone: "neutral" }
-      : { text: t("inspector.kind.pset"), tone: "info" };
-  const k = isKind(ps.kind) ? ps.kind : "pset";
-  return {
-    text: t(`inspector.kind.${k}`),
-    tone: k === "qto" ? "ok" : k === "rel" || k === "system" ? "info" : "neutral",
-  };
+function Props({ props }: { props: readonly PanelProp[] }) {
+  return (
+    <dl className="props">
+      {props.map(({ at, name, value, unit }) => (
+        <div key={at} className="prop">
+          <dt title={name}>{name}</dt>
+          <dd>
+            <Val v={value} unit={unit} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
-/** Marks a property a favourite. In the favourites its row goes away: the focus moves to the next star. */
-function star(e: React.MouseEvent<HTMLButtonElement>, key: string): void {
-  const s = ui();
-  if (s.favouritesOnly) {
-    const all = [...(e.currentTarget.closest(".inspector")?.querySelectorAll<HTMLElement>(".star") ?? [])];
-    const at = all.indexOf(e.currentTarget);
-    const left = (x: HTMLElement) => x.dataset.key !== key;
-    const next = all.slice(at).find(left) ?? all.slice(0, at).reverse().find(left);
-    (next ?? document.querySelector<HTMLElement>("[data-favourites]"))?.focus();
-  }
-  setUi({ favourites: toggleFavourite(s.favourites, key) });
-}
-
-function SetView({
-  s,
-  tag,
-  open,
-  favourites,
-  onToggle,
-}: {
-  s: PanelSet;
-  tag: { text: string; tone: string };
-  open: boolean;
-  favourites: ReadonlySet<string>;
-  onToggle: () => void;
-}) {
+function SetView({ s, open, onToggle }: { s: PanelSet; open: boolean; onToggle: () => void }) {
   const { t } = useT();
   return (
-    <details className="set one" open={open}>
+    <details className="set" open={open}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a summary's Enter and Space click it */}
       <summary
         onClick={(e) => {
@@ -130,37 +109,15 @@ function SetView({
           onToggle();
         }}
       >
-        <span className="set-name">{s.name}</span>
-        <span className={`tag tag-${tag.tone}`}>{tag.text}</span>
+        <span className="set-name" title={s.name}>
+          {s.name}
+        </span>
+        {s.mark && (
+          <span className={`tag tag-${s.mark === "system" ? "info" : "neutral"}`}>{t(`inspector.kind.${s.mark}`)}</span>
+        )}
       </summary>
       {/* a closed set's properties are not in the page: an element may have thousands */}
-      {open && (
-        <dl className="props">
-          {s.props.map((p) => {
-            const on = favourites.has(p.key);
-            const label = t("inspector.favourite", { name: p.name });
-            return (
-              <div key={p.at} className="prop">
-                <dt title={p.name}>{p.name}</dt>
-                <dd>
-                  <Val v={p.value} unit={p.unit} />
-                  <button
-                    type="button"
-                    className="star"
-                    aria-pressed={on}
-                    aria-label={label}
-                    title={label}
-                    data-key={p.key}
-                    onClick={(e) => star(e, p.key)}
-                  >
-                    <Star size={13} />
-                  </button>
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
+      {open && <Props props={s.props} />}
     </details>
   );
 }
@@ -171,70 +128,78 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
   const e = m?.get(id);
   const dataVersion = useUi((s) => s.dataVersion);
   const text = useUi((s) => s.propSearch);
-  const favList = useUi((s) => s.favourites);
-  const favOnly = useUi((s) => s.favouritesOnly);
+  const saved = useUi((s) => s.propView);
   const setsOpen = useUi((s) => s.setsOpen);
+  const file = useUi((s) => s.models.find((x) => x.slot === slotOf(id))?.name);
+  const view = VIEWS.includes(saved) ? saved : "info";
   // typing stays quick: the list follows when it can
   const query = useDeferredValue(text);
   const searching = searchText(query) !== "";
-  const favourites = useMemo(() => new Set(favList), [favList]);
   const words: Words = useMemo(() => {
     const compare = new Intl.Collator(L.locale).compare;
+    const className = (cls: string) => {
+      const label = classLabel(L, cls);
+      return label !== cls ? `${label} · ${cls}` : cls;
+    };
     return {
       compare,
-      setName: (s) => (s.kind === "attr" ? t("inspector.basics") : setName(s)),
+      setName,
       value: (v, unit) => valueText(v, L, unit),
+      className,
+      place: (cls) => t(`inspector.place.${cls}`, { defaultValue: classLabel(L, cls) }),
+      group: (g) => t(`inspector.group.${g}`),
+      cls: L.cols.cls,
+      id: t("inspector.id"),
+      model: t("inspector.model"),
     };
   }, [L, t]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the model's data changes (dataVersion)
-  const all = useMemo(() => (m ? panelSets(m, id, words) : null), [m, id, words, dataVersion]);
+  const all = useMemo(() => (m ? panelSets(m, id, words, file) : null), [m, id, words, file, dataVersion]);
   const shown = useMemo(
-    () => all && narrow(all, { query, favourites: favOnly ? favourites : undefined }, words),
-    [all, query, favOnly, favourites, words],
+    () => all && (searching ? search(all, query, words) : inView(all, view)),
+    [all, searching, query, view, words],
   );
+  // the views that have something of the element
+  const filled = useMemo(() => all && new Set(allSets(all).map((s) => s.view)), [all]);
   // a search opens the sets with hits; those closed meanwhile are closed for this search only
   const [closed, setClosed] = useState({ id, query, open: {} as Record<string, boolean> });
   const closedHits = closed.id === id && closed.query === query ? closed.open : {};
-  if (!m || !e || !all || !shown)
+  if (!m || !e || !all || !shown || !filled)
     return (
-      <Scroll>
-        <p className="hint">#{id}</p>
-      </Scroll>
+      <>
+        <div className="panel-head">
+          <span className="panel-title">{t("inspector.title")}</span>
+        </div>
+        <Scroll>
+          <p className="hint">#{id}</p>
+        </Scroll>
+      </>
     );
 
   const sets = allSets(shown);
-  const openOf = (s: PanelSet) => (searching ? (closedHits[s.key] ?? true) : isOpen(setsOpen, s, favOnly));
-  const setOpen = (which: readonly PanelSet[], on: boolean) => {
-    if (searching)
-      setClosed({ id, query, open: { ...closedHits, ...Object.fromEntries(which.map((s) => [s.key, on])) } });
-    else setUi({ setsOpen: withOpen(setsOpen, which, on, favOnly) });
+  const openOf = (s: PanelSet) => (searching ? (closedHits[s.key] ?? true) : isOpen(setsOpen, s));
+  const setOpen = (s: PanelSet, on: boolean) => {
+    if (searching) setClosed({ id, query, open: { ...closedHits, [s.key]: on } });
+    else setUi({ setsOpen: withOpen(setsOpen, s, on) });
   };
-  const view = (s: PanelSet) => {
+  const setAll = (on: boolean) => {
+    if (searching) setClosed({ id, query, open: Object.fromEntries(sets.map((s) => [s.key, on])) });
+    else setUi({ setsOpen: withAllOpen(setsOpen, view, on) });
+  };
+  const one = (s: PanelSet) => {
     const open = openOf(s);
-    return (
-      <SetView
-        key={s.at}
-        s={s}
-        tag={s.set.kind === "attr" ? { text: `#${id}`, tone: "neutral" } : kindTag(s.set, t)}
-        open={open}
-        favourites={favourites}
-        onToggle={() => setOpen([s], !open)}
-      />
-    );
+    return <SetView key={s.at} s={s} open={open} onToggle={() => setOpen(s, !open)} />;
   };
+  const noneOf = (v: View) => t(v === "quantities" ? "inspector.noQuantities" : "inspector.noProperties");
   const st = e.storey;
-  const cl = classLabel(L, e.cls);
   const anyOpen = sets.some(openOf);
-  let none = "";
-  if (!sets.length) {
-    if (favOnly && !favList.length) none = t("inspector.noFavourites");
-    else if (favOnly && !allSets(narrow(all, { favourites }, words)).length) none = t("inspector.noneOfFavourites");
-    else none = t("inspector.noHits", { text: query.trim() });
-  }
+  const none = searching
+    ? !sets.length && t("inspector.noHits", { text: query.trim() })
+    : !filled.has(view) && noneOf(view);
   const label = anyOpen ? t("inspector.closeAll") : t("inspector.openAll");
   return (
     <>
-      <div className="insp-tools">
+      <div className="panel-head insp-search">
         <input
           type="search"
           aria-label={t("inspector.search")}
@@ -250,48 +215,51 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
           spellCheck={false}
           data-testid="prop-search"
         />
-        <div className="segmented">
-          <button type="button" aria-pressed={!favOnly} onClick={() => setUi({ favouritesOnly: false })}>
-            {t("inspector.all")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={favOnly}
-            onClick={() => setUi({ favouritesOnly: true })}
-            data-favourites
-            data-testid="favourites"
-          >
-            {t("inspector.favourites")}
-          </button>
-        </div>
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
           aria-label={label}
           title={label}
           disabled={!sets.length}
-          onClick={() => setOpen(sets, !anyOpen)}
+          onClick={() => setAll(!anyOpen)}
           data-testid="open-all"
         >
           {anyOpen ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
         </button>
       </div>
-      <Scroll>
+      <div className="insp-views">
+        <div className="segmented">
+          {VIEWS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              // a search is in all the views: choosing one ends it
+              aria-pressed={!searching && v === view}
+              className={filled.has(v) ? undefined : "dim"}
+              title={filled.has(v) ? undefined : noneOf(v)}
+              onClick={() => setUi({ propView: v, propSearch: "" })}
+              data-testid={`view-${v}`}
+            >
+              <span>{t(`inspector.view.${v}`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <Scroll one key={searching ? "search" : view}>
         <div className="insp-head">
           <span className="insp-title">{e.name || e.longName || e.typeName || t("common.unnamed")}</span>
           <span className="insp-sub">
-            {cl !== e.cls ? `${cl} · ${e.cls}` : e.cls}
+            {classLabel(L, e.cls)}
             {st != null && st !== id ? ` · ${m.name(st)}` : ""}
             {alike > 1 ? ` · ${t("inspector.ofIdentical", { count: alike })}` : ""}
           </span>
         </div>
-        {shown.own.map(view)}
+        {shown.own.map(one)}
         {none && (
           <p className="hint" role="status">
             {none}
           </p>
         )}
-        {all.own.length === 1 && !searching && !favOnly && <p className="hint">{t("inspector.noSets")}</p>}
         {shown.hosts.map((h) => (
           <div key={h.from} className="insp-host" data-host={h.from}>
             <div className="insp-head">
@@ -303,7 +271,7 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
                 {classLabel(L, m.cls(h.from))} · {t("inspector.kind.host")}
               </span>
             </div>
-            {h.sets.map(view)}
+            {h.sets.map(one)}
           </div>
         ))}
       </Scroll>

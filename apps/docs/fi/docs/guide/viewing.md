@@ -54,21 +54,29 @@ Ominaisuuspaneeli näyttää osan
 attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Mitat näytetään metreinä,
 m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
 
-### Kun ominaisuuksia on paljon
+### Osan tiedot näkymittäin
 
-Kun valittuna on yksi osa, paneelin yläreunasta löytyvät apuvälineet:
+Kun valittuna on yksi osa, paneeli näyttää sen tiedot kolmessa näkymässä:
 
-- **Etsi** näyttää joukot ja ominaisuudet, joiden nimessä tai arvossa on kirjoittamasi teksti. Arvoja etsitään
-  sellaisina kuin ne näkyvät (`0,24`, englanniksi `0.24`). Haku kattaa myös isäntien ja ylempien ryhmien joukot. Teksti
-  säilyy, kun valitset toisen osan; Esc tyhjentää sen.
-- **Kaikki / Suosikit**: vie osoitin ominaisuuden päälle ja merkitse se suosikiksi tähdestä. **Suosikit** näyttää vain
-  ne, jokaisesta osasta ja mallista, jossa niitä on. Isännän tai ylemmän ryhmän kautta tuleva ominaisuus on oma
-  suosikkinsa, erillään osan omasta samannimisestä.
-- Klikkaa joukon nimeä avataksesi tai sulkeaksesi sen. Se pysyy niin myös seuraavassa osassa, jolla on samanniminen
-  joukko. **Suosikit**-valinnan vieressä oleva painike sulkee tai avaa kaikki näkyvät joukot.
+- **Tiedot**: mikä osa on (nimi, luokka, tyyppi, GlobalId ja muut attribuutit), missä se on (mallitiedosto, tontti,
+  rakennus, kerros, tila) ja mihin se kuuluu (materiaali, luokitus, järjestelmä). Se, mitä mallissa ei kerrota, jää pois.
+- **Määrät**: osan määräjoukot.
+- **Ominaisuudet**: osan ominaisuusjoukot.
 
-Suosikit sekä avatut ja suljetut joukot muistetaan laitteellasi. Paneeli toimii myös näppäimistöllä: sarkaimella pääsee
-tähtiinkin.
+Osan tyypin, järjestelmän ja ylemmän ryhmän joukoissa on merkintä, kenen ne ovat; isäntien joukot ovat osan omien
+alla. Näkymä säilyy, kun valitset toisen osan. Näkymä, johon osalla ei ole mitään, on himmeä.
+
+**Etsi** hakee kaikista näkymistä yhtä aikaa, myös isäntien joukoista, ja näyttää joukot ja ominaisuudet, joiden nimessä
+tai arvossa on kirjoittamasi teksti. Arvoja etsitään sellaisina kuin ne näkyvät (`0,24`, englanniksi `0.24`). Teksti
+säilyy, kun valitset toisen osan; Esc tai näkymän valinta tyhjentää sen.
+
+Klikkaa joukon nimeä avataksesi tai sulkeaksesi sen. Se pysyy niin myös seuraavassa osassa, jolla on samanniminen joukko.
+Haun vieressä oleva painike sulkee tai avaa näkymän kaikki joukot, myös myöhemmin valittavien osien: sulje
+**Ominaisuudet**-näkymässä kaikki ja avaa vain tarvitsemasi joukot.
+
+Näkymä sekä avatut ja suljetut joukot muistetaan laitteellasi.
+
+Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa Cmd + C).
 
 ## Rakennepuu ja näkyvyys
 

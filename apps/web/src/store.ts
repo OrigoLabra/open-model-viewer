@@ -6,7 +6,7 @@ import { OPEN_DEFAULTS, type OpenAnswer, type OpenSettings } from "@open-model-v
 import { type Agg, type Filters, type Lang, loadAggregate, storeAggregate } from "@open-model-viewer/takeoff";
 import { CULLING_DEFAULTS, type Culling } from "@open-model-viewer/viewer";
 import { create } from "zustand";
-import type { OpenSets } from "./properties.ts";
+import type { OpenSets, View } from "./properties.ts";
 import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
@@ -79,10 +79,8 @@ interface Remembered {
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
   classesOpen: boolean;
-  /** The properties panel: the favourite properties (propKey), whether only they are shown, and the sets opened and
-   *  closed. */
-  favourites: string[];
-  favouritesOnly: boolean;
+  /** The properties panel: its view, and the sets opened and closed. */
+  propView: View;
   setsOpen: OpenSets;
   /** Warn before opening when the models open together would be above this many MB (settings menu). */
   noticeMB: number;
@@ -155,8 +153,7 @@ const DEFAULTS: Remembered = {
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
   classesOpen: true,
-  favourites: [],
-  favouritesOnly: false,
+  propView: "info",
   setsOpen: {},
   ...OPEN_DEFAULTS,
   culling: CULLING_DEFAULTS,

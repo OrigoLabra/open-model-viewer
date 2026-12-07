@@ -127,16 +127,29 @@
     "elementsSelected_one": "{{count, number}} osa valittu",
     "elementsSelected_other": "{{count, number}} osaa valittu",
     "byClass": "Luokittain",
-    "basics": "Perustiedot",
-    "noSets": "Ei ominaisuus- tai määräjoukkoja.",
     "ofIdentical": "1 / {{count, number}} samanlaisesta",
+    "id": "IFC-tunniste",
+    "model": "Malli",
+    "place": {
+      "IfcSite": "Tontti",
+      "IfcBuilding": "Rakennus",
+      "IfcBuildingStorey": "Kerros",
+      "IfcSpace": "Tila"
+    },
+    "group": {
+      "what": "Perustiedot",
+      "where": "Sijainti",
+      "belongs": "Mihin kuuluu"
+    },
+    "view": {
+      "info": "Tiedot",
+      "quantities": "Määrät",
+      "properties": "Ominaisuudet"
+    },
     "search": "Etsi",
     "noHits": "Haulla ”{{text}}” ei löytynyt mitään.",
-    "all": "Kaikki",
-    "favourites": "Suosikit",
-    "favourite": "Suosikki: {{name}}",
-    "noFavourites": "Ei vielä suosikkeja. Merkitse ominaisuus tähdellä Kaikki-näkymässä.",
-    "noneOfFavourites": "Osalla ei ole yhtään suosikeistasi.",
+    "noQuantities": "Osalla ei ole määriä.",
+    "noProperties": "Osalla ei ole ominaisuusjoukkoja.",
     "openAll": "Avaa kaikki",
     "closeAll": "Sulje kaikki",
     "kind": {

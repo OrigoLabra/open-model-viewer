@@ -1,33 +1,45 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The properties panel's sets, search, favourites and open sets, on a public test model (its desktop index).
+// The properties panel's views, search and open sets, on a public test model (its desktop index).
 import { readFileSync } from "node:fs";
-import { expandIndex, ModelIndex } from "@open-model-viewer/core";
+import { expandIndex, ModelIndex, type PropSet } from "@open-model-viewer/core";
 import { LABELS, type Lang } from "@open-model-viewer/takeoff";
 import { describe, expect, it } from "vitest";
 import { valueText } from "../src/format.ts";
 import {
   allSets,
+  inView,
   isOpen,
-  narrow,
   type OpenSets,
+  type PanelSet,
   type PanelSets,
   panelSets,
-  toggleFavourite,
+  search,
+  VIEWS,
+  type View,
   type Words,
+  withAllOpen,
   withOpen,
 } from "../src/properties.ts";
 
 const file = new URL("../../../test-models/native-index/omv-index-features.json", import.meta.url);
 const m = new ModelIndex(expandIndex(JSON.parse(readFileSync(file, "utf8"))));
 const WALL = 100;
+const BEAM = 120; // quantities, no property sets
 const DOOR = 140; // in the wall's opening
 const DUCT = 160; // in a system that is in another
+const STOREY = 52;
 
 const words = (lang: Lang): Words => ({
   compare: new Intl.Collator(LABELS[lang].locale).compare,
-  setName: (s) => (s.kind === "attr" ? "Basics" : s.name),
+  setName: (s) => s.name,
   value: (v, unit) => valueText(v, LABELS[lang], unit),
+  className: (cls) => cls,
+  place: (cls) => cls,
+  group: (g) => g,
+  cls: "Class",
+  id: "IFC id",
+  model: "Model",
 });
 const fi = words("fi");
 const en = words("en");
@@ -37,39 +49,169 @@ const list = (p: PanelSets) => [
   ...p.own.map((s) => `${s.name}: ${s.props.map((x) => x.name).join(", ")}`),
   ...p.hosts.flatMap((h) => h.sets.map((s) => `${h.from} ${s.name}: ${s.props.map((x) => x.name).join(", ")}`)),
 ];
-const find = (id: number, query: string, w = fi) => list(narrow(panelSets(m, id, w), { query }, w));
-const keyOf = (p: PanelSets, set: string, prop: string) => {
-  const key = allSets(p)
-    .find((s) => s.name === set && s.props.some((x) => x.name === prop))
-    ?.props.find((x) => x.name === prop)?.key;
-  if (!key) throw new Error(`no ${set} ${prop}`);
-  return key;
-};
+const find = (id: number, query: string, w = fi) => list(search(panelSets(m, id, w), query, w));
+const view = (id: number, v: View) => inView(panelSets(m, id, fi, "a.ifc"), v);
+const named = (sets: PanelSet[], name: string) => sets.find((s) => s.name === name) as PanelSet;
 
-describe("the sets", () => {
-  it("start with the attributes and end with the hosts'", () => {
-    const p = panelSets(m, DOOR, fi);
-    expect(p.own[0].name).toBe("Basics");
-    expect(p.own[0].props.map((x) => x.name)).toContain("GlobalId");
-    expect(p.own.map((s) => s.name)).toContain("Pset_DoorCommon");
-    expect(p.hosts.map((h) => [h.from, h.via])).toEqual([[WALL, ["fills"]]]);
-    expect(p.hosts[0].sets.map((s) => s.name)).toContain("Mitat");
+describe("the info view", () => {
+  const rows = (id: number, group: string) => named(view(id, "info").own, group)?.props.map((p) => [p.name, p.value]);
+
+  it("tells what the element is, where it is and what it belongs to", () => {
+    expect(view(DOOR, "info").own.map((s) => s.name)).toEqual(["what", "where", "belongs"]);
+    expect(rows(DOOR, "what")).toEqual([
+      ["Name", "Ovi"],
+      ["Class", "IfcDoor"],
+      ["Type", "Ovi 9x21"],
+      ["GlobalId", "2YvctVUKr0kugbFTf53OB6"],
+      ["Tag", "D1"],
+      ["OverallHeight", 2.1],
+      ["OverallWidth", 0.9],
+      ["PredefinedType", "DOOR"],
+      ["Type · IFC class", "IfcDoorType"],
+      ["Type · Tag", "DT"],
+      ["Type · PredefinedType", "DOOR"],
+      ["Type · OperationType", "SINGLE_SWING_LEFT"],
+      ["Type · ParameterTakesPrecedence", true],
+      ["IFC id", "#140"],
+    ]);
+    expect(rows(DOOR, "where")).toEqual([
+      ["Model", "a.ifc"],
+      ["IfcSite", m.label(30)],
+      ["IfcBuilding", m.label(40)],
+      ["IfcBuildingStorey", "1. kerros"],
+    ]);
+    expect(rows(DOOR, "belongs")).toEqual([
+      ["Material", "Villa"],
+      ["Classification · Talo 2000", "1231 Ulkoseinät"],
+    ]);
+    const belongs = rows(DUCT, "belongs").map(([name]) => name);
+    expect(belongs.slice(0, 2)).toEqual(["System", "Group"]);
+    expect(belongs).toContain("System · Part of");
   });
 
-  it("have places of their own, kept when some are left out", () => {
+  it("tells the space an element is in", () => {
+    const tree = {
+      id: 1,
+      type: "IfcProject",
+      name: "P",
+      children: [
+        {
+          id: 2,
+          type: "IfcBuildingStorey",
+          name: "1",
+          children: [
+            {
+              id: 3,
+              type: "IfcSpace",
+              name: "A12",
+              children: [{ id: 4, type: "IfcFurniture", name: "", children: [] }],
+            },
+          ],
+        },
+      ],
+    };
+    const at = (id: number, cls: string, name: string) => ({
+      ...m.data.elements[0],
+      id,
+      cls,
+      name,
+      sets: [],
+      psets: [],
+    });
+    const elements = [
+      at(1, "IfcProject", "P"),
+      at(2, "IfcBuildingStorey", "1"),
+      at(3, "IfcSpace", "A12"),
+      at(4, "IfcFurniture", "Chair"),
+    ];
+    const room = new ModelIndex({ ...m.data, tree, elements, sets: [], hosts: [] });
+    expect(named(panelSets(room, 4, fi).own, "where").props.map((p) => [p.name, p.value])).toEqual([
+      ["IfcBuildingStorey", "1"],
+      ["IfcSpace", "A12"],
+    ]);
+  });
+
+  it("has no empty groups and no rows without a value", () => {
+    const PROXY_COVERING = 150; // no name, no tag
+    expect(rows(PROXY_COVERING, "what").map(([name]) => name)).not.toContain("Name");
+    expect(rows(STOREY, "where").map(([name]) => name)).not.toContain("IfcBuildingStorey");
+    expect(rows(STOREY, "belongs")).toBeUndefined();
+    for (const e of m.elements())
+      for (const s of allSets(view(e.id, "info"))) {
+        expect(s.props.length).toBeGreaterThan(0);
+        expect(s.props.every((p) => p.value != null && p.value !== "")).toBe(true);
+      }
+  });
+
+  it("names the hosts, what they say closed at first", () => {
+    const [host] = view(DOOR, "info").hosts;
+    expect([host.from, host.via]).toEqual([WALL, ["fills"]]);
+    expect(host.sets.every((s) => !s.open)).toBe(true);
+    const said = host.sets.flatMap((s) => s.props.map((p) => p.name));
+    expect(said).toContain("Material");
+    expect(said).not.toContain("GlobalId");
+    // a host that says nothing more is named too
+    const FLIGHT_COVERING = 152;
+    expect(view(FLIGHT_COVERING, "info").hosts.map((h) => h.from)).toContain(171);
+    expect(view(FLIGHT_COVERING, "properties").hosts).toEqual([]);
+  });
+
+  it("has every attribute and property of the sets that are not properties or quantities, once", () => {
+    for (const e of m.elements()) {
+      const sets: PropSet[] = m.allSets(e.id).filter((s) => s.kind !== "qto" && s.kind !== "pset");
+      const given = sets.flatMap((s) => s.props).filter((p) => p.value != null && p.value !== "");
+      const shown = view(e.id, "info")
+        .own.filter((s) => s.name !== "where")
+        .flatMap((s) => s.props)
+        .filter((p) => p.name !== "Class" && p.name !== "IFC id");
+      expect(shown.map((p) => p.value).sort()).toEqual(given.map((p) => p.value).sort());
+    }
+  });
+});
+
+describe("quantities and properties", () => {
+  it("are split by what the sets are, not by their names", () => {
+    expect(list(view(BEAM, "quantities"))).toEqual([
+      "Quantities: Kpl, Paino, Aika, Kerros.Width, Kerros.Volume, GrossArea",
+    ]);
+    expect(list(view(BEAM, "properties"))).toEqual([]);
+    expect(view(WALL, "properties").own.map((s) => s.name)).toEqual(["Mitat", "Muut"]);
+    expect(list(view(WALL, "quantities"))).toEqual([]);
+  });
+
+  it("every set is in one of them, every element's and its hosts'", () => {
+    for (const e of m.elements()) {
+      const p = panelSets(m, e.id, fi);
+      const views = VIEWS.flatMap((v) => allSets(inView(p, v)));
+      expect(views.map((s) => s.at).sort((a, b) => a - b)).toEqual(allSets(p).map((s) => s.at));
+    }
+  });
+
+  it("the element's own sets first, then the type's, the systems' and those above, each marked", () => {
+    expect(view(DOOR, "properties").own.map((s) => s.mark)).toEqual(["type", "type"]);
+    expect(view(DUCT, "properties").own.map((s) => [s.name, s.mark])).toEqual([
+      ["FI_Järjestelmä", "system"],
+      ["Ryhmätiedot", "system"],
+      ["FI_Järjestelmä", "up"],
+    ]);
+    expect(view(WALL, "properties").own.map((s) => s.mark)).toEqual([undefined, undefined]);
+    expect(view(DOOR, "properties").hosts[0].sets.map((s) => s.name)).toEqual(["Mitat", "Muut"]);
+  });
+
+  it("keep their places when some are left out", () => {
     const p = panelSets(m, DOOR, fi);
     expect(allSets(p).map((s) => s.at)).toEqual(allSets(p).map((_s, i) => i));
-    const [hit] = narrow(p, { query: "isexternal" }, fi).own;
-    expect(hit.at).toBe(p.own.findIndex((s) => s.name === "Pset_DoorCommon"));
-    expect(hit.props.map((x) => x.at)).toEqual([hit.set.props.findIndex((x) => x.name === "IsExternal")]);
+    const [hit] = search(p, "isexternal", fi).own;
+    expect(hit.at).toBe(named(p.own, "Pset_DoorCommon").at);
+    expect(hit.props.map((x) => x.at)).toEqual([1]);
   });
 });
 
 describe("the search", () => {
   it("shows everything while there is no text", () => {
     const p = panelSets(m, WALL, fi);
-    expect(narrow(p, { query: "" }, fi)).toBe(p);
-    expect(narrow(p, { query: "  " }, fi)).toBe(p);
+    expect(search(p, "", fi)).toBe(p);
+    expect(search(p, "  ", fi)).toBe(p);
   });
 
   it("shows the whole set for its name, only the property for a property's, whatever the case", () => {
@@ -77,42 +219,41 @@ describe("the search", () => {
       "Mitat: Pinta-ala, Tilavuus, Paksuus, Kerroin, Luokka, Lista, Alue, Asetus, Taulukko",
     ]);
     expect(find(WALL, "paksu")).toEqual(["Mitat: Paksuus"]);
-    expect(find(WALL, "globalid")).toEqual(["Basics: GlobalId"]);
-    expect(find(WALL, "basics")[0]).toMatch(/^Basics: GlobalId, /);
+    expect(find(WALL, "globalid")).toEqual(["what: GlobalId"]);
+    // the info groups' names are not the model's: not looked for
+    expect(find(WALL, "belongs")).toEqual([]);
+  });
+
+  it("looks in all the views at once", () => {
+    expect(find(BEAM, "a").map((x) => x.split(":")[0])).toEqual(["what", "where", "belongs", "Quantities"]);
+    expect(find(WALL, "la").map((x) => x.split(":")[0])).toEqual(["what", "belongs", "Mitat", "Muut"]);
   });
 
   it("finds values as they are shown: the decimal mark, the unit, yes and no", () => {
     expect(find(WALL, "0,24")).toEqual(["Mitat: Paksuus"]);
     expect(find(WALL, "0.24")).toEqual([]);
     expect(find(WALL, "0.24", en)).toEqual(["Mitat: Paksuus"]);
-    expect(find(WALL, "2,5 m²")).toEqual(["Mitat: Pinta-ala"]);
+    expect(find(WALL, "0,24 m")).toEqual(["Mitat: Paksuus"]);
     expect(find(DOOR, "ei30")).toEqual(["Pset_DoorCommon: FireRating"]);
-    expect(find(DOOR, "kyllä")).toContain("Type: ParameterTakesPrecedence");
-    expect(find(DOOR, "yes", en)).toContain("Type: ParameterTakesPrecedence");
+    expect(find(DOOR, "kyllä")).toContain("what: Type · ParameterTakesPrecedence");
+    expect(find(DOOR, "yes", en)).toContain("what: Type · ParameterTakesPrecedence");
   });
 
   it("finds a figure with its digit groups and minus typed on a keyboard", () => {
-    const p: PanelSets = {
-      own: [
-        {
-          ...panelSets(m, WALL, fi).own[0],
-          props: [
-            { name: "a", value: 1234567.5, at: 0, key: "a" },
-            { name: "b", value: -3.2, at: 1, key: "b" },
-          ],
-        },
-      ],
-      hosts: [],
-    };
-    for (const query of ["1 234 567,5", "1234567,5"]) expect(list(narrow(p, { query }, fi))).toEqual(["Basics: a"]);
-    expect(list(narrow(p, { query: "-3,2" }, fi))).toEqual(["Basics: b"]);
+    const props = [
+      { name: "a", value: 1234567.5, at: 0 },
+      { name: "b", value: -3.2, at: 1 },
+    ];
+    const p: PanelSets = { own: [{ ...panelSets(m, WALL, fi).own[0], props }], hosts: [] };
+    for (const query of ["1 234 567,5", "1234567,5"]) expect(list(search(p, query, fi))).toEqual(["what: a"]);
+    expect(list(search(p, "-3,2", fi))).toEqual(["what: b"]);
   });
 
   it("covers the hosts' and the parent groups' sets, and leaves out hosts without a hit", () => {
     expect(find(DOOR, "paksuus")).toEqual(["100 Mitat: Paksuus"]);
-    expect(narrow(panelSets(m, DOOR, fi), { query: "isexternal" }, fi).hosts).toEqual([]);
-    const up = narrow(panelSets(m, DUCT, fi), { query: "ilmanvaihto" }, fi).own;
-    expect(up.some((s) => s.set.via)).toBe(true);
+    expect(search(panelSets(m, DOOR, fi), "isexternal", fi).hosts).toEqual([]);
+    const up = search(panelSets(m, DUCT, fi), "ilmanvaihto", fi).own;
+    expect(up.some((s) => s.mark === "up")).toBe(true);
   });
 
   it("finds nothing: no sets", () => {
@@ -120,62 +261,12 @@ describe("the search", () => {
   });
 });
 
-describe("favourites", () => {
-  it("are added and taken away", () => {
-    expect(toggleFavourite(["a"], "b")).toEqual(["a", "b"]);
-    expect(toggleFavourite(["a", "b"], "a")).toEqual(["b"]);
-  });
-
-  it("are shown in the panel's order under their sets, attributes too, in every element that has them", () => {
-    const wall = panelSets(m, WALL, fi);
-    const favourites = new Set([
-      keyOf(wall, "Mitat", "Tilavuus"),
-      keyOf(wall, "Mitat", "Pinta-ala"),
-      keyOf(wall, "Basics", "Name"),
-    ]);
-    expect(list(narrow(wall, { favourites }, fi))).toEqual(["Basics: Name", "Mitat: Pinta-ala, Tilavuus"]);
-    const SLAB = 110;
-    expect(list(narrow(panelSets(m, SLAB, en), { favourites }, en))).toEqual([
-      "Basics: Name",
-      "Mitat: Pinta-ala, Tilavuus",
-    ]);
-    // the wall's own sets are the door's host's: another favourite
-    expect(list(narrow(panelSets(m, DOOR, fi), { favourites }, fi))).toEqual(["Basics: Name"]);
-  });
-
-  it("tell the element's own, a host's and a parent group's property of the same name apart", () => {
-    const door = panelSets(m, DOOR, fi);
-    const host = door.hosts[0].sets.find((s) => s.name === "Mitat")?.props[0].key as string;
-    expect(list(narrow(door, { favourites: new Set([host]) }, fi))).toEqual(["100 Mitat: Pinta-ala"]);
-    expect(list(narrow(panelSets(m, WALL, fi), { favourites: new Set([host]) }, fi))).toEqual([]);
-
-    const duct = panelSets(m, DUCT, fi);
-    const PROP = "04 Järjestelmätyyppi";
-    const of = (up: boolean) =>
-      duct.own.find((s) => !!s.set.via === up && s.name === "FI_Järjestelmä")?.props.find((x) => x.name === PROP)
-        ?.key as string;
-    expect(of(true)).not.toBe(of(false));
-    const up = narrow(duct, { favourites: new Set([of(true)]) }, fi).own;
-    expect(up.map((s) => s.props.map((x) => x.value))).toEqual([["Ilmanvaihto"]]);
-  });
-
-  it("are searched too", () => {
-    const wall = panelSets(m, WALL, fi);
-    const favourites = new Set([keyOf(wall, "Mitat", "Tilavuus"), keyOf(wall, "Mitat", "Paksuus")]);
-    expect(list(narrow(wall, { query: "paksu", favourites }, fi))).toEqual(["Mitat: Paksuus"]);
-    expect(list(narrow(wall, { query: "mitat", favourites }, fi))).toEqual(["Mitat: Tilavuus, Paksuus"]);
-    expect(list(narrow(wall, { query: "muut", favourites }, fi))).toEqual([]);
-  });
-
-  it("none of them: no sets", () => {
-    expect(list(narrow(panelSets(m, WALL, fi), { favourites: new Set() }, fi))).toEqual([]);
-  });
-});
-
 describe("open sets", () => {
   const door = panelSets(m, DOOR, fi);
-  const own = door.own.find((s) => s.name === "Pset_DoorCommon") as PanelSets["own"][number];
-  const host = door.hosts[0].sets.find((s) => s.name === "Mitat") as PanelSets["own"][number];
+  const own = named(door.own, "Pset_DoorCommon");
+  const host = named(door.hosts[0].sets, "Mitat");
+  const mine = named(panelSets(m, WALL, fi).own, "Mitat"); // the host's set, as its own
+  const V = "properties";
 
   it("at first: the element's own open, its hosts' closed", () => {
     expect(isOpen({}, own)).toBe(true);
@@ -183,30 +274,42 @@ describe("open sets", () => {
   });
 
   it("are remembered by the set's name and whose it is", () => {
-    let open: OpenSets = withOpen({}, [own], false);
+    let open: OpenSets = withOpen({}, own, false);
     expect(isOpen(open, own)).toBe(false);
-    open = withOpen(open, [host], true);
+    open = withOpen(open, host, true);
     expect(isOpen(open, host)).toBe(true);
-    // the wall's own set of the same name is as it was
-    const mine = panelSets(m, WALL, fi).own.find((s) => s.name === "Mitat") as PanelSets["own"][number];
     expect(isOpen(open, mine)).toBe(true);
-    expect(isOpen(withOpen(open, [mine], false), host)).toBe(true);
+    expect(isOpen(withOpen(open, mine, false), host)).toBe(true);
   });
 
-  it("keep only what differs from how it is at first", () => {
-    let open: OpenSets = withOpen({}, [own, host], false);
+  it("keep only what differs", () => {
+    const open = withOpen(withOpen({}, own, false), host, false);
     expect(Object.keys(open)).toEqual([own.key]);
-    open = withOpen(open, [own], true);
-    expect(open).toEqual({});
+    expect(withOpen(open, own, true)).toEqual({});
   });
 
-  it("in the favourites all are open at first, with a memory of their own", () => {
-    const open = withOpen({}, [own], false);
-    expect(isOpen(open, own, true)).toBe(true);
-    expect(isOpen({}, host, true)).toBe(true);
-    const closed = withOpen({}, [host], false, true);
-    expect(isOpen(closed, host, true)).toBe(false);
-    expect(isOpen(closed, host)).toBe(false);
-    expect(isOpen(withOpen(closed, [host], true), host, true)).toBe(false);
+  it("all closed: those not seen yet too, until the user opens one", () => {
+    let open = withAllOpen(withOpen({}, host, true), V, false);
+    for (const s of [own, host, mine]) expect(isOpen(open, s)).toBe(false);
+    open = withOpen(open, mine, true);
+    expect(isOpen(open, mine)).toBe(true);
+    expect(isOpen(open, own)).toBe(false);
+    expect(withOpen(open, mine, false)).toEqual({ "properties:*": false });
+    // closing all again forgets the one opened
+    expect(withAllOpen(open, V, false)).toEqual({ "properties:*": false });
+  });
+
+  it("all opened: the hosts' and those not seen yet too, until the user closes one", () => {
+    let open = withAllOpen({}, V, true);
+    for (const s of [own, host, mine]) expect(isOpen(open, s)).toBe(true);
+    open = withOpen(open, host, false);
+    expect(isOpen(open, host)).toBe(false);
+    expect(isOpen(open, mine)).toBe(true);
+  });
+
+  it("each view apart", () => {
+    const quantities = named(panelSets(m, BEAM, fi).own, "Quantities");
+    expect(isOpen(withAllOpen({}, V, false), quantities)).toBe(true);
+    expect(isOpen(withAllOpen({}, "quantities", false), quantities)).toBe(false);
   });
 });
