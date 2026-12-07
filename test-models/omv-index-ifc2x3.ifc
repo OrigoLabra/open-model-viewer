@@ -1,7 +1,7 @@
 ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');
-FILE_NAME('omv-index-ifc2x3.ifc','2026-12-04T00:00:00',('open-model-viewer'),('open-model-viewer'),'hand-written','','');
+FILE_NAME('omv-index-ifc2x3.ifc','4.12.2026',(''),$,'hand-written','','');
 FILE_SCHEMA(('IFC2X3'));
 ENDSEC;
 DATA;

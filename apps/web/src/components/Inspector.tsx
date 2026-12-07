@@ -4,13 +4,14 @@
 import { slotOf, type Value } from "@open-model-viewer/core";
 import { classLabel, unitLabel } from "@open-model-viewer/takeoff";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useDeferredValue, useMemo, useState } from "react";
 import { figure, valueText } from "../format.ts";
 import { formatNumber, setName, useT } from "../i18n/index.ts";
 import {
   allSets,
   inView,
   isOpen,
+  nameOrder,
   type PanelProp,
   type PanelSet,
   panelSets,
@@ -24,6 +25,7 @@ import {
 } from "../properties.ts";
 import { session } from "../session.ts";
 import { setUi, useUi } from "../store.ts";
+import { ModelInfo } from "./ModelInfo.tsx";
 import { PanelSearch, PanelSwitch } from "./PanelTop.tsx";
 
 export function Inspector() {
@@ -39,7 +41,7 @@ export function Inspector() {
     body = <ElementView id={sel.ids[0]} alike={sel.ids.length} />;
     one = true;
   } else if (sel.ids.length) body = <ManyView ids={sel.ids} title={sel.title ?? t("common.selection")} />;
-  else body = <p className="hint">{t("inspector.empty")}</p>;
+  else body = <ModelInfo />;
   return (
     <div className="panel">
       {/* one element's view has the top of its own, in use */}
@@ -136,17 +138,37 @@ function Val({ v, unit }: { v: Value; unit?: string }) {
   );
 }
 
+/** A system or group under those it is in, one on each line from the top down. */
+function Path({ names }: { names: readonly string[] }) {
+  return (
+    <ol className="path">
+      {names.map((name, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a name can come twice, its place does not change
+        <li key={i} style={{ "--level": Math.min(i, MAX_INDENT) } as CSSProperties}>
+          {name}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Deeper levels of a path are no further right: they would squeeze. */
+const MAX_INDENT = 6;
+/** A text longer than this is read better over the panel's width than in the values' column. */
+const LONG = 80;
+
 function Props({ props }: { props: readonly PanelProp[] }) {
   return (
     <dl className="props">
-      {props.map(({ at, name, value, unit }) => (
-        <div key={at} className="prop">
-          <dt title={name}>{name}</dt>
-          <dd>
-            <Val v={value} unit={unit} />
-          </dd>
-        </div>
-      ))}
+      {props.map(({ at, name, value, unit, above }) => {
+        const wide = above || String(value).length > LONG;
+        return (
+          <div key={at} className={wide ? "prop wide" : "prop"}>
+            <dt title={name}>{name}</dt>
+            <dd>{above ? <Path names={[...above, String(value)]} /> : <Val v={value} unit={unit} />}</dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -189,13 +211,12 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
   const query = useDeferredValue(text);
   const searching = searchText(query) !== "";
   const words: Words = useMemo(() => {
-    const compare = new Intl.Collator(L.locale).compare;
     const className = (cls: string) => {
       const label = classLabel(L, cls);
       return label !== cls ? `${label} · ${cls}` : cls;
     };
     return {
-      compare,
+      compare: nameOrder(L.locale),
       setName,
       value: (v, unit) => valueText(v, L, unit),
       className,
@@ -204,6 +225,9 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
       cls: L.cols.cls,
       id: t("inspector.id"),
       model: t("inspector.model"),
+      code: t("inspector.code"),
+      type: t("inspector.set.Type"),
+      unnamed: t("common.unnamed"),
     };
   }, [L, t]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the model's data changes (dataVersion)

@@ -62,6 +62,9 @@ The properties panel shows the element's
 attributes, type, material, classification, systems, property sets and quantities. Figures are shown in SI units (m, m²,
 m³, kg …) where the model [states their unit](./data-correctness.md#how-figures-are-calculated).
 
+When nothing is selected, the panel shows who made each open model's file, with which application and when, and its IFC
+version, as the file states them. What the file leaves empty is left out.
+
 ### The views of an element
 
 When one element is selected, the panel shows its information in three views:

@@ -166,6 +166,7 @@
     "ofIdentical": "1 / {{count, number}} identical",
     "id": "IFC id",
     "model": "Model",
+    "code": "Code",
     "place": {
       "IfcSite": "Site",
       "IfcBuilding": "Building",
@@ -189,6 +190,12 @@
     "noProperties": "This element has no property sets.",
     "openAll": "Open all",
     "closeAll": "Close all",
+    "file": {
+      "format": "Format",
+      "application": "Made with",
+      "author": "Made by",
+      "time": "Made on"
+    },
     "kind": {
       "qto": "quantities",
       "type": "type",

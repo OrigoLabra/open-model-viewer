@@ -1041,32 +1041,47 @@ button.twisty:hover {
 .set > .props {
   padding: 2px 12px 4px 26px;
 }
-/* a value that does not fit beside its name goes whole on the line below it */
+/* the values in a column; a long text and a path (.wide) below their name */
 .prop {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr); /* a GlobalId fits */
   gap: 0 10px;
   padding: 2px 0;
   border-bottom: 1px dashed var(--line);
   font-size: 12.5px;
   line-height: 18px;
 }
+.prop.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
 .prop:last-child {
   border-bottom: 0;
 }
 .prop dt {
-  flex: 1 1 auto;
-  min-width: 44%;
-  max-width: 100%;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .prop dd {
-  flex: 999 1 auto;
   margin: 0;
   min-width: 0;
+}
+/* a system or group under those it is in: a level's indent with a thin line, the element's own last */
+.path {
+  margin: 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+  color: var(--muted);
+}
+.path li {
+  padding-left: calc(var(--level) * 11px);
+  background:
+    repeating-linear-gradient(to right, transparent 0 3px, var(--line) 3px 4px, transparent 4px 11px) no-repeat 0 0 /
+    calc(var(--level) * 11px) 100%;
+  overflow-wrap: anywhere;
+}
+.path li:last-child {
+  color: var(--text);
+  font-weight: 600;
 }
 .val {
   overflow-wrap: anywhere;
