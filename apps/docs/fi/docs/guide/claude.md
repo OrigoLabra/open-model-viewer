@@ -19,7 +19,8 @@ Pyydä sitten vaikka: *Avaa malli Open Model Viewerissä.*
 ### Cowork
 
 Cowork käyttää samaa laajennusta: asenna se kuten yllä. Uudet Cowork-tehtävät ajetaan pilvessä, ja ne pääsevät koneellesi
-Claude Desktopin kautta, joten pidä se auki. Jos Cowork ei löydä Open Model Vieweriä, kysy Claude Desktopin
+Claude Desktopin kautta, joten pidä se auki. Jos Cowork ei löydä Open Model Vieweriä, lisää se pluginina: **Plugins →
+Add → Add marketplace**, kirjoita `OrigoLabra/open-model-viewer` (vaatii [Node.js](https://nodejs.org):n). Tai kysy
 tavallisessa keskustelussa.
 
 Mallin kansiota ei tarvitse yhdistää Coworkiin: sovellus avaa mallin itse. Yhdistetyn kansion tiedostoja Claude voi
