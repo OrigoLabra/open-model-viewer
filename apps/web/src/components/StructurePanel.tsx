@@ -7,9 +7,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, Eye, EyeOff, SquareDashed } from "lucide-react";
 import { memo, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n/index.ts";
+import { marker } from "../selection.ts";
 import { session } from "../session.ts";
 import { setUi, type TreeMode, useUi } from "../store.ts";
-import { buildTree, flatten, type TNode, type TRow } from "../tree.ts";
+import { buildTree, flatten, type TNode, type TRow, treePick } from "../tree.ts";
+import { noTextRange } from "./drag.ts";
 import { Menu, useMenu } from "./Menu.tsx";
 
 const ROW = 26;
@@ -93,7 +95,8 @@ function Tree() {
   });
   const keys = toggled.roots === roots ? toggled.keys : new Set<string>();
   const rows = useMemo(() => flatten(roots, keys), [roots, keys]);
-  const selected = useMemo(() => new Set(selection.ids), [selection]);
+  const list = `tree:${mode}`;
+  const marked = useMemo(() => marker(list, selection), [list, selection]);
 
   const scroll = useRef<HTMLDivElement>(null);
   const virt = useVirtualizer({
@@ -110,41 +113,29 @@ function Tree() {
     setToggled({ mode, roots, keys: next });
   };
 
-  const onSelect = (r: TRow, e: React.MouseEvent) => {
-    const add = e.ctrlKey || e.metaKey || e.shiftKey;
-    const node = r.node;
-    if (node.id != null && !node.kids) {
-      // an element: Ctrl/Shift adds or removes it
-      if (add) {
-        const cur = selection.ids;
-        session.select({ ids: cur.includes(node.id) ? cur.filter((x) => x !== node.id) : [...cur, node.id] });
-      } else session.select({ ids: [node.id] });
-      return;
-    }
-    const ids = node.ids();
-    if (add) session.addToSelection(ids);
-    else session.select({ ids, title: node.label, node: node.key });
-  };
-
   return (
-    <div className="tree" ref={scroll} role="tree" aria-label={t("tree.title")} data-testid="tree">
+    <div
+      className="tree"
+      ref={scroll}
+      role="tree"
+      aria-label={t("tree.title")}
+      aria-multiselectable
+      data-testid="tree"
+      onMouseDown={noTextRange}
+    >
       <div style={{ height: virt.getTotalSize(), position: "relative" }}>
         {virt.getVirtualItems().map((v) => {
           const r = rows[v.index];
-          const node = r.node;
-          const sel =
-            selection.node === node.key ||
-            (node.id != null && !selection.node && selected.has(node.id) && !node.kids) ||
-            (node.id != null && node.kids != null && selection.ids.length === 1 && selection.ids[0] === node.id);
           return (
             <TreeRow
-              key={`${v.index}:${node.key}`}
+              key={`${v.index}:${r.node.key}`}
               row={r}
               top={v.start}
-              selected={sel}
+              selected={marked(treePick(r))}
               visVersion={visVersion}
               onToggle={toggle}
-              onSelect={onSelect}
+              onSelect={(e) => session.pickRow(list, rows.map(treePick), v.index, e)}
+              onEye={() => session.toggleRow(list, treePick(r))}
             />
           );
         })}
@@ -159,13 +150,15 @@ const TreeRow = memo(function TreeRow({
   selected,
   onToggle,
   onSelect,
+  onEye,
 }: {
   row: TRow;
   top: number;
   selected: boolean;
   visVersion: number;
   onToggle: (key: string) => void;
-  onSelect: (r: TRow, e: React.MouseEvent) => void;
+  onSelect: (e: React.MouseEvent) => void;
+  onEye: () => void;
 }) {
   const { t } = useT();
   const { node, depth, open } = row;
@@ -200,7 +193,7 @@ const TreeRow = memo(function TreeRow({
         aria-label={t("tree.showHide")}
         title={t("tree.showHide")}
         disabled={state === "none"}
-        onClick={() => session.toggleVisible(node.ids())}
+        onClick={onEye}
         tabIndex={-1}
       >
         {state === "off" ? <EyeOff size={14} /> : state === "none" ? <SquareDashed size={12} /> : <Eye size={14} />}
@@ -208,7 +201,7 @@ const TreeRow = memo(function TreeRow({
       <button
         type="button"
         className="tree-label"
-        onClick={(e) => onSelect(row, e)}
+        onClick={onSelect}
         title={node.sub ? `${node.label} · ${node.sub}` : node.label}
       >
         <span className="nm">{node.label}</span>
@@ -225,6 +218,7 @@ function Classes() {
   useUi((s) => s.visVersion);
   const model = useUi((s) => s.model);
   const v = session.viewer;
+  const last = useRef<string | null>(null);
   const rows = useMemo(() => {
     const out: { cls: string; label: string; ids: number[]; n: number }[] = [];
     for (const [cls, ids] of session.byClass) {
@@ -235,6 +229,14 @@ function Classes() {
     return out.sort((a, b) => a.label.localeCompare(b.label, L.locale));
     // biome-ignore lint/correctness/useExhaustiveDependencies: the class list changes with the model (and its labels)
   }, [model, L, v]);
+  /** Shows or hides a class; with Shift, also those between it and the one clicked before. */
+  const show = (i: number, on: boolean, shift: boolean) => {
+    const at = shift ? rows.findIndex((r) => r.cls === last.current) : -1;
+    const from = at < 0 ? i : at;
+    last.current = rows[i].cls;
+    const ids = rows.slice(Math.min(from, i), Math.max(from, i) + 1).flatMap((r) => r.ids);
+    void session.viewer?.setVisible(ids, on);
+  };
   return (
     <div className={`classes${open ? " open" : ""}`}>
       <button type="button" className="classes-head" aria-expanded={open} onClick={() => setUi({ classesOpen: !open })}>
@@ -243,17 +245,17 @@ function Classes() {
       </button>
       {open && (
         <div className="classes-list" data-testid="classes">
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const st = session.visState(r.ids);
             return (
-              <label key={r.cls} className="check" title={r.cls}>
+              <label key={r.cls} className="check" title={r.cls} onMouseDown={noTextRange}>
                 <input
                   type="checkbox"
                   checked={st !== "off"}
                   ref={(el) => {
                     if (el) el.indeterminate = st === "mixed";
                   }}
-                  onChange={(e) => void session.viewer?.setVisible(r.ids, e.target.checked)}
+                  onChange={(e) => show(i, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)}
                 />
                 <span className="nm">{r.label}</span>
                 <span className="count">{r.n}</span>

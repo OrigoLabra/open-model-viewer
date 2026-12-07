@@ -240,7 +240,7 @@
     "visible_one": "{{count, number}} element visible",
     "visible_other": "{{count, number}} elements visible",
     "readIn": "read in {{seconds}} s",
-    "mouseHelp": "Left drag orbits · right drag pans · wheel zooms · click selects (Ctrl/Shift adds) · double-click focuses · [ ] \\ panels"
+    "mouseHelp": "Left drag orbits · right or middle drag pans · wheel zooms · click selects (Ctrl adds, Shift a range) · double-click focuses · [ ] \\ panels"
   },
   "panels": {
     "left": "Structure panel ([)",

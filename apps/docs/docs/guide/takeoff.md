@@ -45,7 +45,9 @@ The exports follow the table: a summed column has its sums in the CSV and the wo
 ## Group, sort and sum
 
 Group by one or more columns (for example class → storey → type). Every group shows its count and sums;
-groups can be opened and closed. Selecting rows selects the elements in 3D, and the other way round.
+groups can be opened and closed. Selecting rows selects the elements in 3D, and the other way round. Ctrl + click (Cmd on a Mac) adds or removes a row and
+Shift + click selects a range, group rows too; double-click focuses on the row's elements
+([selecting](./viewing#select-and-read-properties)).
 
 ## Filter
 

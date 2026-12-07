@@ -240,7 +240,7 @@
     "visible_one": "{{count, number}} kappale näkyvissä",
     "visible_other": "{{count, number}} kappaletta näkyvissä",
     "readIn": "luettu {{seconds}} s",
-    "mouseHelp": "Vasen kiertää · oikea siirtää · rulla zoomaa · klikkaus valitsee (Ctrl/Shift lisää) · kaksoisklikkaus kohdistaa · [ ] \\ paneelit"
+    "mouseHelp": "Vasen kiertää · oikea tai keskipainike siirtää · rulla zoomaa · klikkaus valitsee (Ctrl lisää, Shift välin) · kaksoisklikkaus kohdistaa · [ ] \\ paneelit"
   },
   "panels": {
     "left": "Rakennepaneeli ([)",

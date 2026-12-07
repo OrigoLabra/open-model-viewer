@@ -8,6 +8,7 @@ import {
   type Dataset,
   EMPTY,
   GROUP_SORT,
+  type Labels,
   type Line,
   membersOf,
   type Row,
@@ -20,9 +21,11 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Filter, MoreVertical } f
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { fixed } from "../format.ts";
 import { formatNumber, useT } from "../i18n/index.ts";
-import { session } from "../session.ts";
+import { marker } from "../selection.ts";
+import { type SessionRow, session } from "../session.ts";
 import { useUi } from "../store.ts";
 import { AggMark, HeaderMenu } from "./ColumnMenus.tsx";
+import { noTextRange } from "./drag.ts";
 import { type Anchor, Menu } from "./Menu.tsx";
 import { VisibleCount } from "./StatusBar.tsx";
 
@@ -30,6 +33,24 @@ const ROW = 28;
 const LABEL: Col = { key: "__label", label: "" };
 
 const width = (c: Col, first: boolean) => (first ? 280 : c.num ? 112 : c.key === "note" ? 220 : 170);
+
+/** A line of the table as the selection sees it. */
+const pickLine = (l: Line, folded: ReadonlySet<string>, L: Labels): SessionRow => {
+  if (l.group) {
+    const g = l.group;
+    return {
+      key: g.path,
+      depth: g.depth,
+      open: !folded.has(g.path),
+      own: [],
+      ids: () => g.rows.map((r) => r.id),
+      alone: { group: g.path, title: g.value === EMPTY ? L.empty : g.value },
+    };
+  }
+  const own = membersOf(l.item);
+  return { key: itemKey(l.item), depth: l.depth, open: false, own, ids: () => own, alone: { alike: own.length > 1 } };
+};
+const itemKey = (r: Row) => `i:${r.id}`;
 
 export function DataTable({
   d,
@@ -81,8 +102,9 @@ export function DataTable({
     overscan: 16,
   });
 
+  const list = `table:${d.id}:${keys.join("/")}`;
+  const marked = useMemo(() => marker(list, selection), [list, selection]);
   // a selection made elsewhere (3D, tree) scrolls the table to its row
-  const selSet = useMemo(() => new Set(selection.ids), [selection]);
   const lineOf = useMemo(() => {
     const m = new Map<number, number>();
     lines.forEach((l, i) => {
@@ -103,17 +125,14 @@ export function DataTable({
   const isFiltered = (k: string) => !!filters?.[k] && d.cols.some((c) => c.key === k);
   const [drag, setDrag] = useState<{ col: string; over?: string; after?: boolean } | null>(null);
 
-  const onItem = (r: Row) => {
-    const ids = membersOf(r);
-    session.select({ ids, alike: ids.length > 1, fromTable: true });
-  };
-  const onGroup = (g: NonNullable<Line["group"]>) =>
-    session.select({
-      ids: g.rows.map((r) => r.id),
-      group: g.path,
-      title: g.value === EMPTY ? L.empty : g.value,
-      fromTable: true,
-    });
+  const onPick = (i: number, e: React.MouseEvent) =>
+    session.pickRow(
+      list,
+      lines.map((l) => pickLine(l, folded, L)),
+      i,
+      e,
+      true,
+    );
   const toggleFold = (path: string) => {
     const next = new Set(folded);
     if (next.has(path)) next.delete(path);
@@ -125,7 +144,14 @@ export function DataTable({
     i === 0 && keys.length ? [...keys.map(label), c.label].filter(Boolean).join(" › ") : c.label;
 
   return (
-    <div className="table-scroll" ref={scroll} role="grid" aria-rowcount={lines.length + 2} data-testid="table">
+    <div
+      className="table-scroll"
+      ref={scroll}
+      role="grid"
+      aria-rowcount={lines.length + 2}
+      aria-multiselectable
+      data-testid="table"
+    >
       <div className="table-inner" style={{ gridTemplateColumns: grid, width: "max-content", minWidth: "100%" }}>
         <div className="thead" role="row" style={{ gridTemplateColumns: grid }}>
           {shown.map((c, i) => {
@@ -216,7 +242,7 @@ export function DataTable({
             );
           })}
         </div>
-        <div className="tbody" style={{ height: virt.getTotalSize() }}>
+        <div className="tbody" style={{ height: virt.getTotalSize() }} onMouseDown={noTextRange}>
           {lines.length === 0 && <div className="empty-row">{t("table.noRows")}</div>}
           {virt.getVirtualItems().map((vi) => {
             const l = lines[vi.index];
@@ -232,14 +258,13 @@ export function DataTable({
                   shown={shown}
                   keyLabel={label(g.key)}
                   folded={folded.has(g.path)}
-                  selected={selection.group === g.path}
+                  selected={marked({ key: g.path, own: [] })}
                   onFold={toggleFold}
-                  onSelect={onGroup}
+                  onSelect={(e) => onPick(vi.index, e)}
                 />
               );
             }
             const r = l.item;
-            const sel = !selection.group && selSet.has(r.id);
             return (
               <ItemLine
                 key={`i${vi.index}:${r.id}`}
@@ -248,8 +273,8 @@ export function DataTable({
                 r={r}
                 depth={keys.length ? l.depth : 0}
                 shown={shown}
-                selected={sel}
-                onSelect={onItem}
+                selected={marked({ key: itemKey(r), own: membersOf(r) })}
+                onSelect={(e) => onPick(vi.index, e)}
               />
             );
           })}
@@ -328,7 +353,7 @@ const GroupLine = memo(function GroupLine({
   folded: boolean;
   selected: boolean;
   onFold: (path: string) => void;
-  onSelect: (g: NonNullable<Line["group"]>) => void;
+  onSelect: (e: React.MouseEvent) => void;
 }) {
   const { L } = useT();
   return (
@@ -338,7 +363,7 @@ const GroupLine = memo(function GroupLine({
       aria-selected={selected}
       aria-expanded={!folded}
       style={{ top, gridTemplateColumns: grid }}
-      onClick={() => onSelect(g)}
+      onClick={onSelect}
       onDoubleClick={() => session.fit(g.rows.map((r) => r.id))}
       data-path={g.path}
     >
@@ -379,7 +404,7 @@ const ItemLine = memo(function ItemLine({
   depth: number;
   shown: Col[];
   selected: boolean;
-  onSelect: (r: Row) => void;
+  onSelect: (e: React.MouseEvent) => void;
 }) {
   const n = membersOf(r).length;
   return (
@@ -388,7 +413,7 @@ const ItemLine = memo(function ItemLine({
       className={`tr${selected ? " selected" : ""}`}
       aria-selected={selected}
       style={{ top, gridTemplateColumns: grid }}
-      onClick={() => onSelect(r)}
+      onClick={onSelect}
       onDoubleClick={() => session.fit(membersOf(r))}
       data-id={r.id}
       data-members={n > 1 ? n : undefined}

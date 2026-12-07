@@ -21,8 +21,8 @@ yhteensä-rivi kertovat, montako rakennusosaa kaikista avoimista malleista on n�
 ## Liikkuminen
 
 - Kierto: vedä. Näkymä kiertyy osoittimen alla olevan mallin kohdan ympäri; tyhjän kohdan päältä se kiertyy näkymän
-  nykyisen keskipisteen ympäri.
-- Siirto: oikea painike tai kaksi sormea.
+  nykyisen keskipisteen ympäri. Näkymä pysähtyy, kun hiiri pysähtyy.
+- Siirto: vedä hiiren rulla (keskipainike) tai oikea painike pohjassa, tai kahdella sormella.
 - Zoomaus: rulla tai nipistys. Rulla zoomaa kursorin alla olevaa kohtaa kohti askelin, jotka pienenevät lähemmäs
   tultaessa: se hidastuu pinnan lähellä ja pysähtyy juuri sen eteen eikä mene läpi. Tyhjän kohdan päällä se jatkaa
   eteenpäin.
@@ -38,13 +38,27 @@ Ylä on pohjakuva pohjoinen ylöspäin. Tahkojen painikkeisiin pääsee myös n�
 
 ## Valinta ja ominaisuudet
 
-Klikkaa osaa valitaksesi sen; pidä muokkausnäppäin pohjassa lisätäksesi valintaan. Ominaisuuspaneeli näyttää osan
+Klikkaa osaa valitaksesi sen; 3D-näkymässä Ctrl, Cmd tai Shift + klikkaus lisää osan valintaan tai poistaa sen.
+
+Rakennepuussa ja taulukoissa valitaan useita rivejä kuten tiedostoluettelossa:
+
+- Klikkaus: vain se rivi.
+- Ctrl + klikkaus (Macissa Cmd): lisää rivin tai poistaa sen.
+- Shift + klikkaus: kaikki rivit edellisestä klikatusta tähän, siinä järjestyksessä kuin ne näkyvät. Ctrl + Shift lisää
+  ne valintaan.
+
+Ryhmän rivi tarkoittaa kaikkia sen osia. Jos väli päättyy avatun ryhmän keskelle, vain välin rivit valitaan.
+
+Ominaisuuspaneeli näyttää osan
 attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Mitat näytetään metreinä,
 m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
 
 ## Rakennepuu ja näkyvyys
 
 Puu näyttää projekti → tontti → rakennus → kerros → osat. Piilota tai eristä kerros, luokka tai valinta.
+
+Rivin silmä näyttää tai piilottaa rivin. Jos rivi on yksi useista valituista, silmä näyttää tai piilottaa kaikki valitut.
+Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja tämän väliset luokat.
 
 ## Seuraavaksi
 

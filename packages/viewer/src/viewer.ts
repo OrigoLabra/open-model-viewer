@@ -278,7 +278,7 @@ COLLAPSED[15] = 1;
 
 /**
  * OrbitControls turning about a pivot instead of its target: after each update the turn it made is moved onto the
- * pivot (camera and target shifted together), so damping, touch and the angle limits stay OrbitControls' own.
+ * pivot (camera and target shifted together), so touch and the angle limits stay OrbitControls' own.
  */
 class Controls extends OrbitControls {
   /** The point turned about, or null for the target. */
@@ -297,14 +297,6 @@ class Controls extends OrbitControls {
     this.object.position.add(this.shift);
     this.target.add(this.shift);
     return changed;
-  }
-
-  /** Drops what is left of a damped turn or pan (before the camera is moved by other means). */
-  halt(): void {
-    // three is pinned to one version; these are OrbitControls' own pending deltas
-    const self = this as unknown as { _sphericalDelta: THREE.Spherical; _panOffset: THREE.Vector3 };
-    self._sphericalDelta.set(0, 0, 0);
-    self._panOffset.set(0, 0, 0);
   }
 }
 
@@ -439,7 +431,8 @@ export class Viewer {
     this.renderer = this.makeRenderer();
     host.appendChild(this.renderer.domElement);
     this.controls = new Controls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
+    this.controls.enableDamping = false; // the view stops when the mouse stops
+    this.controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN; // as the right button; the wheel zooms
     this.controls.addEventListener("change", () => this.changed());
     // the wheel is the view's own (cursor-anchored); OrbitControls keeps the pinch. Caught on the host before the canvas.
     host.addEventListener("wheel", this.onWheel, { capture: true, passive: false });
@@ -458,7 +451,7 @@ export class Viewer {
     const loop = () => {
       if (this.disposed) return;
       if (this.glide) this.glideStep();
-      // damping keeps the camera moving after the pointer is released
+      // the controls move the camera as the pointer moves; here the camera follows a glide's target and a pivot's shift
       if (this.controls.update()) this.dirty = true;
       const now = performance.now();
       if (this.cameraMoved()) this.movedAt = now;
@@ -1356,11 +1349,10 @@ export class Viewer {
     this.dirty = true;
   }
 
-  /** Ends a glide and what is left of a damped turn, and the pivot: the camera is about to be set. */
+  /** Ends a glide and lets the pivot go: the camera is about to be set. */
   private stopCamera(): void {
     this.glide = null;
     this.controls.pivot = null;
-    this.controls.halt();
   }
 
   /** Where the camera looks at the visible (or the given) elements from, and how far: and the clip planes for it. */
@@ -1582,7 +1574,8 @@ export class Viewer {
     let down: { x: number; y: number } | null = null;
     el.addEventListener("pointerdown", (e) => {
       if (!onCanvas(e)) return;
-      down = { x: e.clientX, y: e.clientY };
+      // only the left button (a finger, a pen) picks: the others pan, a second finger pinches
+      down = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
       this.glide = null;
       if (!e.isPrimary) return; // a second finger pinches or pans: the first one's pivot stays
       // the turn's pivot: the model under the pointer; nothing there, the view's centre as before
@@ -1607,9 +1600,13 @@ export class Viewer {
     });
     el.addEventListener("pointerup", (e) => {
       // a drag turns the camera; only a click picks
-      if (!onCanvas(e) || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
+      if (!onCanvas(e) || e.button !== 0 || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
       const add = e.ctrlKey || e.metaKey || e.shiftKey;
       void this.pickAt(e.clientX, e.clientY).then((id) => this.onPick(id, add));
+    });
+    // Windows: a middle press would start the browser's autoscroll
+    el.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
     });
   }
 

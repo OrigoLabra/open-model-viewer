@@ -38,6 +38,7 @@ import {
 } from "@open-model-viewer/takeoff";
 import type { TileSource, Viewer } from "@open-model-viewer/viewer";
 import { t } from "./i18n/index.ts";
+import { eyeIds, type Keys, type PickRow, pickRow } from "./selection.ts";
 import { type ColPrefs, openSettings, type Selection, type Stage, setUi, toast, ui, useUi } from "./store.ts";
 
 /** An open model: its slot (its elements' ids are slot × ID_STRIDE + express id) and its index, ids in its slot. */
@@ -47,6 +48,11 @@ interface OpenModel {
   size: number;
   data: ModelIndexData;
   seconds: number;
+}
+
+/** A row of the tree or the table, and what the inspector shows when it alone is picked. */
+export interface SessionRow extends PickRow {
+  alone?: Pick<Selection, "title" | "group" | "alike">;
 }
 
 /** The index of a model whose properties were not read: its file name in the tree, nothing else. */
@@ -456,11 +462,13 @@ class Session {
     void this.viewer?.select(ids);
   }
 
-  /** Adds to (or with `toggle`, removes from) the selection. */
-  addToSelection(ids: readonly number[]): void {
-    const cur = new Set(ui().selection.ids);
-    for (const id of ids) cur.add(id);
-    this.select({ ids: [...cur] });
+  /** A click on row `index` of the tree or the table (`list`), its rows in the order shown (selection.ts). */
+  pickRow(list: string, rows: readonly SessionRow[], index: number, keys: Keys, fromTable = false): void {
+    const { ids, pick } = pickRow(list, rows, index, keys, ui().selection);
+    const [only, more] = pick.rows;
+    // one row and nothing else: the inspector shows it
+    const alone = only && !more && new Set(only[1]).size === ids.length;
+    this.select({ ...(alone ? rows.find((r) => r.key === only[0])?.alone : null), ids, pick, fromTable });
   }
 
   selectAll(): void {
@@ -512,9 +520,10 @@ class Session {
     return !geo ? "none" : vis === geo ? "on" : vis === 0 ? "off" : "mixed";
   }
 
-  toggleVisible(ids: readonly number[]): void {
-    const st = this.visState(ids);
-    void this.viewer?.setVisible(ids, st === "off");
+  /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. */
+  toggleRow(list: string, row: PickRow): void {
+    const show = this.visState(row.ids()) === "off";
+    void this.viewer?.setVisible(eyeIds(list, row, ui().selection), show);
   }
 
   // ---------- tables ----------
