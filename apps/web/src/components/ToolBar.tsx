@@ -1,18 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The icon bar at the far left, always there: one entry of TOOLS is one icon, and its place never changes. A tool that
+// The icon bars at the two edges, always there: one entry of TOOLS is one icon, and its place never changes. A tool that
 // cannot be used yet is dimmed. What it is, its shortcut and why it is dimmed are shown next to it while the pointer is
 // on it or it has the keyboard's focus.
-import { Check, Eye, Layers, ListTree, type LucideIcon, Ruler, Scissors } from "lucide-react";
+import { Check, Eye, Layers, LayoutList, ListTree, type LucideIcon, Ruler, Scissors } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useT } from "../i18n/index.ts";
 import { session } from "../session.ts";
-import { setUi, type UiState, ui, useUi } from "../store.ts";
+import { togglePanel, type UiState, ui, useUi } from "../store.ts";
 import { Menu, useMenu } from "./Menu.tsx";
 
 interface Tool {
   /** Its locale keys: its name `tools.<id>`, what it does `tools.<id>Hint`. */
-  id: "structure" | "visibility" | "storeys" | "section" | "measure";
+  id: "structure" | "visibility" | "storeys" | "section" | "measure" | "properties";
   Icon: LucideIcon;
   /** The key that does the same (App's onKey), as shown. */
   shortcut?: string;
@@ -28,7 +28,7 @@ interface Tool {
 /** The tools in the order shown, which is fixed, in groups with a divider between. */
 const TOOLS: Tool[][] = [
   [
-    { id: "structure", Icon: ListTree, shortcut: "[", on: (s) => s.left, act: () => setUi({ left: !ui().left }) },
+    { id: "structure", Icon: ListTree, shortcut: "[", on: (s) => s.left, act: () => togglePanel("left") },
     {
       id: "visibility",
       Icon: Eye,
@@ -64,8 +64,14 @@ const TOOLS: Tool[][] = [
   ],
 ];
 
-export function ToolBar() {
+/** The right edge's: the panel there. */
+const RIGHT: Tool[][] = [
+  [{ id: "properties", Icon: LayoutList, shortcut: "]", on: (s) => s.right, act: () => togglePanel("right") }],
+];
+
+export function ToolBar({ side }: { side: "left" | "right" }) {
   const { t } = useT();
+  const left = side === "left";
   /** Up and down between the icons. */
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -78,14 +84,14 @@ export function ToolBar() {
   };
   return (
     <div
-      className="toolbar"
+      className={`toolbar toolbar-${side}`}
       role="toolbar"
       aria-orientation="vertical"
-      aria-label={t("tools.label")}
+      aria-label={t(left ? "tools.label" : "panels.right")}
       onKeyDown={onKeyDown}
-      data-testid="toolbar"
+      data-testid={left ? "toolbar" : "toolbar-right"}
     >
-      {TOOLS.map((group) => (
+      {(left ? TOOLS : RIGHT).map((group) => (
         <div className="tool-group" key={group[0].id}>
           {group.map((tool) => (
             <ToolButton key={tool.id} tool={tool} />

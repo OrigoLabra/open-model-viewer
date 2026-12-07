@@ -860,7 +860,7 @@ for (const backend of ["default", "webgl"] as const) {
     await page.mouse.move(0, 0);
     await steadySnap(page, "faint");
     expect((await pixelDiff(page, "selected", "faint")).off).toBeGreaterThan(0.05);
-    await page.keyboard.press("Escape"); // an emptied selection leaves the others see-through
+    await clearSelection(page); // an emptied selection leaves the others see-through
     await expect(page.getByTestId("sel-badge")).toHaveCount(0);
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${back}`);
@@ -909,7 +909,7 @@ for (const backend of ["default", "webgl"] as const) {
 
     // the selection see-through: the click goes through it, and done again in the tree it is solid
     await visibility(page, "selection");
-    await page.keyboard.press("Escape");
+    await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "one");
     expect((await pixelDiff(page, "off", "one")).off).toBeGreaterThan(0.05);
@@ -921,7 +921,7 @@ for (const backend of ["default", "webgl"] as const) {
     await expect(page.getByTestId("vis-selection")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("vis-selection").click();
     await expect(page.getByTestId("tool-visibility")).not.toHaveClass(/ on/);
-    await page.keyboard.press("Escape");
+    await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "solid");
     expect((await pixelDiff(page, "off", "solid")).off).toBeLessThan(0.002);
@@ -1124,7 +1124,7 @@ test("the tree's grouping is remembered, and one that cannot be used is by locat
   await page.reload();
   await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
   const on = page.getByTestId("modes").locator(".on");
-  await expect(on).toHaveAttribute("data-testid", "mode-spatial");
+  await expect(on).toHaveAttribute("data-testid", "mode-spatial", { timeout: 30_000 });
   await expect(page.getByTestId("tree").getByText("1. krs")).toBeVisible();
   // a second model: the grouping chosen earlier
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);

@@ -15,19 +15,18 @@ import {
   Layers,
   type LucideIcon,
   Network,
-  Search,
   Shapes,
   SquareDashed,
   SquareStack,
-  X,
 } from "lucide-react";
-import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n/index.ts";
 import { marker } from "../selection.ts";
 import { session } from "../session.ts";
 import { setUi, type TreeMode, useUi } from "../store.ts";
 import { buildTree, flatten, type NoMode, noMode, type TNode, type TRow, treePick } from "../tree.ts";
 import { noTextRange } from "./drag.ts";
+import { PanelSearch, PanelSwitch } from "./PanelTop.tsx";
 
 const ROW = 26;
 
@@ -56,101 +55,31 @@ export function StructurePanel() {
   const off = useMemo(() => (index ? noModes(index, session.openModels().length) : null), [index, dataVersion]);
   // a grouping these models have nothing for, or one saved by another version: by location, the choice is kept
   const mode = off?.[chosen] === null ? chosen : "spatial";
-  return (
-    <div className="panel">
-      <Modes mode={open ? mode : null} off={off} />
-      {open ? <SearchedTree mode={mode} /> : <p className="hint">{t("tree.empty")}</p>}
-    </div>
-  );
-}
-
-/** The groupings as icons: one Tab stop, the arrows move between them. */
-function Modes({ mode, off }: { mode: TreeMode | null; off: Record<TreeMode, NoMode | null> | null }) {
-  const { t } = useT();
-  const tip = useId();
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const all = [...e.currentTarget.querySelectorAll<HTMLElement>(".mode")];
-    all[(all.indexOf(e.target as HTMLElement) + step + all.length) % all.length].focus();
-  };
-  return (
-    <div className="modes" role="radiogroup" aria-label={t("tree.grouping")} onKeyDown={onKeyDown} data-testid="modes">
-      {MODES.map(([m, Icon], i) => {
-        const why = off ? off[m] : "tools.noModel";
-        return (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            className={`tool mode${m === mode ? " on" : ""}`}
-            aria-label={t(`tree.mode.${m}`)}
-            aria-describedby={`${tip}${m}`}
-            aria-checked={m === mode}
-            // not `disabled`: it keeps the focus and its tip
-            aria-disabled={why ? true : undefined}
-            tabIndex={mode ? (m === mode ? 0 : -1) : i ? -1 : 0}
-            onClick={why ? undefined : () => setUi({ treeMode: m })}
-            data-testid={`mode-${m}`}
-          >
-            <Icon size={18} aria-hidden="true" />
-            <span className="tip" role="tooltip">
-              <span className="tip-name">{t(`tree.mode.${m}`)}</span>
-              <small id={`${tip}${m}`}>{t(why ?? `tree.mode.${m}Hint`)}</small>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function SearchedTree({ mode }: { mode: TreeMode }) {
-  const { t } = useT();
-  const [search, setSearch] = useState("");
+  const search = useUi((s) => s.treeSearch);
   // the field keeps up with the typing, the tree follows
   const text = useDeferredValue(search.trim());
-  const input = useRef<HTMLInputElement>(null);
   return (
-    <>
-      <div className="tree-search" role="search">
-        <Search size={14} aria-hidden="true" />
-        <input
-          ref={input}
-          type="search"
-          aria-label={t("tree.searchHint")}
-          placeholder={t("tree.search")}
-          title={t("tree.searchHint")}
-          value={search}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            e.preventDefault();
-            setSearch("");
-          }}
-          data-testid="tree-search"
-        />
-        {search && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon btn-xs"
-            aria-label={t("tree.searchClear")}
-            title={`${t("tree.searchClear")} (Esc)`}
-            onClick={() => {
-              setSearch("");
-              input.current?.focus();
-            }}
-            data-testid="tree-search-clear"
-          >
-            <X size={14} />
-          </button>
-        )}
-      </div>
-      <Tree mode={mode} text={text} />
-    </>
+    <div className="panel">
+      <PanelSwitch
+        name="mode"
+        label={t("tree.grouping")}
+        choices={MODES.map(([id, Icon]) => {
+          const why = off ? off[id] : "tools.noModel";
+          return { id, Icon, label: t(`tree.mode.${id}`), hint: t(why ?? `tree.mode.${id}Hint`), off: why != null };
+        })}
+        chosen={open ? mode : null}
+        onChoose={(treeMode) => setUi({ treeMode })}
+      />
+      <PanelSearch
+        text={search}
+        onText={(treeSearch) => setUi({ treeSearch })}
+        placeholder={t("tree.search")}
+        hint={t("tree.searchHint")}
+        off={!open}
+        testid="tree-search"
+      />
+      {open ? <Tree mode={mode} text={text} /> : <p className="hint">{t("tree.empty")}</p>}
+    </div>
   );
 }
 

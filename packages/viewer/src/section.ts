@@ -351,7 +351,8 @@ export class Section {
   /** A plane's point in the middle of the view; null: that is not at the models. */
   private middle(p: CutPlane): THREE.Vector3 | null {
     const cam = this.view.camera;
-    const dir = cam.getWorldDirection(new THREE.Vector3());
+    // (not where the camera looks: the view may be off its middle)
+    const dir = new THREE.Vector3(0, 0, 0.5).unproject(cam).sub(cam.position).normalize();
     const t = -beyond(p, cam.position) / p.normal.dot(dir);
     const point = cam.position.clone().addScaledVector(dir, t);
     // a hair of room: a storey's plane may be at the top of all there is
