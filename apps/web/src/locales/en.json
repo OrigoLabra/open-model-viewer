@@ -223,7 +223,23 @@
     "colMenu": "{{name}}: column menu",
     "headerHint": "Click: sort · menu or right click: group, hide · drag: move, or onto Grouping",
     "keepOneCol": "At least one column stays visible",
-    "noRows": "No rows.",
+    "empty": {
+      "none": "No rows.",
+      "filters": "No row passes the filters.",
+      "spaces": "The spaces are not shown in the 3D view (Visibility › Spaces).",
+      "visible": "Nothing in this table is visible in the 3D view.",
+      "selection": "Nothing is selected.",
+      "selected": "Nothing selected is in this table."
+    },
+    "scope": {
+      "label": "Elements in the table",
+      "all": "All",
+      "allHint": "All elements",
+      "visible": "Visible",
+      "visibleHint": "Only the elements visible in the 3D view",
+      "selected": "Selected",
+      "selectedHint": "Only the selected elements"
+    },
     "value": "Value",
     "sum": "Sum",
     "valueHint": "Show the value; a group or the total shows it where all its rows have the same one (can be grouped by)",

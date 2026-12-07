@@ -13,6 +13,9 @@ export type Theme = "light" | "dark";
 export type TreeMode = "spatial" | "storey" | "type" | "system" | "model";
 /** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
 export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
+/** Which elements the tables are made of: all of them, those visible in the 3D view, or the selected ones. */
+export const SCOPES = ["all", "visible", "selected"] as const;
+export type TableScope = (typeof SCOPES)[number];
 export type SortState = { key: string | null; dir: 1 | -1 };
 
 /** What the inspector shows: one element, a merged row's identical items, a group of the table, or a selection. */
@@ -110,6 +113,10 @@ export interface UiState extends Remembered {
   aggregate: Record<string, Agg>;
   /** The tables' column filters, per table: for this session only (not kept on the device). */
   filters: Record<string, Filters>;
+  /** The elements the tables are made of, and those of the scope "selected": the selection as last made elsewhere than
+   *  in a table (a click on a row must not take the other rows away). */
+  scope: TableScope;
+  scopeIds: readonly number[];
   /** The open models together (null: nothing open). */
   model: ModelInfo | null;
   models: ModelEntry[];
@@ -208,6 +215,8 @@ export const useUi = create<UiState>((set) => ({
   ...initial(browserLang),
   aggregate: loadAgg(),
   filters: {},
+  scope: "all",
+  scopeIds: [],
   model: null,
   models: [],
   progress: null,

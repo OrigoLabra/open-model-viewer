@@ -1343,3 +1343,82 @@ test("a column filter narrows the table, its sums, the visible count and the exp
   const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(kept).not.toContain("Käyttövesi");
 });
+
+for (const lang of ["en", "fi"] as const) {
+  test(`[${lang}] the table of all, the visible or the selected elements, and its exports`, async ({ page }) => {
+    const T = TAKEOFF[lang];
+    await openSample(page, lang);
+    await page.getByTestId("tab-elements").click();
+    const table = page.getByTestId("table");
+    const total = table.getByTestId("table-total");
+    const tab = page.getByTestId("tab-elements").locator(".count");
+    const tree = page.getByTestId("tree");
+    const group = (name: string) => table.locator(".tr.grp", { hasText: `${T.cls}: ${name}` });
+    const empty = (why: string) => expect(table.locator(".empty-row")).toHaveText(s(lang, `table.empty.${why}`));
+    const scope = (id: "all" | "visible" | "selected") => page.getByTestId(`scope-${id}`);
+    const csv = async () => readFileSync(await (await exportAs(page, "csv")).path(), "utf8").split("\r\n");
+    for (const id of ["all", "visible", "selected"] as const)
+      await expect(scope(id)).toHaveText(s(lang, `table.scope.${id}`));
+    await expect(scope("all")).toHaveAttribute("aria-pressed", "true");
+
+    // hidden in 3D: all of them are still in the table, until it is made of the visible ones
+    await tree.getByRole("button", { name: new RegExp(`^${T.pipes}`) }).click();
+    await page.keyboard.press("h");
+    await expect(page.getByTestId("hidden-badge")).toBeVisible();
+    await expect(total).toHaveText("3");
+    await scope("visible").click();
+    await expect(scope("visible")).toHaveAttribute("aria-pressed", "true");
+    await expect(total).toHaveText("2");
+    await expect(tab).toHaveText("2");
+    await expect(table.locator(".tfoot")).toContainText("/ 3");
+    await expect(table.locator(".tfoot")).toContainText(T.dec === "20.0" ? "10.0" : "10,0");
+    await expect(group(T.pipes)).toHaveCount(0);
+    // the files are the table as shown
+    const rows = await csv();
+    expect(rows).toHaveLength(3); // the heading, the walls' merged row, the total
+    expect(rows.at(-1)?.startsWith(`${T.total} (2)`)).toBe(true);
+    const book = unzipSync(readFileSync(await (await exportAs(page, "xlsx")).path()));
+    const sheet = strFromU8(book["xl/worksheets/sheet1.xml"]);
+    expect(sheet).toContain(`${T.total} (2)`);
+    expect(sheet).not.toContain(T.pipes);
+    // show all: the table follows
+    await page.keyboard.press("Shift+H");
+    await expect(total).toHaveText("3");
+    // the spaces are off in 3D: no rooms, and why; on: there they are
+    await page.getByTestId("tab-rooms").click();
+    await empty("spaces");
+    await expect(table.locator(".empty-row")).toBeInViewport();
+    const [row, foot] = [await table.locator(".empty-row").boundingBox(), await table.locator(".tfoot").boundingBox()];
+    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual((foot?.y ?? 0) + 1); // not under the total
+    await page.getByTestId("tab-elements").click();
+
+    // the selected ones: none, and why; then those picked in the tree
+    await scope("selected").click();
+    await page.keyboard.press("Escape");
+    await empty("selection");
+    await expect(total).toHaveText("0");
+    await tree.getByRole("button", { name: new RegExp(`^${T.walls}`) }).click();
+    await expect(total).toHaveText("2");
+    await tree.getByRole("button", { name: new RegExp(`^${T.pipes}`) }).click({ modifiers: ["ControlOrMeta"] });
+    await expect(total).toHaveText("3");
+    // a click on a row selects it, and the others stay in the table
+    await group(T.pipes).click();
+    await expect(page.getByTestId("selected-count")).toHaveText(s(lang, "view.selected", { count: 1 }));
+    await expect(group(T.pipes)).toHaveAttribute("aria-selected", "true");
+    await expect(group(T.walls)).toHaveAttribute("aria-selected", "false");
+    await expect(total).toHaveText("3");
+    // the switch once more: only what is selected now
+    await scope("selected").click();
+    await expect(total).toHaveText("1");
+    await expect(group(T.walls)).toHaveCount(0);
+    expect((await csv()).at(-1)?.startsWith(`${T.total} (1)`)).toBe(true);
+
+    // back to all; not kept on the device
+    await scope("all").click();
+    await expect(total).toHaveText("3");
+    await scope("visible").click();
+    await page.reload();
+    await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
+    await expect(scope("all")).toHaveAttribute("aria-pressed", "true");
+  });
+}
