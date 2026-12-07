@@ -55,6 +55,9 @@ export interface SessionRow extends PickRow {
   alone?: Pick<Selection, "title" | "group" | "alike">;
 }
 
+/** The class switched on and off as a whole (Spaces in the visibility menu); the 3D view sets it aside as it arrives. */
+export const SPACE = "IfcSpace";
+
 /** The index of a model whose properties were not read: its file name in the tree, nothing else. */
 const noIndex = (name: string): ModelIndexData => ({
   version: 1,
@@ -93,15 +96,19 @@ class Session {
 
   attach(v: Viewer): void {
     this.viewer = v;
+    v.asideNew = !ui().spaces;
+    v.seeThroughNew = ui().seeThrough;
     v.onVisibility = () => {
       cancelAnimationFrame(this.visFrame);
       this.visFrame = requestAnimationFrame(() => setUi({ visVersion: ui().visVersion + 1 }));
     };
     v.onPick = (id, add) => {
-      if (id == null) return add ? undefined : this.select({ ids: [] });
-      if (!add) return this.select({ ids: [id] });
+      // a click among the solid elements leaves the others see-through as they are
+      const pick = (ids: readonly number[]) => this.select({ ids }, false);
+      if (id == null) return add ? undefined : pick([]);
+      if (!add) return pick([id]);
       const cur = ui().selection.ids;
-      this.select({ ids: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+      pick(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
     };
     this.attached();
   }
@@ -246,8 +253,7 @@ class Session {
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       const seconds = (performance.now() - t0) / 1000;
       console.info(`open-model-viewer: ${name} opened in ${Math.round(seconds * 1000)} ms`);
-      this.models.push({ slot, name, size, data: offsetIndex(index, slot), seconds });
-      this.rebuild();
+      this.addModel({ slot, name, size, data: offsetIndex(index, slot), seconds });
       await v.fit();
     } catch (e) {
       if (shown && epoch === this.epoch && !this.models.some((m) => m.slot === slot))
@@ -340,8 +346,7 @@ class Session {
           `(first geometry ${Math.round(firstMs)} ms, all geometry ${Math.round(geometryMs)} ms, ` +
           `${data.elements.length} elements${fromCache ? ", from cache" : ""})`,
       );
-      this.models.push({ slot, name: req.name, size: req.size, data: offsetIndex(data, slot), seconds });
-      this.rebuild();
+      this.addModel({ slot, name: req.name, size: req.size, data: offsetIndex(data, slot), seconds });
     } catch (e) {
       // the model stays in the view without its properties: reading them failed or was cancelled
       if (shown && epoch === this.epoch && !this.models.some((m) => m.slot === slot))
@@ -365,8 +370,7 @@ class Session {
    */
   private keepWithoutIndex(slot: number, name: string, size: number, t0: number, e: unknown, cancelled: boolean): void {
     const seconds = (performance.now() - t0) / 1000;
-    this.models.push({ slot, name, size, data: offsetIndex(noIndex(name), slot), seconds });
-    this.rebuild();
+    this.addModel({ slot, name, size, data: offsetIndex(noIndex(name), slot), seconds });
     if (!cancelled) console.error(e);
     toast(
       cancelled
@@ -381,19 +385,37 @@ class Session {
     return used.length ? Math.max(...used) + 1 : 0;
   }
 
+  /** A model that is in the view, with its index. */
+  private addModel(m: OpenModel): void {
+    this.models.push(m);
+    // repeated geometry and geometry tiles do not tell their class: the spaces among them are known only now
+    const spaces = m.data.elements.filter((e) => e.cls === SPACE).map((e) => e.id);
+    if (!ui().spaces) this.viewer?.setAside(spaces, true);
+    this.rebuild();
+  }
+
+  /** An open model's elements: those of its index and those in the view (a model without an index has only these). */
+  modelIds(slot: number): number[] {
+    const ids = [...(this.index?.elements() ?? []).map((e) => e.id), ...(this.viewer?.ids() ?? [])];
+    return [...new Set(ids.filter((id) => slotOf(id) === slot))];
+  }
+
   /** Removes a model's meshes (and starts a new shared frame when nothing is left). */
   private dropView(slot: number): void {
     this.viewer?.removeModel(slot);
     void this.native.get(slot)?.close();
     this.native.delete(slot);
     if (!this.models.length) this.geometry.reset();
+    // nothing solid is left: see-through ends
+    const v = this.viewer;
+    if (v && ui().seeThrough && v.ids().every((id) => v.isSeeThrough(id))) this.setSeeThrough(false);
   }
 
   /** Closes one open model. */
   closeModel(slot: number): void {
     if (!this.models.some((m) => m.slot === slot)) return;
     this.models = this.models.filter((m) => m.slot !== slot);
-    this.select({ ids: ui().selection.ids.filter((id) => slotOf(id) !== slot) });
+    this.select({ ids: ui().selection.ids.filter((id) => slotOf(id) !== slot) }, false);
     this.dropView(slot);
     this.rebuild();
   }
@@ -456,10 +478,12 @@ class Session {
   }
 
   // ---------- selection ----------
-  select(sel: Selection): void {
+  /** `solid`: while the others are see-through, what is selected becomes the solid part (an empty selection never). */
+  select(sel: Selection, solid = true): void {
     const ids = [...new Set(sel.ids)];
     setUi({ selection: { ...sel, ids } });
     void this.viewer?.select(ids);
+    if (solid && ui().seeThrough) this.keepSolid(ids);
   }
 
   /** A click on row `index` of the tree or the table (`list`), its rows in the order shown (selection.ts). */
@@ -497,33 +521,101 @@ class Session {
       v.ids().filter((id) => !keep.has(id)),
       false,
     );
-    await v.setVisible(keep, true);
+    this.show([...keep], true);
   }
 
+  /** Shows everything; the spaces as their switch says. */
   showAll(): void {
     const v = this.viewer;
-    if (v) void v.setVisible(v.ids(), true);
+    if (!v) return;
+    void v.setVisible(v.ids(), true);
+    v.setAside(this.spaceIds(), !ui().spaces);
   }
 
-  /** Shown / hidden / partly, of elements that have geometry ("none": nothing to show). */
+  /** Shows or hides elements. Spaces that are switched off come along only when nothing else is asked for. */
+  show(ids: readonly number[], on: boolean): void {
+    const v = this.viewer;
+    if (!v) return;
+    if (on && ids.every((id) => !v.has(id) || v.isAside(id))) v.setAside(ids, false);
+    void v.setVisible(ids, on);
+  }
+
+  /** Shows or hides whole classes; the spaces' class is their switch. */
+  showClasses(classes: readonly string[], on: boolean): void {
+    if (classes.includes(SPACE)) this.setSpaces(on);
+    // switched off, the spaces are not hidden one by one as well: the switch alone brings them back
+    this.show(
+      classes.filter((c) => on || c !== SPACE).flatMap((c) => this.byClass.get(c) ?? []),
+      on,
+    );
+  }
+
+  /** The spaces on or off, also those of models opened later. A space hidden otherwise stays hidden. */
+  setSpaces(on: boolean): void {
+    setUi({ spaces: on });
+    const v = this.viewer;
+    if (!v) return;
+    v.asideNew = !on;
+    v.setAside(this.spaceIds(), !on);
+  }
+
+  private spaceIds(): number[] {
+    return [...new Set([...(this.viewer?.ofHiddenClasses ?? []), ...(this.byClass.get(SPACE) ?? [])])];
+  }
+
+  /**
+   * Everything but the selection see-through (also models opened later), or everything solid again. Then what is
+   * selected in the tree or a table becomes the solid part; a click in 3D, which meets only the solid elements, and an
+   * emptied selection leave it. Nothing in 3D selected: there is nothing to keep solid, so it does not go on (false).
+   */
+  setSeeThrough(on: boolean): boolean {
+    const v = this.viewer;
+    const ids = ui().selection.ids;
+    if (!v || (on && !ids.some((id) => v.has(id)))) return false;
+    setUi({ seeThrough: on });
+    v.seeThroughNew = on;
+    if (on) this.keepSolid(ids);
+    else v.setSeeThrough(v.ids(), false);
+    return true;
+  }
+
+  /** These elements solid, all others see-through (none of them in 3D: left as it was). */
+  private keepSolid(ids: readonly number[]): void {
+    const v = this.viewer;
+    if (!v || !ids.some((id) => v.has(id))) return;
+    const solid = new Set(ids);
+    v.setSeeThrough(
+      v.ids().filter((id) => !solid.has(id)),
+      true,
+    );
+    v.setSeeThrough(solid, false);
+  }
+
+  /** Shown / hidden / partly, of elements that have geometry ("none": nothing to show). Spaces that are switched off
+   *  do not make the rest partly shown. */
   visState(ids: readonly number[]): "on" | "off" | "mixed" | "none" {
     const v = this.viewer;
     if (!v) return "none";
+    let aside = false;
     let geo = 0;
     let vis = 0;
     for (const id of ids) {
       if (!v.has(id)) continue;
+      if (v.isAside(id)) {
+        aside = true;
+        continue;
+      }
       geo++;
       if (v.isVisible(id)) vis++;
       if (vis && vis !== geo) return "mixed";
     }
-    return !geo ? "none" : vis === geo ? "on" : vis === 0 ? "off" : "mixed";
+    if (!geo) return aside ? "off" : "none";
+    return vis === geo ? "on" : vis === 0 ? "off" : "mixed";
   }
 
   /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. */
   toggleRow(list: string, row: PickRow): void {
-    const show = this.visState(row.ids()) === "off";
-    void this.viewer?.setVisible(eyeIds(list, row, ui().selection), show);
+    this.show(eyeIds(list, row, ui().selection), this.visState(row.ids()) === "off");
   }
 
   // ---------- tables ----------

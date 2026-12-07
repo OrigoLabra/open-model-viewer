@@ -34,6 +34,11 @@
     "addHint": "Avaa IFC-tiedostot avoimien mallien rinnalle (yhdistelmämalli); pudotetut tiedostot lisätään myös",
     "close": "Sulje {{name}}"
   },
+  "tools": {
+    "label": "Työkalut",
+    "structure": "Rakenne",
+    "visibility": "Näkyvyys"
+  },
   "file": {
     "dropTitle": "Pudota IFC-tiedosto tähän",
     "dropText": "Malli luetaan vain tässä selaimessa – mitään ei lähetetä. Näet 3D-mallin, osien tiedot ja määrätaulukot.",
@@ -71,7 +76,9 @@
       "type": "Tyypeittäin",
       "typeHint": "luokka › tyyppi",
       "system": "Järjestelmätyypeittäin",
-      "systemHint": "järjestelmätyyppi › luokka"
+      "systemHint": "järjestelmätyyppi › luokka",
+      "model": "Malleittain",
+      "modelHint": "malli › luokka"
     },
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",
@@ -90,6 +97,9 @@
     "isolate": "Näytä vain nämä (I)",
     "showAll": "Näytä kaikki",
     "showAllHint": "Näytä kaikki (Shift+H)",
+    "spaces": "Tilat",
+    "seeThrough": "Muut läpinäkyviksi",
+    "seeThroughHint": "valitse ensin osia",
     "clear": "Poista valinta (Esc)",
     "allVisible": "Kaikki näkyvät",
     "cube": {
@@ -243,7 +253,6 @@
     "mouseHelp": "Vasen kiertää · oikea tai keskipainike siirtää · rulla zoomaa · klikkaus valitsee (Ctrl lisää, Shift välin) · kaksoisklikkaus kohdistaa · [ ] \\ paneelit"
   },
   "panels": {
-    "left": "Rakennepaneeli ([)",
     "right": "Ominaisuuspaneeli (])",
     "data": "Data-alue (\\)"
   },

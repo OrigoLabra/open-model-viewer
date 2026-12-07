@@ -185,27 +185,27 @@ test("hides, isolates and shows elements, counting the visible ones; language an
   const visible = (count: number, lang: Lang = "en") => s(lang, "status.visible", { count });
   const statusCount = page.getByTestId("visible-count");
   const tableCount = page.getByTestId("table-visible");
-  // the space is hidden from the start: the walls and the pipe are visible
-  await expect(hidden).toContainText("1 hidden");
+  // the space is off from the start: not one of the hidden
+  await expect(hidden).toHaveCount(0);
   await expect(statusCount).toHaveText(visible(3));
   await expect(tableCount).toHaveText(visible(3));
   // H hides the two selected walls
   await tree.getByRole("button", { name: /^Walls/ }).click();
   await page.keyboard.press("h");
-  await expect(hidden).toContainText("3 hidden");
+  await expect(hidden).toContainText("2 hidden");
   await expect(statusCount).toHaveText(visible(1));
   await expect(tableCount).toHaveText(visible(1));
   await expect(page.getByTestId("sel-badge")).toHaveCount(0);
   // I isolates: everything but the pipe hidden
   await tree.getByRole("button", { name: /^Pipes/ }).click();
   await page.keyboard.press("i");
-  await expect(hidden).toContainText("3 hidden");
+  await expect(hidden).toContainText("2 hidden");
   await expect(statusCount).toHaveText(visible(1));
-  // show all: the space too
+  // show all: not the space, it is off
   await page.keyboard.press("Shift+H");
   await expect(hidden).toHaveCount(0);
-  await expect(statusCount).toHaveText(visible(4));
-  await expect(tableCount).toHaveText(visible(4));
+  await expect(statusCount).toHaveText(visible(3));
+  await expect(tableCount).toHaveText(visible(3));
 
   // FI | EN in the top bar: one click switches, the active one is pressed
   const langs = page.getByRole("group", { name: "Kieli / Language" });
@@ -215,7 +215,7 @@ test("hides, isolates and shows elements, counting the visible ones; language an
   await expect(langs.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("tab-rooms")).toContainText("Tilat");
   await expect(page.locator("html")).toHaveAttribute("lang", "fi");
-  await expect(statusCount).toHaveText(visible(4, "fi"));
+  await expect(statusCount).toHaveText(visible(3, "fi"));
   // the settings menu has the theme and About, no language
   await page.getByTestId("settings").click();
   await expect(page.getByRole("menu")).not.toContainText("Suomi");
@@ -638,6 +638,214 @@ test("the tree: Ctrl adds and removes a row, Shift selects a range, and an eye s
   await visible(2);
   await walls.locator(".eye").click(); // partly shown: hidden
   await visible(1);
+});
+
+/** Picks an entry of the visibility menu. */
+async function visibility(page: Page, entry: "spaces" | "see-through" | "show-all") {
+  await page.getByTestId("tool-visibility").click();
+  await page.getByTestId(`vis-${entry}`).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+for (const lang of ["en", "fi"] as const) {
+  test(`[${lang}] the icon bar: names and shortcuts, the structure panel, all by keyboard`, async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate((l) => localStorage.setItem("omv:settings", JSON.stringify({ lang: l })), lang);
+    await page.reload();
+    const bar = page.getByRole("toolbar", { name: s(lang, "tools.label") });
+    const structure = bar.getByRole("button", { name: s(lang, "tools.structure"), exact: true });
+    const eye = bar.getByRole("button", { name: s(lang, "tools.visibility"), exact: true });
+    const panel = page.locator(".side-left");
+    await expect(bar.getByRole("button")).toHaveCount(2);
+    expect((await bar.boundingBox())?.width).toBeLessThanOrEqual(48);
+    // without a model there is nothing to show or hide
+    await expect(eye).toBeDisabled();
+    await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
+    await expect(eye).toBeEnabled({ timeout: 30_000 });
+
+    // the panel: the icon and [ open and fold it, nothing is left of it folded
+    await expect(panel).toBeVisible();
+    await structure.hover();
+    await expect(structure.locator(".tip")).toBeVisible();
+    await expect(structure.locator(".tip")).toHaveText(`${s(lang, "tools.structure")}[`);
+    await structure.click();
+    await expect(panel).toHaveCount(0);
+    await expect(structure).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("[");
+    await expect(panel).toBeVisible();
+    await expect(structure).toHaveAttribute("aria-pressed", "true");
+
+    // by keyboard: the tip with the focus, the arrows, the menu and back
+    await page.mouse.move(700, 300);
+    await structure.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(eye).toBeFocused();
+    await expect(eye.locator(".tip")).toBeVisible();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu", { name: s(lang, "tools.visibility") });
+    const spaces = menu.getByRole("menuitemcheckbox", { name: s(lang, "view.spaces") });
+    await expect(spaces).toBeFocused();
+    // nothing selected: the others cannot be made see-through, the arrow skips it
+    await expect(menu.getByTestId("vis-see-through")).toBeDisabled();
+    await expect(menu.getByTestId("vis-see-through")).toContainText(s(lang, "view.seeThrough"));
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByTestId("vis-show-all")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(eye).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByTestId("visible-count")).toHaveText(s(lang, "status.visible", { count: 4 }));
+  });
+}
+
+test("spaces go on and off, what is hidden stays hidden, and show all leaves them as their switch says", async ({
+  page,
+}) => {
+  await openSample(page);
+  const hidden = page.getByTestId("hidden-badge");
+  const visible = (count: number) =>
+    expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
+  const box = page.getByTestId("classes").getByRole("checkbox").nth(1); // Pipes, Spaces, Walls
+  await expect(hidden).toHaveCount(0);
+  await visible(3);
+  // a wall hidden: spaces on and off do not show it
+  await page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .eye').click();
+  await visible(1);
+  await visibility(page, "spaces");
+  await visible(2);
+  await expect(box).toBeChecked();
+  await visibility(page, "spaces");
+  await visible(1);
+  await expect(hidden).toContainText("2 hidden");
+  // show all with the spaces off, and on
+  await visibility(page, "show-all");
+  await visible(3);
+  await expect(hidden).toHaveCount(0);
+  await visibility(page, "spaces");
+  await page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .eye').click();
+  await page.keyboard.press("Shift+H");
+  await visible(4);
+  // the class list's box is the same switch
+  await box.click();
+  await visible(3);
+  await page.getByTestId("tool-visibility").click();
+  await expect(page.getByTestId("vis-spaces")).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  // the eye of a storey hides and shows it without bringing the space along
+  const eye = page.getByTestId("tree").locator('[data-key="n:50"] .eye');
+  await eye.click();
+  await visible(0);
+  await eye.click();
+  await visible(3);
+});
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`the others see-through: drawn faint, and a click goes through them (${backend})`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const insp = page.getByTestId("inspector");
+    // straight from the front one wall is behind the other
+    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await settled(page);
+    const box = await page.getByTestId("viewer").boundingBox();
+    if (!box) throw new Error("no 3D view");
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const walls = page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .twisty');
+    await walls.click();
+    const wall = (n: number) => page.getByTestId("tree").getByTitle(`Wall ${n}`, { exact: true });
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(/Wall [12]/);
+    const front = (await insp.innerText()).includes("Wall 1") ? 1 : 2;
+    const back = 3 - front;
+    await clearSelection(page);
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "normal");
+
+    // the wall behind solid: the one in front is faint, and the click meets the one behind
+    await wall(back).click();
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "selected");
+    await visibility(page, "see-through");
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "faint");
+    expect((await pixelDiff(page, "selected", "faint")).off).toBeGreaterThan(0.05);
+    await page.keyboard.press("Escape"); // an emptied selection leaves the others see-through
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(`Wall ${back}`);
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "clicked");
+    expect((await pixelDiff(page, "faint", "clicked")).max).toBe(0);
+    // the GPU drops the view: drawn again the same way
+    await loseGpu(page);
+    await expect
+      .poll(async () => {
+        await snap(page, "restored");
+        return (await pixelDiff(page, "faint", "restored")).off;
+      })
+      .toBeLessThan(0.002);
+
+    // what is selected in the tree becomes the solid part
+    await wall(front).click();
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(`Wall ${front}`);
+    // a model added meanwhile is see-through too: with the one solid element hidden, the click meets nothing
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+    await chooser.setFiles(SAMPLE);
+    await expect(page.getByTestId("model-chip")).toHaveCount(2);
+    await expect(page.getByTestId("progress")).toBeHidden();
+    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await settled(page);
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(`Wall ${front}`);
+    await page.keyboard.press("h");
+    await expect(page.getByTestId("hidden-badge")).toContainText("1 hidden");
+    await page.mouse.click(at.x, at.y);
+    await settled(page);
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    await page.keyboard.press("Shift+H");
+
+    // off: as it was
+    await page.getByTestId("model-close").last().click();
+    await visibility(page, "see-through");
+    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "off");
+    expect((await pixelDiff(page, "normal", "off")).off).toBeLessThan(0.002);
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(`Wall ${front}`);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("the tree by model: each model by its file, its classes and elements, and its eye hides it", async ({ page }) => {
+  await openSample(page);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+  await chooser.setFiles(SAMPLE);
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  await page.getByTestId("tree-mode").click();
+  await page.getByRole("menuitemradio", { name: s("en", "tree.mode.model") }).click();
+  const tree = page.getByTestId("tree");
+  // two files of the same name are two models
+  const models = tree.locator('[aria-level="1"]', { hasText: "omv-sample.ifc" });
+  await expect(models).toHaveCount(2);
+  await expect(tree.locator('[aria-level="2"]', { hasText: "Walls" })).toHaveCount(2);
+  const visible = (count: number) =>
+    expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
+  await models.first().locator(".eye").click();
+  await visible(3);
+  await expect(page.getByTestId("hidden-badge")).toContainText("3 hidden");
+  await models.first().locator(".eye").click();
+  await visible(6); // the spaces stay off
+  await tree.locator('[aria-level="2"]', { hasText: "Walls" }).last().locator(".twisty").click();
+  await tree.getByRole("button", { name: "Wall 1" }).click();
+  await expect(page.getByTestId("inspector")).toContainText(WALL_1);
 });
 
 test("the tree: a Shift range reaches over rows that are not in the page", async ({ page }) => {

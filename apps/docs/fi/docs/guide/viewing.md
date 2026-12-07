@@ -28,7 +28,7 @@ yhteensä-rivi kertovat, montako rakennusosaa kaikista avoimista malleista on n�
   eteenpäin.
 - Sovita koko malli tai valinta näkymään.
 
-Piilotettuja osia ei huomioida: kierto ja zoomaus kohdistuvat siihen, mitä näet.
+Piilotettuja ja läpinäkyviä osia ei huomioida: kierto ja zoomaus kohdistuvat osiin, jotka eivät ole läpinäkyviä.
 
 ### Näkymäkuutio
 
@@ -55,10 +55,26 @@ m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
 
 ## Rakennepuu ja näkyvyys
 
-Puu näyttää projekti → tontti → rakennus → kerros → osat. Piilota tai eristä kerros, luokka tai valinta.
+Vasemman reunan kuvakepalkista avautuvat **Rakenne**-paneeli (myös näppäimellä `[`) ja **Näkyvyys**-valikko. Kun viet
+osoittimen kuvakkeen päälle, näet sen nimen ja pikanäppäimen.
+
+Puun yläpuolen valikosta valitaan ryhmittely: sijainti (tontti → rakennus → kerros), kerroksittain, tyypeittäin,
+järjestelmätyypeittäin tai malleittain. Malleittain jokainen avoin tiedosto on oma rivinsä, jonka alla ovat sen luokat
+ja osat, joten koko mallin voi näyttää tai piilottaa yhdellä silmällä. Piilota tai eristä kerros, luokka, malli tai
+valinta.
 
 Rivin silmä näyttää tai piilottaa rivin. Jos rivi on yksi useista valituista, silmä näyttää tai piilottaa kaikki valitut.
 Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja tämän väliset luokat.
+
+### Näkyvyys-valikko
+
+- **Tilat** näyttää ja piilottaa huonetilojen kappaleet. Sovelluksen käynnistyessä ne ovat piilossa, koska ne peittävät
+  huoneiden sisällön. Luokkaluettelon Tilat-ruutu on sama kytkin.
+- **Muut läpinäkyviksi** himmentää kaiken muun kuin valinnan. Klikkaus, kierto ja zoomaus menevät himmeiden osien läpi
+  muihin osiin. Valitse ensin osia. Kun toiminto on päällä, puusta tai taulukosta valitut osat jäävät näkyviin ja muut
+  himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä. Sama kohta ottaa toiminnon pois päältä.
+- **Näytä kaikki** (Shift + H) palauttaa kaiken piilotetun. Tilat jäävät niin kuin niiden kytkin on, eikä läpinäkyvyys
+  mene pois päältä.
 
 ## Seuraavaksi
 

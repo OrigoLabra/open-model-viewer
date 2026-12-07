@@ -39,6 +39,7 @@ function TreeModeButton() {
     ["storey", t("tree.mode.storey"), t("tree.mode.storeyHint")],
     ["type", t("tree.mode.type"), t("tree.mode.typeHint")],
     ["system", t("tree.mode.system"), t("tree.mode.systemHint")],
+    ["model", t("tree.mode.model"), t("tree.mode.modelHint")],
   ];
   const cur = MODES.find((m) => m[0] === mode) ?? MODES[0];
   return (
@@ -87,7 +88,10 @@ function Tree() {
   const selection = useUi((s) => s.selection);
   const index = session.index;
   // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt for a new model (dataVersion) or language
-  const roots = useMemo(() => (index ? buildTree(index, mode, t, L) : []), [index, mode, dataVersion, lang]);
+  const roots = useMemo(() => {
+    const models = session.openModels().map((m) => ({ ...m, ids: () => session.modelIds(m.slot) }));
+    return index ? buildTree(index, mode, t, L, models) : [];
+  }, [index, mode, dataVersion, lang]);
   const [toggled, setToggled] = useState<{ mode: TreeMode; roots: TNode[]; keys: Set<string> }>({
     mode,
     roots,
@@ -234,8 +238,11 @@ function Classes() {
     const at = shift ? rows.findIndex((r) => r.cls === last.current) : -1;
     const from = at < 0 ? i : at;
     last.current = rows[i].cls;
-    const ids = rows.slice(Math.min(from, i), Math.max(from, i) + 1).flatMap((r) => r.ids);
-    void session.viewer?.setVisible(ids, on);
+    const range = rows.slice(Math.min(from, i), Math.max(from, i) + 1);
+    session.showClasses(
+      range.map((r) => r.cls),
+      on,
+    );
   };
   return (
     <div className={`classes${open ? " open" : ""}`}>

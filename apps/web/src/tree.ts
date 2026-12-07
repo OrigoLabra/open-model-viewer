@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The structure tree in four ways: the location hierarchy, or by storey, by type or by system type. Nodes are built
-// when their parent is first opened (large models have tens of thousands of elements) and each node's elements are
+// The structure tree in five ways: the location hierarchy, or by storey, by type, by system type or by model. Nodes are
+// built when their parent is first opened (large models have tens of thousands of elements) and each node's elements are
 // collected once, when first needed.
-import { FEDERATION_ROOT, type ModelIndex, SPATIAL, type TreeNode } from "@open-model-viewer/core";
+import { FEDERATION_ROOT, type ModelIndex, SPATIAL, slotOf, type TreeNode } from "@open-model-viewer/core";
 import { classLabel, compareText, type Labels } from "@open-model-viewer/takeoff";
 import type { TFunction } from "i18next";
 import type { SessionRow } from "./session.ts";
@@ -25,6 +25,13 @@ export interface TNode {
   open0: boolean;
 }
 
+/** An open model as the tree shows it: its file's name, and every element it has. */
+export interface TreeModel {
+  slot: number;
+  name: string;
+  ids: () => number[];
+}
+
 const once = <T>(f: () => T): (() => T) => {
   let v: T | undefined;
   let done = false;
@@ -43,8 +50,14 @@ function below(n: TreeNode, out: number[] = []): number[] {
   return out;
 }
 
-export function buildTree(m: ModelIndex, mode: TreeMode, t: TFunction, L: Labels): TNode[] {
-  if (mode !== "spatial") return groupedTree(m, mode, t, L);
+export function buildTree(
+  m: ModelIndex,
+  mode: TreeMode,
+  t: TFunction,
+  L: Labels,
+  models: readonly TreeModel[],
+): TNode[] {
+  if (mode !== "spatial") return groupedTree(m, mode, t, L, models);
   // several models: each model's project at the top, named after its file
   const roots = m.tree.id === FEDERATION_ROOT ? m.tree.children : [m.tree];
   return roots.map((n) => spatialNode(n, 0, t, L));
@@ -106,9 +119,16 @@ const leaf = (key: string, id: number, name: string, t: TFunction): TNode => ({
 });
 
 /** Two levels of groups over the model's elements, the elements under the second. */
-function groupedTree(m: ModelIndex, mode: Exclude<TreeMode, "spatial">, t: TFunction, L: Labels): TNode[] {
+function groupedTree(
+  m: ModelIndex,
+  mode: Exclude<TreeMode, "spatial">,
+  t: TFunction,
+  L: Labels,
+  models: readonly TreeModel[],
+): TNode[] {
   const ids: number[] = [];
-  for (const e of m.elements()) if (!SPATIAL.has(e.cls) || (mode === "storey" && e.cls === "IfcSpace")) ids.push(e.id);
+  const spaces = mode === "storey" || mode === "model";
+  for (const e of m.elements()) if (!SPATIAL.has(e.cls) || (spaces && e.cls === "IfcSpace")) ids.push(e.id);
   const cls = (id: number) => classLabel(L, m.cls(id));
   const storeyRank = new Map<string, number>();
   const storey = (id: number) => {
@@ -127,15 +147,21 @@ function groupedTree(m: ModelIndex, mode: Exclude<TreeMode, "spatial">, t: TFunc
       ? [(id) => [storey(id)], cls, t("tree.noStorey")]
       : mode === "type"
         ? [(id) => [cls(id)], typeOf, ""]
-        : [
-            (id) => {
-              const s = m.get(id)?.systemTypes ?? [];
-              return s.length ? s : [t("tree.noSystem")];
-            },
-            cls,
-            t("tree.noSystem"),
-          ];
+        : mode === "model"
+          ? [(id) => [String(slotOf(id))], cls, ""]
+          : [
+              (id) => {
+                const s = m.get(id)?.systemTypes ?? [];
+                return s.length ? s : [t("tree.noSystem")];
+              },
+              cls,
+              t("tree.noSystem"),
+            ];
   const tree = new Map<string, Map<string, number[]>>();
+  // by model the top groups are the open models by their slot (two files may have the same name), in their order
+  const bySlot = new Map(mode === "model" ? models.map((x) => [String(x.slot), x]) : []);
+  const place = [...bySlot.keys()];
+  for (const slot of place) tree.set(slot, new Map());
   for (const id of ids) {
     const b = second(id);
     for (const a of first(id)) {
@@ -148,36 +174,40 @@ function groupedTree(m: ModelIndex, mode: Exclude<TreeMode, "spatial">, t: TFunc
   }
   // storeys from the top down, the empty group last
   const order = (x: string, y: string) =>
+    place.indexOf(x) - place.indexOf(y) ||
     (x === empty ? 1 : y === empty ? -1 : 0) ||
     (mode === "storey" ? (storeyRank.get(y) ?? 0) - (storeyRank.get(x) ?? 0) : 0) ||
     compareText(x, y);
   const tops = [...tree].sort((a, b) => order(a[0], b[0]));
   const name = (id: number) => m.name(id) || m.get(id)?.typeName || "";
   return tops.map(([a, sub]) => {
-    const all = once(() => [...sub.values()].flat());
+    const model = bySlot.get(a);
+    const all = once(() => model?.ids() ?? [...sub.values()].flat());
     return {
       key: `g:${a}`,
-      label: a,
+      label: model?.name ?? a,
       count: [...sub.values()].reduce((s, x) => s + x.length, 0),
       ids: all,
       open0: tops.length <= 6,
-      kids: once(() =>
-        [...sub]
-          .sort((x, y) => compareText(x[0], y[0]))
-          .map(([b, items]) => ({
-            key: `g:${a}\u0001${b}`,
-            label: b,
-            count: items.length,
-            ids: () => items,
-            open0: false,
-            kids: once(() =>
-              [...items]
-                .sort((x, y) => compareText(name(x), name(y)))
-                // an element of several systems has a row in each
-                .map((id) => leaf(`g:${a}\u0001${b}\u0001${id}`, id, name(id), t)),
-            ),
-          })),
-      ),
+      kids: sub.size
+        ? once(() =>
+            [...sub]
+              .sort((x, y) => compareText(x[0], y[0]))
+              .map(([b, items]) => ({
+                key: `g:${a}\u0001${b}`,
+                label: b,
+                count: items.length,
+                ids: () => items,
+                open0: false,
+                kids: once(() =>
+                  [...items]
+                    .sort((x, y) => compareText(name(x), name(y)))
+                    // an element of several systems has a row in each
+                    .map((id) => leaf(`g:${a}\u0001${b}\u0001${id}`, id, name(id), t)),
+                ),
+              })),
+          )
+        : null,
     };
   });
 }

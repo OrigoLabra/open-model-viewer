@@ -28,7 +28,7 @@ bar and the table's total row show how many elements are visible in all open mod
   keeps moving forward.
 - Fit the whole model or the selection to the view.
 
-Hidden elements are ignored: you turn about and zoom toward what you see.
+Hidden and see-through elements are ignored: you turn about and zoom toward what is solid.
 
 ### View cube
 
@@ -54,12 +54,27 @@ The properties panel shows the element's
 attributes, type, material, classification, systems, property sets and quantities. Measures are shown in metres,
 m² and m³ whatever the model's own units are.
 
-## Spatial tree and visibility
+## Structure tree and visibility
 
-The tree lists project → site → building → storey → elements. Hide or isolate a storey, a class or the selection.
+The icon bar on the left opens the **Structure** panel (also with `[`) and the **Visibility** menu. Pointing at an icon
+shows its name and shortcut.
+
+The menu above the tree chooses how it is grouped: by location (site → building → storey), by storey, by type, by
+system type or by model. By model, each open file is a row with its classes and elements under it, so a whole model is
+shown or hidden with one eye. Hide or isolate a storey, a class, a model or the selection.
 
 The eye of a row shows or hides that row. If the row is one of several selected, its eye shows or hides everything
 selected. In the class list Shift + click on a box also switches the classes between it and the one clicked before.
+
+### The Visibility menu
+
+- **Spaces** shows and hides the rooms' volumes. They are off when the app starts, because they cover what is in the
+  rooms. The Spaces box of the class list is the same switch.
+- **Others see-through** makes everything but the selection faint. A click, turning and zooming go through the faint
+  elements to the solid ones. Select something first. While it is on, what you select in the tree or a table becomes
+  the solid part; a click in the 3D view and clearing the selection leave it as it is. The same entry turns it off.
+- **Show all** (Shift + H) brings back everything hidden. Spaces stay as their switch says, and it does not turn
+  see-through off.
 
 ## Next
 

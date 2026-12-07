@@ -9,7 +9,7 @@ import { create } from "zustand";
 import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
-export type TreeMode = "spatial" | "storey" | "type" | "system";
+export type TreeMode = "spatial" | "storey" | "type" | "system" | "model";
 /** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
 export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
 export type SortState = { key: string | null; dir: 1 | -1 };
@@ -93,7 +93,7 @@ export interface TooLarge {
   answer: (a: OpenAnswer) => void;
 }
 
-interface UiState extends Remembered {
+export interface UiState extends Remembered {
   /** Property columns of figures as values or summed, as the user chose, by set and property (propKey): in every
    *  model. Kept
    *  on the device under its own key in a versioned form (AGG_KEY). */
@@ -107,6 +107,10 @@ interface UiState extends Remembered {
   /** Reading a model's properties in the background (the 3D view is in use meanwhile): shown in the status bar. */
   indexing: Progress | null;
   selection: Selection;
+  /** The spaces are shown (off at first: they cover the rooms' contents). */
+  spaces: boolean;
+  /** Everything but what was selected is see-through. */
+  seeThrough: boolean;
   /** Bumped when the model's visibility changed. */
   visVersion: number;
   /** Bumped when the tables were rebuilt (new model, language, property columns). */
@@ -193,6 +197,8 @@ export const useUi = create<UiState>((set) => ({
   progress: null,
   indexing: null,
   selection: { ids: [] },
+  spaces: false,
+  seeThrough: false,
   visVersion: 0,
   dataVersion: 0,
   sort: { key: null, dir: 1 },
