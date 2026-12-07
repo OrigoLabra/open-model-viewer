@@ -41,14 +41,11 @@
     "structureHint": "Mallin osat puuna",
     "transparency": "Läpinäkyvyys",
     "transparencyHint": "Tee osia läpinäkyviksi",
-    "storeys": "Kerrokset",
-    "storeysHint": "Näytä yksi tai useampi kerros",
     "section": "Leikkaus",
     "sectionHint": "Leikkaa malli auki",
     "measure": "Mittaus",
     "measureHint": "Kahden pisteen etäisyys",
     "noModel": "Avaa ensin malli",
-    "noStoreys": "Mallissa ei ole kerroksia",
     "properties": "Ominaisuudet",
     "propertiesHint": "Valitun osan tiedot"
   },
@@ -98,6 +95,7 @@
       "modelHint": "malli › luokka"
     },
     "off": {
+      "storey": "Mallissa ei ole kerroksia",
       "type": "Mallissa ei ole osia",
       "material": "Mallissa ei ole materiaaleja",
       "system": "Mallissa ei ole järjestelmiä",
@@ -128,7 +126,6 @@
     "showAllHint": "Näytä kaikki (Shift+H)",
     "seeThrough": "Tee läpinäkyväksi",
     "solid": "Poista läpinäkyvyys",
-    "allStoreys": "Kaikki kerrokset",
     "clear": "Poista valinta (Esc)",
     "allVisible": "Kaikki näkyvät",
     "cube": {

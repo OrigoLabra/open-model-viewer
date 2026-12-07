@@ -1425,11 +1425,6 @@ button.twisty:hover {
 .option:hover {
   background: var(--surface-2);
 }
-.option:disabled {
-  color: var(--muted);
-  background: none;
-  cursor: default;
-}
 .option small {
   color: var(--muted);
   margin-left: auto;

@@ -21,7 +21,7 @@ Columns with no value in the model are left out: an MEP model has no areas, an a
 The switch at the top of the data area chooses which elements the tables are made of:
 
 - **All** (at first): every element of the open models, whatever the 3D view shows.
-- **Visible**: the elements the 3D view shows, so nothing hidden and only the storeys shown. See-through elements are
+- **Visible**: the elements the 3D view shows, so nothing hidden. See-through elements are
   visible. An element without a shape of its own, such as a stair made of flights, is in the table while one of its
   parts is visible. Rooms are there when spaces are shown.
 - **Selected**: the elements selected in the 3D view or in the structure tree. A click on a table row selects it and

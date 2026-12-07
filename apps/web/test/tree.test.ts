@@ -251,7 +251,7 @@ describe("a grouping the models have nothing for", () => {
     const elements = sample.elements.map((e) => ({ ...e, storey: null, sets: [], systemTypes: [] }));
     expect(reasons(new ModelIndex({ ...sample, elements }))).toEqual([
       null,
-      "tools.noStoreys",
+      "tree.off.storey",
       null,
       "tree.off.material",
       "tree.off.system",

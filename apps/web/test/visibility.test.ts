@@ -32,7 +32,7 @@ const inSlot = (s: number, id: number) => globalId(s, id);
 function fakeViewer() {
   const all = new Set<number>();
   const hidden = new Set<number>();
-  const aside: Record<string, Set<number>> = { class: new Set(), storey: new Set() };
+  const aside = new Set<number>();
   const faint = new Set<number>();
   const mark = (set: Set<number>) => (ids: Iterable<number>, on: boolean) => {
     for (const id of ids) if (all.has(id)) on ? set.add(id) : set.delete(id);
@@ -50,15 +50,14 @@ function fakeViewer() {
       }
     },
     removeModel: (slot: number) => {
-      for (const id of geometry.map((g) => inSlot(slot, g)))
-        for (const s of [all, hidden, ...Object.values(aside), faint]) s.delete(id);
+      for (const id of geometry.map((g) => inSlot(slot, g))) for (const s of [all, hidden, aside, faint]) s.delete(id);
     },
     fit: async () => {},
     select: async () => {},
     setVisible: async (ids: Iterable<number>, on: boolean) => mark(hidden)(ids, !on),
-    setAside: (ids: Iterable<number>, on: boolean, why = "class") => mark(aside[why])(ids, on),
+    setAside: mark(aside),
     setSeeThrough: mark(faint),
-    isAside: (id: number, why?: string) => (why ? aside[why].has(id) : Object.values(aside).some((set) => set.has(id))),
+    isAside: (id: number) => aside.has(id),
     isSeeThrough: (id: number) => faint.has(id),
     isVisible: (id: number) => !hidden.has(id) && !v.isAside(id),
     ids: () => [...all],
@@ -221,7 +220,7 @@ describe("visibility", () => {
       expect(visible()).toEqual(geometry);
     });
 
-    it("makes everything solid and shows all storeys", () => {
+    it("makes everything solid", () => {
       session.select({ ids: [pipe] });
       session.othersSeeThrough(true);
       session.showAll();
@@ -384,10 +383,6 @@ describe("visibility", () => {
   });
 
   describe("storeys", () => {
-    const click = { ctrlKey: false, metaKey: false, shiftKey: false };
-    const at = (key: string) => session.storeys.findIndex((s) => s.key === key);
-    const storeys = () => session.storeys.map((s) => s.key);
-
     // wall 2 upstairs, the pipe without a storey
     beforeEach(async () => {
       const storey = (id: number, st: number | null) => (id === wall2 ? UP : id === pipe ? null : st);
@@ -395,79 +390,20 @@ describe("visibility", () => {
       await open("s.ifc");
     });
 
-    it("are listed from the top down, the elements without one last; models' storeys of a name are one", async () => {
+    it("are from the top down, the elements without one last; models' storeys of a name are one", async () => {
+      const storeys = () => session.storeys.map((s) => s.key);
       expect(storeys()).toEqual(["2. krs", "1. krs", ""]);
       await open("b.ifc", true);
       expect(storeys()).toEqual(["2. krs", "1. krs", ""]);
-      session.pickStorey(0, click);
-      expect(visible()).toEqual([wall2, inSlot(1, wall2)]);
+      expect(session.storeys[0].ids).toEqual([wall2, inSlot(1, wall2)]);
     });
 
-    it("a click shows one, Ctrl or Cmd and Shift several, and all again", () => {
-      session.pickStorey(at("1. krs"), click);
-      expect([ui().storeys?.keys, visible()]).toEqual([["1. krs"], [wall1]]);
-      session.pickStorey(at(""), { ...click, ctrlKey: true });
-      expect([ui().storeys?.keys, visible()]).toEqual([
-        ["1. krs", ""],
-        [wall1, pipe],
-      ]);
-      session.pickStorey(at("2. krs"), click);
-      session.pickStorey(at(""), { ...click, shiftKey: true });
-      expect([ui().storeys?.keys.length, visible()]).toEqual([3, [wall1, wall2, pipe]]);
-      session.pickStorey(at("1. krs"), { ...click, metaKey: true });
-      expect(visible()).toEqual([wall2, pipe]);
-      session.showStoreys(null);
-      expect([ui().storeys, visible()]).toEqual([null, [wall1, wall2, pipe]]);
-      // the last one taken out: all of them
-      session.pickStorey(0, click);
-      session.pickStorey(0, { ...click, ctrlKey: true });
-      expect([ui().storeys, visible()]).toEqual([null, [wall1, wall2, pipe]]);
-    });
-
-    it("leave what is hidden hidden, and the spaces as their switch says", () => {
-      session.show([wall1], false);
-      session.showStoreys(["1. krs"]);
-      expect(visible()).toEqual([]);
-      session.setSpaces(true);
-      expect(visible()).toEqual([space]);
-      session.showStoreys(["2. krs"]);
-      expect(visible()).toEqual([wall2]);
-      session.setSpaces(false);
-      session.showStoreys(null);
-      expect(visible()).toEqual([wall2, pipe]);
-      session.showStoreys(["1. krs"]);
-      session.showAll();
-      expect([ui().storeys, visible()]).toEqual([null, [wall1, wall2, pipe]]);
-    });
-
-    it("an eye of elements that are on no shown storey shows them, one of others too leaves them", async () => {
-      const row = (ids: number[]) => ({ key: "r", depth: 0, open: false, own: [], ids: () => ids });
-      session.showStoreys(["1. krs"]);
-      expect([session.visState([wall1, wall2]), session.visState([wall2])]).toEqual(["on", "off"]);
-      session.toggleRow("tree", row([wall1, wall2]));
-      session.toggleRow("tree", row([wall1, wall2]));
-      expect(visible()).toEqual([wall1]);
-      session.toggleRow("tree", row([wall2]));
-      expect(visible()).toEqual([wall1, wall2]);
-      session.showStoreys(["1. krs"]);
-      session.select({ ids: [wall1, pipe] });
+    it("one is shown alone by selecting it, the spaces as their switch says", async () => {
+      session.select({ ids: session.storeys.find((s) => s.key === "1. krs")?.ids ?? [] });
       await session.isolate();
-      expect(visible()).toEqual([wall1, pipe]);
-    });
-
-    it("hold for a model added, and end with the last model that has one of those shown", async () => {
-      session.showStoreys(["2. krs"]);
-      await open("b.ifc", true);
-      expect(visible()).toEqual([wall2, inSlot(1, wall2)]);
-      opened = index; // everything on the first storey
-      await open("c.ifc", true);
-      session.closeModel(0);
-      expect(visible()).toEqual([inSlot(1, wall2)]);
-      session.closeModel(1);
-      expect([ui().storeys, visible()]).toEqual([null, [wall1, wall2, pipe].map((id) => inSlot(2, id))]);
-      session.showStoreys(["1. krs"]);
-      session.closeAll();
-      expect(ui().storeys).toBe(null);
+      expect(visible()).toEqual([wall1]);
+      session.showAll();
+      expect(visible()).toEqual([wall1, wall2, pipe]);
     });
   });
 });

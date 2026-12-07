@@ -17,7 +17,6 @@ export function Menu({
   label,
   maxHeight = 520,
   align = "start",
-  side = "below",
 }: {
   anchor: Anchor;
   onClose: () => void;
@@ -26,8 +25,6 @@ export function Menu({
   label?: string;
   maxHeight?: number;
   align?: "start" | "end";
-  /** Below its button (above where there is no room), or to the right of it. */
-  side?: "below" | "right";
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
@@ -40,12 +37,6 @@ export function Menu({
         ? anchor.el.getBoundingClientRect()
         : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
     const w = m.offsetWidth;
-    if (side === "right") {
-      const mh = Math.min(maxHeight, window.innerHeight - 8);
-      const top = Math.min(r.top, window.innerHeight - Math.min(m.scrollHeight, mh) - 4);
-      setPos({ left: Math.min(r.right + 4, window.innerWidth - w - 4), top: Math.max(4, top), maxHeight: mh });
-      return;
-    }
     const below = window.innerHeight - r.bottom - 8;
     const above = r.top - 8;
     // below the button where there is room, else above it (the data area's menus open upward)
@@ -58,7 +49,7 @@ export function Menu({
       top: down ? r.bottom + 4 : Math.max(4, r.top - h - 4),
       maxHeight: mh,
     });
-  }, [anchor, maxHeight, align, side]);
+  }, [anchor, maxHeight, align]);
 
   useLayoutEffect(() => {
     const down = (e: PointerEvent) => {

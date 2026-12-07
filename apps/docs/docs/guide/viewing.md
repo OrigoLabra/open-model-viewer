@@ -93,7 +93,7 @@ To copy a value or a name, select it with the mouse and press Ctrl + C (Cmd + C 
 ## Structure tree and visibility
 
 The icon bar at the left edge is always there, its icons in the same order: the **Structure** panel (also with `[`), the
-**Transparency** panel, the **Storeys** menu, the **Section** tool and the **Measure** tool. Pointing at an icon tells what it does.
+**Transparency** panel, the **Section** tool and the **Measure** tool. Pointing at an icon tells what it does.
 
 The icons above the tree choose how it is grouped. Pointing at one tells its name. A grouping the open models have
 nothing for is dimmed, and its icon tells why.
@@ -123,13 +123,16 @@ While you search, a row stands for what is shown under it: a click on a storey s
 eye hides only them. A class, type, material, system or layer that matches comes whole. If more than 1,000 elements
 match one by one, their groups stay folded, with the number of matches after the name.
 
-### Spaces and show all
+### One storey, spaces and show all
+
+To show one storey alone, or several, select them in the tree and press I. Elements that are on no storey, such as the
+ground, have a row of their own, **(no storey)**, in the tree by storey.
 
 Spaces, the rooms' volumes, are off when the app starts, because they cover what is in the rooms. The eye of their row in
 the tree by class and type shows and hides them.
 
 **Show all** (Shift + H, or the button next to the number of hidden elements) is the way back to normal: everything hidden
-is shown, all storeys too, and everything is solid and uncut. Spaces stay as they are.
+is shown, and everything is solid and uncut. Spaces stay as they are.
 
 ### Transparency
 
@@ -148,16 +151,6 @@ The slider above the tree sets how see-through they are, all alike. It is rememb
 What is selected, in the 3D view too, can be made see-through or solid with the button next to the number of selected
 elements. A click, turning and zooming go through see-through parts to the solid ones; select a see-through part in the
 tree or a table.
-
-### The Storeys menu
-
-The menu lists the storeys of the open models from the top down; storeys of the same name are one. A click shows that
-storey alone, and the menu stays open for the next one. Ctrl + click (Cmd on a Mac) adds or removes a storey, Shift +
-click shows a range. The storeys shown are marked, and **All storeys** brings the rest back.
-
-Elements that are on no storey, such as the ground, have their own row at the end of the list, **(no storey)**. They are
-shown when it is picked or when all storeys are. Elements you have hidden and spaces that are switched off stay out of
-view when the storey changes.
 
 ## Section
 

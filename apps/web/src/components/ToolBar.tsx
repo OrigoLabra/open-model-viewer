@@ -3,26 +3,24 @@
 // The icon bars at the two edges, always there: one entry of TOOLS is one icon, and its place never changes. A tool that
 // cannot be used yet is dimmed. What it is, its shortcut and why it is dimmed are shown next to it while the pointer is
 // on it or it has the keyboard's focus.
-import { Blend, Check, Layers, LayoutList, ListTree, type LucideIcon, Ruler, Scissors } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { Blend, LayoutList, ListTree, type LucideIcon, Ruler, Scissors } from "lucide-react";
+import { useId } from "react";
 import { useT } from "../i18n/index.ts";
 import { session } from "../session.ts";
 import { toggleLeft, togglePanel, type UiState, ui, useUi } from "../store.ts";
-import { Menu, useMenu } from "./Menu.tsx";
 
 interface Tool {
   /** Its locale keys: its name `tools.<id>`, what it does `tools.<id>Hint`. */
-  id: "structure" | "transparency" | "storeys" | "section" | "measure" | "properties";
+  id: "structure" | "transparency" | "section" | "measure" | "properties";
   Icon: LucideIcon;
   /** The key that does the same (App's onKey), as shown. */
   shortcut?: string;
   /** Its icon is lit. */
   on: (s: UiState) => boolean;
   /** Why it cannot be used now (a locale key), or null. */
-  off?: (s: UiState) => "tools.noModel" | "tools.noStoreys" | null;
-  /** What a click does: something, or a menu. */
-  act?: () => void;
-  menu?: (close: () => void) => ReactNode;
+  off?: (s: UiState) => "tools.noModel" | null;
+  /** What a click does. */
+  act: () => void;
 }
 
 /** The tools in the order shown, which is fixed, in groups with a divider between. */
@@ -41,14 +39,6 @@ const TOOLS: Tool[][] = [
       Icon: Blend,
       on: (s) => s.left && s.leftPanel === "transparency",
       act: () => toggleLeft("transparency"),
-    },
-    {
-      id: "storeys",
-      Icon: Layers,
-      on: (s) => s.storeys != null,
-      // the elements without a storey alone are not storeys to choose from
-      off: (s) => (!s.model ? "tools.noModel" : session.storeys.some((x) => x.key) ? null : "tools.noStoreys"),
-      menu: (close) => <StoreysMenu close={close} />,
     },
   ],
   [
@@ -84,7 +74,6 @@ export function ToolBar({ side }: { side: "left" | "right" }) {
     if (!step) return;
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>(".tool")];
     const at = all.indexOf(e.target as HTMLElement);
-    if (at < 0) return; // in a tool's menu
     e.preventDefault();
     all[(at + step + all.length) % all.length].focus();
   };
@@ -112,81 +101,29 @@ function ToolButton({ tool }: { tool: Tool }) {
   const { t } = useT();
   const on = useUi(tool.on);
   const off = useUi((s) => tool.off?.(s) ?? null);
-  const menu = useMenu();
   const tip = useId();
   const name = t(`tools.${tool.id}`);
   return (
-    <>
-      <button
-        type="button"
-        className={`tool${on ? " on" : ""}`}
-        aria-label={name}
-        aria-describedby={tip}
-        aria-keyshortcuts={tool.shortcut}
-        aria-pressed={tool.menu ? undefined : on}
-        aria-haspopup={tool.menu ? "menu" : undefined}
-        aria-expanded={tool.menu ? menu.open : undefined}
-        // not `disabled`: it keeps the focus and its tip
-        aria-disabled={off ? true : undefined}
-        onClick={off ? undefined : tool.menu ? menu.toggle : tool.act}
-        data-testid={`tool-${tool.id}`}
-      >
-        <tool.Icon size={20} aria-hidden="true" />
-        {!menu.open && (
-          <span className="tip" role="tooltip">
-            <span className="tip-name">
-              {name}
-              {tool.shortcut && <kbd>{tool.shortcut}</kbd>}
-            </span>
-            <small id={tip}>{t(off ?? `tools.${tool.id}Hint`)}</small>
-          </span>
-        )}
-      </button>
-      {menu.anchor && tool.menu && (
-        <Menu anchor={menu.anchor} onClose={menu.close} label={name} side="right">
-          {tool.menu(menu.close)}
-        </Menu>
-      )}
-    </>
-  );
-}
-
-/** The models' storeys, those shown marked; it stays open while storeys are picked. */
-function StoreysMenu({ close }: { close: () => void }) {
-  const { t } = useT();
-  const shown = useUi((s) => s.storeys);
-  useUi((s) => s.dataVersion);
-  const option = (on: boolean, label: string, act: (e: React.MouseEvent) => void, key: string, testid: string) => (
     <button
-      key={key}
       type="button"
-      role="menuitemcheckbox"
-      aria-checked={on}
-      className="option"
-      onClick={act}
-      data-testid={testid}
+      className={`tool${on ? " on" : ""}`}
+      aria-label={name}
+      aria-describedby={tip}
+      aria-keyshortcuts={tool.shortcut}
+      aria-pressed={on}
+      // not `disabled`: it keeps the focus and its tip
+      aria-disabled={off ? true : undefined}
+      onClick={off ? undefined : tool.act}
+      data-testid={`tool-${tool.id}`}
     >
-      <span className="check-ic">{on && <Check size={14} />}</span>
-      {label}
+      <tool.Icon size={20} aria-hidden="true" />
+      <span className="tip" role="tooltip">
+        <span className="tip-name">
+          {name}
+          {tool.shortcut && <kbd>{tool.shortcut}</kbd>}
+        </span>
+        <small id={tip}>{t(off ?? `tools.${tool.id}Hint`)}</small>
+      </span>
     </button>
-  );
-  const all = () => {
-    close();
-    session.showStoreys(null);
-  };
-  return (
-    <>
-      {option(!shown, t("view.allStoreys"), all, "all", "storeys-all")}
-      <div className="menu-sep" />
-      {session.storeys.map((s, i) =>
-        option(
-          !!shown?.keys.includes(s.key),
-          s.key || t("tree.noStorey"),
-          (e) => session.pickStorey(i, e),
-          `s:${s.key}`,
-          "storey",
-        ),
-      )}
-    </>
   );
 }

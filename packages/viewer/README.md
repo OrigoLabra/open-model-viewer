@@ -44,8 +44,8 @@ await viewer.fit();
 - **Picking** maps the hit triangle to its element through a table of triangle ranges; **selection** recolours the
   element's vertices; **hiding** leaves its triangles out of the indexes drawn (a copy of them, kept only while something
   in that mesh is hidden). The scene is drawn only when something changed.
-- **Set aside:** `setAside(ids, on, why?)` takes out of the view what is switched off rather than hidden (spaces, other
-  storeys): not drawn and not counted in `hiddenCount`, and `setVisible` does not bring it back. Each reason (`why`) is
+- **Set aside:** `setAside(ids, on, why?)` takes out of the view what is switched off rather than hidden (such as
+  spaces): not drawn and not counted in `hiddenCount`, and `setVisible` does not bring it back. Each reason (`why`) is
   kept apart: an element is back when none is left. `hiddenClasses` are set aside as they arrive (`why`: `"class"`).
 - **See-through:** `setSeeThrough(ids, on)` draws elements faint, and picking, turning and zooming pass them. How faint:
   the option `seeThroughOpacity` (0.1) and `setSeeThroughOpacity(opacity)`. Only meshes with such elements get a second draw; when none are see-through it costs nothing.

@@ -73,9 +73,6 @@ export interface SessionRow extends PickRow {
 /** The class switched on and off as a whole (the Spaces' row in the tree); the 3D view sets it aside as it arrives. */
 export const SPACE = "IfcSpace";
 
-/** Why elements are set aside in the 3D view: their class is switched off (the spaces), or their storey is not shown. */
-const ASIDE = { class: "class", storey: "storey" } as const;
-
 /** The index of a model whose properties were not read: its file name in the tree, nothing else. */
 const noIndex = (name: string): ModelIndexData => ({
   version: 1,
@@ -414,7 +411,7 @@ class Session {
     this.models.push(m);
     // repeated geometry and geometry tiles do not tell their class: the spaces among them are known only now
     const spaces = m.data.elements.filter((e) => e.cls === SPACE).map((e) => e.id);
-    if (!ui().spaces) this.viewer?.setAside(spaces, true, ASIDE.class);
+    if (!ui().spaces) this.viewer?.setAside(spaces, true);
     this.rebuild();
   }
 
@@ -470,7 +467,6 @@ class Session {
       this.setTool(null);
       this.viewer?.section.clear();
       setUi({
-        storeys: null,
         model: null,
         models: [],
         dataVersion: ui().dataVersion + 1,
@@ -486,8 +482,6 @@ class Session {
     this.elementIds = takeoffElements(index);
     // what the tree by storey lists, and everything else in the view (it has a storey or it has none)
     this.storeys = byStorey(index, new Set([...treeElements(index, true), ...(this.viewer?.ids() ?? [])]));
-    const shown = ui().storeys;
-    if (shown) this.showStoreys(shown.keys, shown.anchor);
     this.buildDatasets();
     const rooms = this.datasets.find((d) => d.id === "rooms")?.rows.length ?? 0;
     const tab = ui().tab;
@@ -585,60 +579,25 @@ class Session {
       v.ids().filter((id) => !keep.has(id)),
       false,
     );
-    v.setAside(keep, false, ASIDE.storey);
     this.show([...keep], true);
   }
 
-  /** The way back to normal: everything shown, uncut, on all storeys and solid; the spaces as their switch says. */
+  /** The way back to normal: everything shown, uncut and solid; the spaces as their switch says. */
   showAll(): void {
     const v = this.viewer;
     if (!v) return;
     v.section.clear();
     this.allSolid();
-    this.showStoreys(null);
     void v.setVisible(v.ids(), true);
-    v.setAside(this.spaceIds(), !ui().spaces, ASIDE.class);
+    v.setAside(this.spaceIds(), !ui().spaces);
   }
 
-  /** Shows or hides elements. Spaces that are switched off and storeys that are not shown come along only when nothing
-   *  else is asked for. */
+  /** Shows or hides elements. Spaces that are switched off come along only when nothing else is asked for. */
   show(ids: readonly number[], on: boolean): void {
     const v = this.viewer;
     if (!v) return;
-    if (on)
-      for (const why of Object.values(ASIDE))
-        if (ids.every((id) => !v.has(id) || v.isAside(id, why))) v.setAside(ids, false, why);
+    if (on && ids.every((id) => !v.has(id) || v.isAside(id))) v.setAside(ids, false);
     void v.setVisible(ids, on);
-  }
-
-  /**
-   * Only these storeys shown (keys of `storeys`), also of models opened later; null, or none of them in the models: all.
-   * What is hidden, or a space while they are off, stays so. `anchor`: where a Shift range starts.
-   */
-  showStoreys(keys: readonly string[] | null, anchor?: string): void {
-    const on = new Set(keys);
-    const shown = this.storeys.filter((s) => on.has(s.key)).map((s) => s.key);
-    setUi({ storeys: shown.length ? { keys: shown, anchor: anchor ?? shown[0] } : null });
-    const split = (aside: boolean) =>
-      this.storeys.filter((s) => (shown.length > 0 && !on.has(s.key)) === aside).flatMap((s) => s.ids);
-    for (const aside of [true, false]) this.viewer?.setAside(split(aside), aside, ASIDE.storey);
-  }
-
-  /** A click on storey `index` in their menu: that one alone, with Ctrl/Cmd and Shift several (selection.ts). */
-  pickStorey(index: number, keys: Keys): void {
-    const list = "storeys";
-    const rows = this.storeys.map((s, i) => ({ key: s.key, depth: 0, open: false, own: [i], ids: () => [i] }));
-    const now = ui().storeys;
-    const ids = rows.flatMap((r, i) => (now?.keys.includes(r.key) ? [i] : []));
-    const sel = {
-      ids,
-      pick: now ? { list, anchor: now.anchor, rows: new Map(ids.map((i) => [rows[i].key, [i]])) } : undefined,
-    };
-    const after = pickRow(list, rows, index, keys, sel);
-    this.showStoreys(
-      after.ids.map((i) => rows[i].key),
-      after.pick.anchor,
-    );
   }
 
   /** Shows or hides whole classes; the spaces' class is their switch. */
@@ -657,7 +616,7 @@ class Session {
     const v = this.viewer;
     if (!v) return;
     v.asideNew = !on;
-    v.setAside(this.spaceIds(), !on, ASIDE.class);
+    v.setAside(this.spaceIds(), !on);
   }
 
   private spaceIds(): number[] {
@@ -723,7 +682,7 @@ class Session {
   }
 
   /** Shown / hidden / partly, of elements that have geometry ("none": nothing to show). Spaces that are switched off
-   *  and storeys not shown do not make the rest partly shown. */
+   *  do not make the rest partly shown. */
   visState(ids: readonly number[]): "on" | "off" | "mixed" | "none" {
     const v = this.viewer;
     if (!v) return "none";

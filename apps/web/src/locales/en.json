@@ -41,14 +41,11 @@
     "structureHint": "The model's parts as a tree",
     "transparency": "Transparency",
     "transparencyHint": "Make parts see-through",
-    "storeys": "Storeys",
-    "storeysHint": "Show one storey or several",
     "section": "Section",
     "sectionHint": "Cut the model open",
     "measure": "Measure",
     "measureHint": "The distance between two points",
     "noModel": "Open a model first",
-    "noStoreys": "The model has no storeys",
     "properties": "Properties",
     "propertiesHint": "The selected element's data"
   },
@@ -98,6 +95,7 @@
       "modelHint": "model › class"
     },
     "off": {
+      "storey": "The model has no storeys",
       "type": "The model has no elements",
       "material": "The model has no materials",
       "system": "The model has no systems",
@@ -128,7 +126,6 @@
     "showAllHint": "Show all (Shift+H)",
     "seeThrough": "Make see-through",
     "solid": "Make solid again",
-    "allStoreys": "All storeys",
     "clear": "Clear the selection (Esc)",
     "allVisible": "All visible",
     "cube": {

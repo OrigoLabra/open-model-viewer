@@ -79,7 +79,7 @@ const once = <T>(f: () => T): (() => T) => {
   };
 };
 
-/** A storey as the tree by storey and the storeys menu show it. */
+/** A storey as the tree by storey shows it, and as the section cuts at it. */
 export interface Storey {
   /** Its name; "" for the elements without a storey. */
   key: string;
@@ -143,14 +143,14 @@ function materialSets(m: ModelIndex): Map<number, string[]> {
 }
 
 /** Why the tree cannot be grouped so (a locale key): the open models have nothing for it. */
-export type NoMode = "tools.noStoreys" | `tree.off.${"type" | "material" | "system" | "layer" | "model"}`;
+export type NoMode = `tree.off.${"storey" | "type" | "material" | "system" | "layer" | "model"}`;
 export function noMode(m: ModelIndex, mode: TreeMode, models: number): NoMode | null {
   const some = (ok: (id: number) => unknown, spaces = false) => treeElements(m, spaces).some(ok);
   switch (mode) {
     case "spatial":
       return null;
     case "storey":
-      return some((id) => m.storeyOf(id) != null, true) ? null : "tools.noStoreys";
+      return some((id) => m.storeyOf(id) != null, true) ? null : "tree.off.storey";
     case "type":
       return some(() => true, true) ? null : "tree.off.type";
     case "material": {

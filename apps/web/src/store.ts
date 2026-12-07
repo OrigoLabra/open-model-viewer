@@ -35,12 +35,6 @@ export type Selection = {
   fromTable?: boolean;
 };
 
-/** The storeys shown alone, as keys of `session.storeys`, and the one a Shift range starts from. */
-export interface ShownStoreys {
-  keys: readonly string[];
-  anchor: string;
-}
-
 /** The tools that take the 3D view's clicks, one at a time. */
 export type Tool = "section" | "measure";
 
@@ -136,8 +130,6 @@ export interface UiState extends Remembered {
   spaces: boolean;
   /** What is see-through: nothing, elements made so, or everything but what was selected. */
   seeThrough: "none" | "some" | "others";
-  /** The storeys shown (null: all of them). */
-  storeys: ShownStoreys | null;
   /** The tool that has the 3D view's clicks (null: they select). */
   tool: Tool | null;
   /** How many planes the model is cut by. */
@@ -242,7 +234,6 @@ export const useUi = create<UiState>((set) => ({
   selection: { ids: [] },
   spaces: false,
   seeThrough: "none",
-  storeys: null,
   tool: null,
   cuts: 0,
   measure: { points: 0, result: null },

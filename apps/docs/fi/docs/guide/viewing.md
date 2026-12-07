@@ -92,7 +92,7 @@ Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa C
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
-näppäimellä `[`), **Läpinäkyvyys**-paneeli, **Kerrokset**-valikko sekä **Leikkaus**- ja **Mittaus**-työkalut. Kun viet osoittimen kuvakkeen
+näppäimellä `[`), **Läpinäkyvyys**-paneeli sekä **Leikkaus**- ja **Mittaus**-työkalut. Kun viet osoittimen kuvakkeen
 päälle, näet, mitä se tekee.
 
 Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
@@ -122,13 +122,16 @@ Haun aikana rivi tarkoittaa sitä, mitä sen alla näkyy: klikkaus kerrokseen va
 kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali, järjestelmä tai taso tulee mukaan
 kokonaan. Jos yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
 
-### Tilat ja kaiken näyttäminen
+### Yksi kerros, tilat ja kaiken näyttäminen
+
+Kun haluat nähdä vain yhden kerroksen tai muutaman, valitse ne puusta ja paina I. Osat, jotka eivät ole missään
+kerroksessa (esimerkiksi maanpinta), ovat kerroksittain ryhmitellyssä puussa omalla rivillään **(ei kerrosta)**.
 
 Tilat eli huonetilojen kappaleet ovat piilossa, kun sovellus käynnistyy, koska ne peittävät huoneiden sisällön.
 Luokittain ja tyypeittäin ryhmitellyssä puussa Tilat-rivin silmä näyttää ja piilottaa ne.
 
 **Näytä kaikki** (Shift + H tai painike piilotettujen osien määrän vieressä) palauttaa näkymän ennalleen: kaikki piilotettu
-ja kaikki kerrokset tulevat näkyviin, eikä mikään ole läpinäkyvää tai leikattu. Tilat jäävät niin kuin ne ovat.
+tulee näkyviin, eikä mikään ole läpinäkyvää tai leikattu. Tilat jäävät niin kuin ne ovat.
 
 ### Läpinäkyvyys
 
@@ -147,16 +150,6 @@ Puun yläpuolen liukusäädin määrää, kuinka läpinäkyviä osat ovat; se on
 Valitut osat, myös 3D-näkymässä valitut, saa läpinäkyviksi tai takaisin ennalleen painikkeesta, joka on valittujen osien
 määrän vieressä. Klikkaus, kierto ja zoomaus menevät läpinäkyvien osien läpi muihin osiin; valitse läpinäkyvä osa puusta
 tai taulukosta.
-
-### Kerrokset-valikko
-
-Valikossa ovat avoimien mallien kerrokset ylhäältä alas; samannimiset kerrokset ovat yksi rivi. Klikkaus näyttää vain sen
-kerroksen, ja valikko jää auki seuraavaa varten. Ctrl + klikkaus (Macissa Cmd) lisää kerroksen tai poistaa sen, Shift +
-klikkaus näyttää kerrokset väliltä. Näkyvät kerrokset on merkitty, ja **Kaikki kerrokset** tuo loput takaisin.
-
-Osat, jotka eivät ole missään kerroksessa (esimerkiksi maanpinta), ovat luettelon lopussa omalla rivillään **(ei
-kerrosta)**. Ne näkyvät, kun se rivi tai kaikki kerrokset on valittu. Piilottamasi osat ja pois päältä olevat tilat pysyvät
-piilossa, kun kerros vaihtuu.
 
 ## Leikkaus
 

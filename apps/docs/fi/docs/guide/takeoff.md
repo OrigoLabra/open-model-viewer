@@ -21,7 +21,7 @@ Sarakkeet, joilla ei ole mallissa arvoja, jätetään pois: talotekniikkamalliss
 Data-alueen yläreunan kytkin valitsee, mistä osista taulukot tehdään:
 
 - **Kaikki** (aluksi): avointen mallien kaikki osat riippumatta siitä, mitä 3D-näkymässä näkyy.
-- **Näkyvät**: 3D-näkymässä näkyvät osat, eli ei piilotettuja ja vain näytettävät kerrokset. Läpinäkyvä osa on näkyvä.
+- **Näkyvät**: 3D-näkymässä näkyvät osat, eli ei piilotettuja. Läpinäkyvä osa on näkyvä.
   Osa, jolla ei ole omaa muotoa, esimerkiksi syöksyistä koostuva porras, on taulukossa, kun jokin sen osista näkyy. Tilat ovat
   taulukossa, kun ne on laitettu näkyviin.
 - **Valitut**: 3D-näkymässä tai rakennepuussa valitut osat. Taulukon rivin klikkaus valitsee rivin, mutta muut rivit
