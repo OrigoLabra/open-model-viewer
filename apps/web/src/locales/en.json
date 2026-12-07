@@ -107,6 +107,7 @@
     "grouping": "Grouping",
     "search": "Search the tree",
     "searchHint": "Search by name, type or class",
+    "allModels": "All models",
     "noStorey": "(no storey)",
     "noType": "(no type)",
     "noMaterial": "(no material)",

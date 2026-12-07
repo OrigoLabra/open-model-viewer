@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The structure tree in seven ways: the location hierarchy, or by storey, class and type, material, system type, layer or
-// model.
+// model. Above the groups one row stands for everything in the tree.
 // Nodes are built when their parent is first opened (large models have tens of thousands of elements) and each node's
 // elements are collected once, when first needed. A search narrows what the nodes are built from, not the nodes.
 import { FEDERATION_ROOT, type ModelIndex, SPATIAL, slotOf, type TreeNode } from "@open-model-viewer/core";
@@ -27,6 +27,25 @@ export interface TNode {
   kids: (() => TNode[]) | null;
   /** Open before the user folds or unfolds it. */
   open0: boolean;
+}
+
+/** The key of the top row. */
+export const TOP = "all";
+
+/** The one row above these, for everything in them: named after the model, or for all the models. */
+function top(m: ModelIndex, t: TFunction, under: TNode[], of?: { count: number; ids?: readonly number[] }): TNode[] {
+  if (!under.length) return [];
+  const name = m.tree.id === FEDERATION_ROOT ? t("tree.allModels") : m.tree.name || t("common.unnamed");
+  return [
+    {
+      key: TOP,
+      label: name,
+      count: of?.count,
+      ids: once(() => (of?.ids ? [...of.ids] : [...new Set(under.flatMap((n) => n.ids()))])),
+      kids: () => under,
+      open0: true,
+    },
+  ];
 }
 
 export interface Tree {
@@ -195,9 +214,13 @@ interface Found {
 }
 
 function spatialTree(m: ModelIndex, t: TFunction, L: Labels): Tree {
-  // several models: each model's project at the top, named after its file
-  const roots = m.tree.id === FEDERATION_ROOT ? m.tree.children : [m.tree];
-  const build = (ns: TreeNode[], found?: Found) => ns.map((n) => spatialNode(n, 0, { m, t, L, found }));
+  // several models: each model's project, named after its file, under the row of them all
+  const several = m.tree.id === FEDERATION_ROOT;
+  const roots = several ? m.tree.children : [m.tree];
+  const build = (ns: TreeNode[], found?: Found) => {
+    const nodes = ns.map((n) => spatialNode(n, 0, { m, t, L, found }));
+    return several ? top(m, t, nodes) : nodes;
+  };
   const clsHit = (q: Query, cls: string) => q.test(classLabel(L, cls)) || q.test(cls);
   const narrow = (n: TreeNode, f: Found): TreeNode | null => {
     const place = SPATIAL.has(n.type);
@@ -399,7 +422,13 @@ function groupedTree(
       : null,
   });
   return {
-    roots: groups.map((g) => node(g, groups.length <= 6, () => false)),
+    roots: top(
+      m,
+      t,
+      groups.map((g) => node(g, groups.length <= 6, () => false)),
+      // a model's row stands for more than its listed elements
+      { count: ids.length, ids: mode === "model" ? undefined : ids },
+    ),
     find: (text) => {
       const q = query(m, text);
       let hits = 0;
@@ -417,9 +446,12 @@ function groupedTree(
         if (sub.size) found.push({ g: { ...g, sub, ids: () => [...sub.values()].flat() }, whole: false });
         else if (hit) found.push({ g, whole: true });
       }
-      return found.map(({ g, whole }) =>
+      const nodes = found.map(({ g, whole }) =>
         whole ? node(g, false, () => false) : node(g, true, (b) => hits <= OPEN_HITS && !q.test(b), q),
       );
+      // an element in several groups once
+      const listed = new Set(found.flatMap(({ g }) => [...g.sub.values()].flat()));
+      return top(m, t, nodes, { count: listed.size });
     },
   };
 }

@@ -109,6 +109,8 @@ nothing for is dimmed, and its icon tells why.
 By location and by storey, a storey's elevation is after its name. If storeys of the same name are at different
 elevations, the row that stands for them all shows none.
 
+The top row stands for everything in the tree: a click selects it all, and its eye shows or hides it all.
+
 The eye of a row shows or hides that row. If the row is one of several selected, its eye shows or hides everything
 selected.
 

@@ -811,7 +811,7 @@ test("spaces go on and off, what is hidden stays hidden, and show all leaves the
   await visible(4);
   // in the tree by class and type the eye of their class is the same switch
   await page.getByTestId("mode-type").click();
-  const spaces = page.getByTestId("tree").locator('[aria-level="1"]', { hasText: "Spaces" }).locator(".eye");
+  const spaces = page.getByTestId("tree").locator('[aria-level="2"]', { hasText: "Spaces" }).locator(".eye");
   for (const on of [false, true, false]) {
     await spaces.click();
     await visible(on ? 4 : 3);
@@ -972,7 +972,7 @@ test("storeys: one, several or all of them shown, from their own menu", async ({
   await expect(page.getByTestId("hidden-badge")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByTestId("mode-type").click();
-  await page.getByTestId("tree").locator('[aria-level="1"]', { hasText: "Walls" }).locator(".eye").click();
+  await page.getByTestId("tree").locator('[aria-level="2"]', { hasText: "Walls" }).locator(".eye").click();
   await visible(0);
   await icon.click();
   await storey.nth(0).click();
@@ -1000,9 +1000,9 @@ test("the tree by model: each model by its file, its classes and elements, and i
   await page.getByTestId("mode-model").click();
   const tree = page.getByTestId("tree");
   // two files of the same name are two models
-  const models = tree.locator('[aria-level="1"]', { hasText: "omv-sample.ifc" });
+  const models = tree.locator('[aria-level="2"]', { hasText: "omv-sample.ifc" });
   await expect(models).toHaveCount(2);
-  await expect(tree.locator('[aria-level="2"]', { hasText: "Walls" })).toHaveCount(2);
+  await expect(tree.locator('[aria-level="3"]', { hasText: "Walls" })).toHaveCount(2);
   const visible = (count: number) =>
     expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
   await models.first().locator(".eye").click();
@@ -1010,7 +1010,14 @@ test("the tree by model: each model by its file, its classes and elements, and i
   await expect(page.getByTestId("hidden-badge")).toContainText("3 hidden");
   await models.first().locator(".eye").click();
   await visible(6); // the spaces stay off
-  await tree.locator('[aria-level="2"]', { hasText: "Walls" }).last().locator(".twisty").click();
+  // the top row: every model
+  const top = tree.locator('[aria-level="1"]');
+  await expect(top.locator(".nm")).toHaveText([s("en", "tree.allModels")]);
+  await top.locator(".eye").click();
+  await visible(0);
+  await top.locator(".eye").click();
+  await visible(6);
+  await tree.locator('[aria-level="3"]', { hasText: "Walls" }).last().locator(".twisty").click();
   await tree.getByRole("button", { name: "Wall 1" }).click();
   await expect(page.getByTestId("inspector")).toContainText(WALL_1);
 });
@@ -1038,7 +1045,8 @@ for (const lang of ["en", "fi"] as const) {
     await expect(mode("material").locator(".tip")).toContainText(s(lang, "tree.mode.materialHint"));
     await mode("material").click();
     await chosen("material");
-    await expect(tree.locator('[aria-level="1"] .nm')).toHaveText(["Betoni", s(lang, "tree.noMaterial")]);
+    await expect(tree.locator('[aria-level="1"] .nm')).toHaveText(["Test project"]);
+    await expect(tree.locator('[aria-level="2"] .nm')).toHaveText(["Betoni", s(lang, "tree.noMaterial")]);
 
     // the sample has no layers
     await expect(mode("layer")).toHaveAttribute("aria-disabled", "true");
@@ -1080,18 +1088,18 @@ for (const lang of ["en", "fi"] as const) {
     // an element is under each of its layers
     const tree = page.getByTestId("tree");
     await page.getByTestId("mode-layer").click();
-    const layer = (name: string) => tree.locator('[aria-level="1"]', { has: page.getByText(name, { exact: true }) });
+    const layer = (name: string) => tree.locator('[aria-level="2"]', { has: page.getByText(name, { exact: true }) });
     await expect(layer("Seinät")).toHaveCount(1);
     for (const name of ["Seinät", "Eristeet"]) {
       await layer(name).locator(".nm").click();
       const count = name === "Seinät" ? 4 : 2;
       await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count }));
     }
-    await expect(tree.locator('[aria-level="1"] .nm').last()).toHaveText(s(lang, "tree.noLayer"));
+    await expect(tree.locator('[aria-level="2"] .nm').last()).toHaveText(s(lang, "tree.noLayer"));
 
     // what it belongs to
     await page.getByTestId("tree-search").fill("wall 2");
-    await tree.locator('[aria-level="3"] .nm').first().click();
+    await tree.locator('[aria-level="4"] .nm').first().click();
     await expect(page.getByTestId("inspector")).toContainText(`${word}Eristeet / Seinät`);
 
     // the table: one group for an element on several layers
@@ -1169,14 +1177,19 @@ test("the tree's search: the rows that match with their parents, and they alone 
   // by type, in another grouping; Esc clears it and leaves the selection
   await field.fill("us-200");
   await page.getByTestId("mode-storey").click();
-  await expect(rows).toHaveText(["1. krs", "Walls", "Wall 1", "Wall 2"]);
+  await expect(rows).toHaveText(["Test project", "1. krs", "Walls", "Wall 1", "Wall 2"]);
+  // the top row stands for the hits
+  await tree.locator('[data-key="all"] .eye').click();
+  await visible(1);
+  await tree.locator('[data-key="all"] .eye').click();
+  await visible(3);
   await field.fill("nothing like it");
   await expect(rows).toHaveCount(0);
   await expect(page.getByTestId("tree-search")).toHaveValue("nothing like it");
   await expect(page.locator(".side-left").getByRole("status")).toHaveText(s("en", "table.noHits"));
   await field.press("Escape");
   await expect(field).toHaveValue("");
-  await expect(rows).toHaveText(["1. krs", "Pipes", "Spaces", "Walls"]);
+  await expect(rows).toHaveText(["Test project", "1. krs", "Pipes", "Spaces", "Walls"]);
   await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
 });
 

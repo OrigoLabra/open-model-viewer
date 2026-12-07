@@ -109,6 +109,8 @@ malleissa ei ole ryhmittelyyn mitään, kuvake on himmeä ja kertoo syyn.
 Sijainnin mukaan ja kerroksittain kerroksen korkeusasema näkyy nimen perässä. Jos samannimisten kerrosten korkeusasemat
 eroavat, niiden yhteisellä rivillä korkeusasemaa ei ole.
 
+Ylin rivi tarkoittaa kaikkea, mitä puussa on: klikkaus valitsee kaiken, ja silmä näyttää tai piilottaa kaiken.
+
 Rivin silmä näyttää tai piilottaa rivin. Jos rivi on yksi useista valituista, silmä näyttää tai piilottaa kaikki valitut.
 
 ### Haku puusta
