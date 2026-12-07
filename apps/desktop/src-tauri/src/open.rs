@@ -20,7 +20,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-use crate::{menu, recent::RecentFiles};
+use crate::{menu, recent::RecentFiles, window};
 
 pub const OPEN_REQUESTED_EVENT: &str = "omv://open-requested";
 
@@ -32,6 +32,8 @@ pub enum OpenSource {
     Drop,
     Recent,
     Argv,
+    /// An AI assistant, for the user (mcp.rs).
+    Assistant,
 }
 
 impl OpenSource {
@@ -39,7 +41,11 @@ impl OpenSource {
     pub fn default_add(self) -> Option<bool> {
         match self {
             OpenSource::Drop => None,
-            OpenSource::Dialog | OpenSource::Association | OpenSource::Recent | OpenSource::Argv => Some(false),
+            OpenSource::Dialog
+            | OpenSource::Association
+            | OpenSource::Recent
+            | OpenSource::Argv
+            | OpenSource::Assistant => Some(false),
         }
     }
 }
@@ -153,8 +159,10 @@ pub fn request<R: Runtime>(
 
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_title(&format!("{} — Open Model Viewer", request.name));
-        let _ = window.unminimize();
-        let _ = window.set_focus();
+    }
+    // a question about a model needs no window, and the user is typing to the assistant
+    if source != OpenSource::Assistant {
+        window::bring_to_front(app);
     }
     let _ = app.emit(OPEN_REQUESTED_EVENT, ());
     Ok(request)

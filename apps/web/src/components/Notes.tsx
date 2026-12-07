@@ -5,6 +5,7 @@
 import { TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/index.ts";
+import { noteText } from "../notes.ts";
 import { session } from "../session.ts";
 import { useUi } from "../store.ts";
 
@@ -59,10 +60,7 @@ export function Notes() {
           <ul className="notes-list">
             {notes.map((n) => (
               <li key={n.kind} data-note={n.kind}>
-                <span>
-                  {t(`notes.${n.kind}`, { count: n.count })}
-                  {n.differ ? ` ${t("notes.differ", { count: n.differ })}` : ""}
-                </span>
+                <span>{noteText(n)}</span>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"

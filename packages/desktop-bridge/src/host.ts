@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { createNativeEngine, IFCLITE_HOST_COMMANDS, NATIVE_COMMANDS } from "./native-engine.ts";
-import type { DesktopHost, Ipc, NativeEngineStatus, OpenRequest, RecentFile, Unsubscribe } from "./types.ts";
+import type { DesktopHost, Ipc, McpCall, NativeEngineStatus, OpenRequest, RecentFile, Unsubscribe } from "./types.ts";
 
 /** Command and event names; the Rust side (apps/desktop/src-tauri/src/lib.rs) registers the same names. */
 export const COMMANDS = {
@@ -12,6 +12,10 @@ export const COMMANDS = {
   recentFiles: "recent_files",
   openRecent: "open_recent",
   clearRecent: "clear_recent_files",
+  window: "app_window",
+  mcpTake: "mcp_take",
+  mcpAnswer: "mcp_answer",
+  mcpSave: "mcp_save",
   nativeEngine: "native_engine_status",
 } as const;
 
@@ -24,6 +28,10 @@ export const ALL_COMMANDS: readonly string[] = [
 
 /** Emitted (without payload) when the shell has queued open requests; the UI then drains the queue. */
 export const OPEN_REQUESTED_EVENT = "omv://open-requested";
+
+/** Emitted (without payload) when an assistant has asked something, and when an app without its window gets it. */
+export const MCP_ASKED_EVENT = "omv://mcp-asked";
+export const WINDOW_SHOWN_EVENT = "omv://window-shown";
 
 /** True inside the Tauri webview (same test IFClite's `isTauri()` uses). */
 export function isDesktop(): boolean {
@@ -65,6 +73,24 @@ export function createDesktopHost(ipc: Ipc): DesktopHost {
     recentFiles: () => ipc.invoke<RecentFile[]>(COMMANDS.recentFiles),
     openRecent: (path) => ipc.invoke<void>(COMMANDS.openRecent, { path }),
     clearRecentFiles: () => ipc.invoke<void>(COMMANDS.clearRecent),
+    window: (show = false) => ipc.invoke<boolean>(COMMANDS.window, { show }),
+    onWindowShown: (handler) => ipc.listen(WINDOW_SHOWN_EVENT, handler),
+
+    async onMcpCall(handler) {
+      const answer = async (call: McpCall) => {
+        const { text, refused } = await handler(call);
+        await ipc.invoke<void>(COMMANDS.mcpAnswer, { id: call.id, text, refused });
+      };
+      // the shell gives each call once
+      const drain = async () => {
+        for (const call of await ipc.invoke<McpCall[]>(COMMANDS.mcpTake)) answer(call).catch((e) => console.error(e));
+      };
+      const unlisten = await ipc.listen(MCP_ASKED_EVENT, () => void drain());
+      await drain();
+      return unlisten;
+    },
+    saveTable: (name, data) => ipc.invoke<string>(COMMANDS.mcpSave, { name, data: [...data] }),
+
     nativeEngine: () => ipc.invoke<NativeEngineStatus>(COMMANDS.nativeEngine),
     native: createNativeEngine(ipc),
   };

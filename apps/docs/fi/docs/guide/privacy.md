@@ -26,6 +26,10 @@ for Updates…** lukee uusimman julkaisun `latest.json`in GitHubista ja lataa p�
 Ei tarkistuksia käynnistyksessä tai taustalla, ei telemetriaa. Windowsissa `-setup.exe`-asennusohjelma voi ladata
 Microsoftin WebView2 Runtimen, sekin vain kyllä-vastauksella; `.msi` ei lataa mitään.
 
+**Jos yhdistät tekoälyohjelman**, kuten [Clauden](./claude), se saa vastaukset siihen, mitä mallista kysyt, ja ne menevät
+tekoälyn tarjoajalle. Mitään ei yhdistetä ennen kuin teet sen itse, eikä sovellus silloinkaan avaa verkkoporttia:
+tekoälyohjelma toimii koneellasi ja puhuu sovellukselle paikallisen putken kautta.
+
 ## Tämä verkkosivusto
 
 Dokumentaatiosivut noudattavat samoja sääntöjä: haku toimii selaimessasi, eikä mitään ladata muilta sivustoilta.

@@ -395,6 +395,31 @@ class Session {
   }
 
   /**
+   * A model's data without its geometry: the desktop app has no window yet, and answers questions (desktop.ts). The
+   * model is opened again, with its geometry, when the window is shown.
+   */
+  async openData(engine: NativeEngine, req: OpenRequest, add: boolean): Promise<void> {
+    const t0 = performance.now();
+    let model: NativeModel | null = null;
+    setUi({ progress: { stage: "properties", value: null } });
+    try {
+      model = await engine.open(req);
+      const data = await model.index();
+      if (!add) this.closeAll();
+      const slot = this.nextSlot();
+      this.native.set(slot, model);
+      const seconds = (performance.now() - t0) / 1000;
+      this.addModel({ slot, name: req.name, size: req.size, data: offsetIndex(data, slot), seconds });
+    } catch (e) {
+      void model?.close();
+      console.error(e);
+      toast(t("file.openFailed", { message: (e as Error)?.message ?? String(e) }));
+    } finally {
+      setUi({ progress: null });
+    }
+  }
+
+  /**
    * A model in the view whose index was not read (an error, or the user cancelled it): it stays in the view and in the
    * model list (closed like any other), its elements are not in the tables, and the user is told why.
    */
@@ -879,7 +904,7 @@ class Session {
 
   /** The elements visible in the 3D view (see-through ones are), and the wholes without geometry of their own that a
    *  visible part belongs to: a stair is seen as its flights. */
-  private visibleIds(): Set<number> {
+  visibleIds(): Set<number> {
     const out = new Set<number>();
     const v = this.viewer;
     const m = this.index;

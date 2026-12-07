@@ -362,6 +362,15 @@
     "right": "Properties panel",
     "data": "Data area (\\)"
   },
+  "assistant": {
+    "whole": "Whole model",
+    "visible": "Visible",
+    "selected": "Selected",
+    "elements": "{{n}} of {{all}} elements",
+    "rooms": "{{n}} of {{all}} rooms",
+    "missing": "{{column}}: {{n}} of {{all}} have no figure in the model and are not in the sum",
+    "varies": "varies"
+  },
   "about": {
     "title": "About Open Model Viewer",
     "version": "Version",

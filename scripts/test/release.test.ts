@@ -17,6 +17,8 @@ function fixture(): string {
     "package.json",
     "apps/web/package.json",
     "apps/desktop/package.json",
+    "apps/claude-plugin/manifest.json",
+    "apps/claude-plugin/.claude-plugin/plugin.json",
     "apps/desktop/src-tauri/Cargo.toml",
     "Cargo.lock",
     ".github/release-notes.md",

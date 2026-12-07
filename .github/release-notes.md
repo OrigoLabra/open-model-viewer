@@ -21,6 +21,8 @@
 | **Mac** | `….dmg` | Avaa ja vedä sovellus Ohjelmat-kansioon. |
 | **Linux** (Ubuntu, Debian) | `….deb` | Muut Linuxit: `….AppImage`, ei asennusta. |
 
+- **Claudella:** `open-model-viewer.mcpb` yhdistää työpöytäsovelluksen Claudeen, jos haluat. [Ohje]({{WEB_URL}}/fi/docs/guide/claude).
+
 Paketteja ei ole vielä allekirjoitettu, joten Windows tai macOS varoittaa ensimmäisellä avauskerralla. [Näin avaat sen silti]({{WEB_URL}}/fi/docs/guide/desktop). `SHA256SUMS.txt` on latauksen tarkistamiseen, sitä ei tarvitse ladata.
 - **Päivitys:** asennetussa sovelluksessa *Help → Check for Updates…* (vain sovelluksen julkaisemilla allekirjoitetuilla versioilla), tai lataa uusi versio täältä ja asenna vanhan päälle. Sovellus ottaa verkkoyhteyden vain, kun valitset Check for Updates.
 
@@ -36,6 +38,8 @@ Paketteja ei ole vielä allekirjoitettu, joten Windows tai macOS varoittaa ensim
 | **Windows** | `….msi` | The usual installer. Without admin rights, take `…-setup.exe`. |
 | **Mac** | `….dmg` | Open it and drag the app to Applications. |
 | **Linux** (Ubuntu, Debian) | `….deb` | Other distributions: `….AppImage`, nothing to install. |
+
+- **With Claude:** `open-model-viewer.mcpb` connects the desktop app to Claude, if you want. [How]({{WEB_URL}}/docs/guide/claude).
 
 The installers are not signed yet, so Windows or macOS warns the first time you open the app: [how to open it anyway]({{WEB_URL}}/docs/guide/desktop). `SHA256SUMS.txt` is for verifying downloads; you don't need it.
 - **Updating:** in the installed app, *Help → Check for Updates…*, or download the new version here and install it over the old one. The app connects to the network only when you choose Check for Updates.

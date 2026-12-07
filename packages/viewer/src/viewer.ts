@@ -1987,6 +1987,7 @@ export class Viewer {
 
   /** The ray through a point of the page from the camera; false when the view has no size. */
   private castRay(clientX: number, clientY: number): boolean {
+    this.resize(); // a panel may have closed since the last frame: the picture of the view's new size, not the old one's
     const r = this.renderer.domElement.getBoundingClientRect();
     if (!r.width || !r.height) return false;
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -2070,6 +2071,7 @@ export class Viewer {
       if (e) box.union(e.box);
     }
     if (box.isEmpty()) return null;
+    this.resize(); // as in castRay
     const p = box.getCenter(new THREE.Vector3()).project(this.camera);
     if (p.z > 1) return null;
     const r = this.renderer.domElement.getBoundingClientRect();

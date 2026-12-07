@@ -181,6 +181,31 @@ const badge = (page: Page) => page.getByTestId("sel-badge");
 /** The right panel's left edge when it is open at the test's window's size. */
 const EDGE = 1440 - 44 - 340;
 
+test("a click right after the panel closes hits what it points at, before the view is drawn at its new size", async ({
+  page,
+}) => {
+  await start(page, { right: false });
+  await openSample(page);
+  await settled(page);
+  const p = (await picture(page, EDGE)).inside[0];
+  await page.mouse.click(p.x, p.y);
+  await expect(panel(page)).toBeVisible();
+  await page.evaluate(async ({ x, y }) => {
+    const canvas = document.elementFromPoint(x, y);
+    // the moment the panel is taken out of the page: the browser has not laid the page out yet
+    const closed = new Promise<void>((r) => {
+      const gone = () => !document.querySelector(".side-right") && r();
+      new MutationObserver(gone).observe(document.body, { childList: true, subtree: true });
+    });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await closed;
+    const at = { clientX: x, clientY: y, pointerId: 1, isPrimary: true, pointerType: "mouse", bubbles: true };
+    for (const type of ["pointerdown", "pointerup"]) canvas?.dispatchEvent(new PointerEvent(type, at));
+  }, p);
+  await expect(badge(page)).toContainText("1 selected");
+  await expect(panel(page)).toBeVisible();
+});
+
 test("a click on an element opens the right panel, Esc clears the selection and closes it", async ({ page }) => {
   await start(page, { right: false });
   await openSample(page);

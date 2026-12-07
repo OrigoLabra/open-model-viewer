@@ -554,7 +554,7 @@ ja `visibility-empty-result` e2e-specit).
 | Komentopaletti (Ctrl/Cmd+K) | `viewer/CommandPalette*.tsx` | Tarpeellinen vasta, kun komentoja on liikaa löydettäväksi. Pidetään komentoja niin vähän, ettei sitä tarvita. |
 | Pikanäppäinikkuna ja "What's new" -välilehti | `viewer/KeyboardShortcutsDialog*.tsx` | Muutama pikanäppäin näytetään tooltipeissä (kohta 29). |
 | Opastetut kierrokset, tervetulonäkymä, Learn-välilehti | `tours/`, `viewer/welcome/` | Käyttöliittymän pitää olla itsestään selvä. Kierros on merkki liiasta monimutkaisuudesta. |
-| AI-assistentti, chat, agenttisilta, MCP, A2UI | `viewer/assistant/`, `viewer/chat/`, `agent-bridge/`, `mcp/`, `a2ui/` | Ei ydintoimintoa, ja ristiriidassa lupauksen "mikään ei poistu laitteelta" kanssa. |
+| AI-assistentti, chat, agenttisilta, A2UI | `viewer/assistant/`, `viewer/chat/`, `agent-bridge/`, `a2ui/` | Ei tekoälyä ohjelman sisään. Käyttäjä voi yhdistää oman tekoälynsä työpöytäsovellukseen (`crates/mcp`): kuusi työkalua, ei verkkoporttia, oma valinta. |
 | BCF, IDS-studio ja -validointi, törmäystarkastus, vertailu, muutosjoukot | `viewer/bcf/`, `viewer/ids-studio/`, `viewer/validation/`, `viewer/clash/`, `viewer/compare/`, `viewer/change-sets/` | Koordinaatio- ja laadunvarmistustyökaluja, eivät katselua ja määrälaskentaa. |
 | Mallinnus ja editointi (bulk-editori, sijoittelu, uudelleensijoitus) | `viewer/BulkPropertyEditor.tsx`, `viewer/placement/`, `viewer/reposition/` | Olemme katseluohjelma. |
 | Leikkaustasot, 2D-piirustukset ja -arkit, profiilileikkaus, mittaus, kävely | `viewer/drawing/`, `viewer/plan/`, `viewer/profile-section/`, `viewer/tools/`, `viewer/walk/` | Eivät kuulu ydintoimintoihin. Mittaus tai leikkaus voidaan harkita myöhemmin omana päätöksenään, ei heidän mallillaan. |
