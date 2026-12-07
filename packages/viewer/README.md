@@ -75,7 +75,7 @@ await viewer.fit();
 
 Main methods: `addMeshes(slot, meshes)`, `addInstanced(slot, templates)`, `addTile(slot, index, buffer, source)`, `removeModel(slot)`, `clear()`, `fit(ids?)`, `select(ids)`,
 `setVisible(ids, on)`, `isVisible(id)`, `setAside(ids, on, why?)`, `isAside(id, why?)`, `setSeeThrough(ids, on)`, `isSeeThrough(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `cutAbove(height)`, `setTool(tool)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
-`setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `seeThroughOpacity`, `forceWebGL`, `culling`.
+`keepInView(point)`, `setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `seeThroughOpacity`, `forceWebGL`, `culling`.
 
 ## License
 

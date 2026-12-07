@@ -50,6 +50,13 @@ Rakennepuussa ja taulukoissa valitaan useita rivejä kuten tiedostoluettelossa:
 
 Ryhmän rivi tarkoittaa kaikkia sen osia. Jos väli päättyy avatun ryhmän keskelle, vain välin rivit valitaan.
 
+Osan klikkaus 3D-näkymässä tai rakennepuussa avaa oikealle ominaisuuspaneelin, jos ikkunassa on sille tilaa. Esc poistaa
+valinnan ja sulkee paneelin; jos jokin työkalu on päällä, ensimmäinen Esc lopettaa sen. Kun paneeli avautuu, malli pysyy
+ruudulla paikallaan tai siirtyy vain sen verran, että klikkaamasi kohta jää näkyviin.
+
+Myös oikean reunan kuvake ja näppäin `]` avaavat ja sulkevat paneelin. Jos suljet sen niillä osan ollessa valittuna,
+klikkaukset eivät enää avaa sitä, ennen kuin avaat sen itse.
+
 Ominaisuuspaneeli näyttää osan
 attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Luvut näytetään
 SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data-correctness.md#miten-luvut-lasketaan).
@@ -66,9 +73,9 @@ Kun valittuna on yksi osa, paneeli näyttää sen tiedot kolmessa näkymässä:
 Osan tyypin, järjestelmän ja ylemmän ryhmän joukoissa on merkintä, kenen ne ovat; isäntien joukot ovat osan omien
 alla. Näkymä säilyy, kun valitset toisen osan. Näkymä, johon osalla ei ole mitään, on himmeä.
 
-**Etsi** hakee kaikista näkymistä yhtä aikaa, myös isäntien joukoista, ja näyttää joukot ja ominaisuudet, joiden nimessä
+**Haku** etsii kaikista näkymistä yhtä aikaa, myös isäntien joukoista, ja näyttää joukot ja ominaisuudet, joiden nimessä
 tai arvossa on kirjoittamasi teksti. Arvoja etsitään sellaisina kuin ne näkyvät (`0,24`, englanniksi `0.24`). Teksti
-säilyy, kun valitset toisen osan; Esc tai näkymän valinta tyhjentää sen.
+säilyy, kun valitset toisen osan; Esc, rasti tai näkymän valinta tyhjentää sen.
 
 Klikkaa joukon nimeä avataksesi tai sulkeaksesi sen. Se pysyy niin myös seuraavassa osassa, jolla on samanniminen joukko.
 Haun vieressä oleva painike sulkee tai avaa näkymän kaikki joukot, myös myöhemmin valittavien osien: sulje

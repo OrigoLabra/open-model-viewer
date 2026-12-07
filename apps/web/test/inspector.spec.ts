@@ -51,7 +51,7 @@ test("three views of an element: what it is, its quantities and its properties",
   await open(page);
   await select(page, DOOR);
   // at first what it is, where it is and what it belongs to
-  await expect(view(page, "info")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "info")).toHaveAttribute("aria-checked", "true");
   await expect(insp(page).locator(":scope > .set .set-name")).toHaveText(["Basics", "Location", "Belongs to"]);
   await expect(set(page, "Location").locator("dt")).toHaveText(["Model", "Site", "Building", "Storey"]);
   await expect(set(page, "Location").locator("dd").first()).toHaveText("omv-index-features.ifc");
@@ -64,7 +64,7 @@ test("three views of an element: what it is, its quantities and its properties",
 
   // the view stays for the next element; one it has nothing for stays in its place, dimmed, and says so
   await select(page, BEAM);
-  await expect(view(page, "properties")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "properties")).toHaveAttribute("aria-checked", "true");
   await expect(view(page, "properties")).toHaveClass(/dim/);
   await expect(insp(page).getByRole("status")).toHaveText("This element has no property sets.");
   await expect(view(page, "quantities")).not.toHaveClass(/dim/);
@@ -73,12 +73,15 @@ test("three views of an element: what it is, its quantities and its properties",
   await select(page, WALL);
   await expect(insp(page).getByRole("status")).toHaveText("This element has no quantities.");
   await expect(view(page, "quantities")).toHaveClass(/dim/);
-  await expect(page.locator(".insp-views button")).toHaveCount(3);
+  await expect(page.getByTestId("views").getByRole("radio")).toHaveCount(3);
+  // pointing at it tells the same
+  await view(page, "quantities").hover();
+  await expect(view(page, "quantities").locator(".tip")).toHaveText("This element has no quantities.");
 
   // and over a reload
   await open(page, null);
   await select(page, BEAM);
-  await expect(view(page, "quantities")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "quantities")).toHaveAttribute("aria-checked", "true");
   await expect(set(page, "Quantities")).toContainText("GrossArea");
 });
 
@@ -87,7 +90,7 @@ test("a search looks in all the views; choosing a view ends it", async ({ page }
   await select(page, BEAM);
   await search(page).fill("a");
   await expect(insp(page).locator(".set-name")).toHaveText(["Basics", "Location", "Belongs to", "Quantities"]);
-  for (const v of VIEWS) await expect(view(page, v)).toHaveAttribute("aria-pressed", "false");
+  for (const v of VIEWS) await expect(view(page, v)).toHaveAttribute("aria-checked", "false");
   await view(page, "quantities").click();
   await expect(search(page)).toHaveValue("");
   await expect(insp(page).locator(".set-name")).toHaveText(["Quantities"]);
@@ -99,11 +102,11 @@ test("the views fit the narrowest panel", async ({ page }) => {
     await select(page, DOOR);
     for (const v of VIEWS) {
       expect(await view(page, v).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-      const span = view(page, v).locator("span");
+      const span = view(page, v).locator(".nm");
       expect(await span.evaluate((el) => el.getClientRects().length)).toBe(1); // on one line
     }
     // nothing wider than the panel
-    for (const part of [".insp-search", ".insp-views", ".inspector"])
+    for (const part of [".side-right .panel-search", ".side-right .panel-switch", ".inspector"])
       expect(await page.locator(part).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
@@ -145,7 +148,7 @@ test("settings saved with favourites by an earlier build", async ({ page }) => {
   const settings = { propView: "favourites", favourites: ["cls"], setsOpen: { "favourites:own:Mitat": false } };
   await open(page, { lang: "en", theme: "light", data: false, ...settings });
   await select(page, WALL);
-  await expect(view(page, "info")).toHaveAttribute("aria-pressed", "true");
+  await expect(view(page, "info")).toHaveAttribute("aria-checked", "true");
   await expect(insp(page)).toContainText("GlobalId");
 });
 
@@ -153,7 +156,7 @@ test("the search narrows the properties as you type, the hosts' too, and stays f
   page,
 }) => {
   await open(page);
-  await expect(search(page)).toHaveCount(0); // only for an element
+  await expect(search(page)).toBeDisabled(); // only for an element
   await select(page, DOOR);
   await search(page).fill("PAKSUUS");
   // the door has none, the wall it is in has: its closed set opens for the search
@@ -180,6 +183,13 @@ test("the search narrows the properties as you type, the hosts' too, and stays f
   await expect(search(page)).toHaveValue("");
   await expect(insp(page)).toContainText("GlobalId");
   await expect(search(page)).toBeFocused();
+
+  // the cross too
+  await search(page).fill("paksuus");
+  await page.getByTestId("prop-search-clear").click();
+  await expect(search(page)).toHaveValue("");
+  await expect(search(page)).toBeFocused();
+  await expect(page.getByTestId("prop-search-clear")).toHaveCount(0);
 });
 
 test("a search opens closed sets and leaves what is remembered as it was", async ({ page }) => {
@@ -261,14 +271,17 @@ test("from the keyboard alone: search, open a set, switch the view", async ({ pa
   await search(page).focus();
   await page.keyboard.type("paksuus");
   await expect(names(page)).toHaveText(["Paksuus"]);
-  // close all, the three views, the set
-  for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+  // the cross, close all, the set
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
   await expect(set(page, "Mitat").locator("summary")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(names(page)).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(names(page)).toHaveText(["Paksuus"]);
-  await page.keyboard.press("Shift+Tab");
+  // the views are one Tab stop before the search, the arrows move between them
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
+  await expect(view(page, "info")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
   await expect(view(page, "properties")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(search(page)).toHaveValue("");
@@ -276,7 +289,7 @@ test("from the keyboard alone: search, open a set, switch the view", async ({ pa
   await expect(set(page, "Muut")).toBeVisible();
 });
 
-test("rows picked with Ctrl and Shift: one element has the search, several and a table group do not", async ({
+test("rows picked with Ctrl and Shift: the search is for one element, not for several or a table group", async ({
   page,
 }) => {
   await open(page);
@@ -287,7 +300,7 @@ test("rows picked with Ctrl and Shift: one element has the search, several and a
   // Ctrl (Cmd on a Mac): two, one again, none
   await row(WALL).click({ modifiers: ["ControlOrMeta"] });
   await expect(insp(page)).toContainText("2 elements selected");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await row(DOOR).click({ modifiers: ["ControlOrMeta"] });
   await expect(search(page)).toHaveValue("paksuus");
   await expect(insp(page).locator(".insp-title").first()).toHaveText("Seinä 1");
@@ -298,9 +311,9 @@ test("rows picked with Ctrl and Shift: one element has the search, several and a
   await row(DOOR).click();
   await row(BEAM).click({ modifiers: ["Shift"] });
   await expect(insp(page)).toContainText("elements selected");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await row(DOOR).click({ modifiers: ["Shift"] });
-  await expect(search(page)).toBeVisible();
+  await expect(search(page)).toBeEnabled();
 
   // the table: a group's sums, two groups, a group and back
   await tree.getByRole("button", { name: /^1\. kerros/ }).click();
@@ -310,13 +323,13 @@ test("rows picked with Ctrl and Shift: one element has the search, several and a
   const group = (name: string) => page.getByTestId("table").locator(".tr.grp", { hasText: `Class: ${name}` });
   await group("Beams").click();
   await expect(insp(page)).toContainText("Class: Beams");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await group("Columns").click({ modifiers: ["ControlOrMeta"] });
   await expect(insp(page)).toContainText("2 elements selected");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
   await group("Columns").click({ modifiers: ["ControlOrMeta"] });
   await expect(insp(page)).toContainText("Class: Beams");
-  await expect(search(page)).toHaveCount(0);
+  await expect(search(page)).toBeDisabled();
 });
 
 test("identical items of a merged table row have the search", async ({ page }) => {

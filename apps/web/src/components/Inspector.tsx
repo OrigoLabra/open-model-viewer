@@ -24,6 +24,7 @@ import {
 } from "../properties.ts";
 import { session } from "../session.ts";
 import { setUi, useUi } from "../store.ts";
+import { PanelSearch, PanelSwitch } from "./PanelTop.tsx";
 
 export function Inspector() {
   const { t } = useT();
@@ -41,14 +42,12 @@ export function Inspector() {
   else body = <p className="hint">{t("inspector.empty")}</p>;
   return (
     <div className="panel">
-      {/* one element's view has its search in the head */}
+      {/* one element's view has the top of its own, in use */}
       {one ? (
         body
       ) : (
         <>
-          <div className="panel-head">
-            <span className="panel-title">{t("inspector.title")}</span>
-          </div>
+          <Top off={t(model ? "inspector.oneOnly" : "tools.noModel")} />
           <Scroll>{body}</Scroll>
         </>
       )}
@@ -56,11 +55,65 @@ export function Inspector() {
   );
 }
 
-function Scroll({ children, one }: { children: ReactNode; one?: boolean }) {
+function Scroll({ children }: { children: ReactNode }) {
   return (
-    <div className={`inspector${one ? " one" : ""}`} data-testid="inspector">
+    <div className="inspector" data-testid="inspector">
       {children}
     </div>
+  );
+}
+
+/** The views and the search of one element; dimmed, with the reason (`off`), when there is not one. */
+function Top({
+  off,
+  view = null,
+  none,
+  open,
+}: {
+  off?: string;
+  /** The view shown (null: none of them, a search is in all). */
+  view?: View | null;
+  /** Why a view has nothing, where it has not. */
+  none?: (v: View) => string | undefined;
+  /** The sets shown: some are open, and all of them opened or closed (undefined: there are none). */
+  open?: { any: boolean; setAll: (on: boolean) => void };
+}) {
+  const { t } = useT();
+  const text = useUi((s) => s.propSearch);
+  const label = !open || open.any ? t("inspector.closeAll") : t("inspector.openAll");
+  return (
+    <>
+      <PanelSwitch
+        name="view"
+        label={t("inspector.views")}
+        choices={VIEWS.map((id) => {
+          const why = none?.(id);
+          return { id, label: t(`inspector.view.${id}`), hint: off ?? why, dim: why != null, off: off != null };
+        })}
+        chosen={view}
+        // a search is in all the views: choosing one ends it
+        onChoose={(propView) => setUi({ propView, propSearch: "" })}
+      />
+      <PanelSearch
+        text={text}
+        onText={(propSearch) => setUi({ propSearch })}
+        placeholder={t("inspector.search")}
+        off={off != null}
+        testid="prop-search"
+      >
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon btn-sm"
+          aria-label={label}
+          title={label}
+          disabled={!open}
+          onClick={() => open?.setAll(!open.any)}
+          data-testid="open-all"
+        >
+          {!open || open.any ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
+        </button>
+      </PanelSearch>
+    </>
   );
 }
 
@@ -167,9 +220,7 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
   if (!m || !e || !all || !shown || !filled)
     return (
       <>
-        <div className="panel-head">
-          <span className="panel-title">{t("inspector.title")}</span>
-        </div>
+        <Top off={t("inspector.oneOnly")} />
         <Scroll>
           <p className="hint">#{id}</p>
         </Scroll>
@@ -196,56 +247,14 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
   const none = searching
     ? !sets.length && t("inspector.noHits", { text: query.trim() })
     : !filled.has(view) && noneOf(view);
-  const label = anyOpen ? t("inspector.closeAll") : t("inspector.openAll");
   return (
     <>
-      <div className="panel-head insp-search">
-        <input
-          type="search"
-          aria-label={t("inspector.search")}
-          placeholder={t("inspector.search")}
-          value={text}
-          onChange={(ev) => setUi({ propSearch: ev.target.value })}
-          onKeyDown={(ev) => {
-            if (ev.key !== "Escape") return;
-            ev.preventDefault();
-            setUi({ propSearch: "" });
-          }}
-          autoComplete="off"
-          spellCheck={false}
-          data-testid="prop-search"
-        />
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon btn-sm"
-          aria-label={label}
-          title={label}
-          disabled={!sets.length}
-          onClick={() => setAll(!anyOpen)}
-          data-testid="open-all"
-        >
-          {anyOpen ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
-        </button>
-      </div>
-      <div className="insp-views">
-        <div className="segmented">
-          {VIEWS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              // a search is in all the views: choosing one ends it
-              aria-pressed={!searching && v === view}
-              className={filled.has(v) ? undefined : "dim"}
-              title={filled.has(v) ? undefined : noneOf(v)}
-              onClick={() => setUi({ propView: v, propSearch: "" })}
-              data-testid={`view-${v}`}
-            >
-              <span>{t(`inspector.view.${v}`)}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <Scroll one key={searching ? "search" : view}>
+      <Top
+        view={searching ? null : view}
+        none={(v) => (filled.has(v) ? undefined : noneOf(v))}
+        open={sets.length ? { any: anyOpen, setAll } : undefined}
+      />
+      <Scroll key={searching ? "search" : view}>
         <div className="insp-head">
           <span className="insp-title">{e.name || e.longName || e.typeName || t("common.unnamed")}</span>
           <span className="insp-sub">

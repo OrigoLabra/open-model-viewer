@@ -12,6 +12,7 @@
     "group": "Group",
     "selection": "Selection",
     "back": "Back",
+    "searchClear": "Clear the search",
     "on": "on"
   },
   "top": {
@@ -47,7 +48,9 @@
     "measure": "Measure",
     "measureHint": "The distance between two points",
     "noModel": "Open a model first",
-    "noStoreys": "The model has no storeys"
+    "noStoreys": "The model has no storeys",
+    "properties": "Properties",
+    "propertiesHint": "The selected element's data"
   },
   "file": {
     "dropTitle": "Drop an IFC file here",
@@ -101,7 +104,6 @@
     "grouping": "Grouping",
     "search": "Search the tree",
     "searchHint": "Search by name, type or class",
-    "searchClear": "Clear the search",
     "noStorey": "(no storey)",
     "noType": "(no type)",
     "noMaterial": "(no material)",
@@ -157,6 +159,7 @@
     "title": "Properties",
     "empty": "Select an element in the model, the tree or the table.",
     "noModel": "Open a model and select an element.",
+    "oneOnly": "Select one element",
     "elementsSelected_one": "{{count, number}} element selected",
     "elementsSelected_other": "{{count, number}} elements selected",
     "byClass": "By class",
@@ -174,12 +177,13 @@
       "where": "Location",
       "belongs": "Belongs to"
     },
+    "views": "Views",
     "view": {
       "info": "Info",
       "quantities": "Quantities",
       "properties": "Properties"
     },
-    "search": "Search",
+    "search": "Search the properties",
     "noHits": "Nothing found for “{{text}}”.",
     "noQuantities": "This element has no quantities.",
     "noProperties": "This element has no property sets.",
@@ -332,7 +336,7 @@
     "mouseHelp": "Left drag orbits · right or middle drag pans · wheel zooms · click selects (Ctrl adds, Shift a range) · double-click focuses · [ ] \\ panels"
   },
   "panels": {
-    "right": "Properties panel (])",
+    "right": "Properties panel",
     "data": "Data area (\\)"
   },
   "about": {

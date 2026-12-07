@@ -12,6 +12,7 @@
     "group": "Ryhmä",
     "selection": "Valinta",
     "back": "Takaisin",
+    "searchClear": "Tyhjennä haku",
     "on": "päällä"
   },
   "top": {
@@ -47,7 +48,9 @@
     "measure": "Mittaus",
     "measureHint": "Kahden pisteen etäisyys",
     "noModel": "Avaa ensin malli",
-    "noStoreys": "Mallissa ei ole kerroksia"
+    "noStoreys": "Mallissa ei ole kerroksia",
+    "properties": "Ominaisuudet",
+    "propertiesHint": "Valitun osan tiedot"
   },
   "file": {
     "dropTitle": "Pudota IFC-tiedosto tähän",
@@ -101,7 +104,6 @@
     "grouping": "Ryhmittely",
     "search": "Hae puusta",
     "searchHint": "Hae nimellä, tyypillä tai luokalla",
-    "searchClear": "Tyhjennä haku",
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",
     "noMaterial": "(ei materiaalia)",
@@ -157,6 +159,7 @@
     "title": "Ominaisuudet",
     "empty": "Valitse osa mallista, rakenteesta tai taulukosta.",
     "noModel": "Avaa malli ja valitse osa.",
+    "oneOnly": "Valitse yksi osa",
     "elementsSelected_one": "{{count, number}} osa valittu",
     "elementsSelected_other": "{{count, number}} osaa valittu",
     "byClass": "Luokittain",
@@ -174,12 +177,13 @@
       "where": "Sijainti",
       "belongs": "Mihin kuuluu"
     },
+    "views": "Näkymät",
     "view": {
       "info": "Tiedot",
       "quantities": "Määrät",
       "properties": "Ominaisuudet"
     },
-    "search": "Etsi",
+    "search": "Hae ominaisuuksista",
     "noHits": "Haulla ”{{text}}” ei löytynyt mitään.",
     "noQuantities": "Osalla ei ole määriä.",
     "noProperties": "Osalla ei ole ominaisuusjoukkoja.",
@@ -332,7 +336,7 @@
     "mouseHelp": "Vasen kiertää · oikea tai keskipainike siirtää · rulla zoomaa · klikkaus valitsee (Ctrl lisää, Shift välin) · kaksoisklikkaus kohdistaa · [ ] \\ paneelit"
   },
   "panels": {
-    "right": "Ominaisuuspaneeli (])",
+    "right": "Ominaisuuspaneeli",
     "data": "Data-alue (\\)"
   },
   "about": {

@@ -51,6 +51,13 @@ In the structure tree and the tables several rows are selected as in a file mana
 A group's row stands for all its elements. If a range ends in the middle of an open group, only the rows in the range
 are selected.
 
+A click on an element in the 3D view or the tree opens the properties panel at the right, unless the window is too
+narrow for it. Esc clears the selection and closes the panel; if a tool is on, the first Esc leaves the tool. The model
+stays where it is on the screen when the panel opens, or moves just enough for what you clicked to stay in view.
+
+The icon at the right edge, or `]`, also opens and closes the panel. If you close it that way while something is
+selected, clicks no longer open it until you open it yourself.
+
 The properties panel shows the element's
 attributes, type, material, classification, systems, property sets and quantities. Figures are shown in SI units (m, m²,
 m³, kg …) where the model [states their unit](./data-correctness.md#how-figures-are-calculated).
@@ -70,7 +77,7 @@ stays when you select another element. A view the element has nothing for is dim
 
 **Search** looks in all the views at once, the hosts' sets too, and shows the sets and properties whose name or value has
 the text. Values are searched as they are shown (`0.24`, or `0,24` in Finnish). The text stays when you select another
-element; Esc or choosing a view clears it.
+element; Esc, the cross or choosing a view clears it.
 
 Click a set's name to open or close it. It stays that way for the next element that has a set of that name. The button
 next to the search closes or opens all the sets of the view, for the elements you select later too: close all in

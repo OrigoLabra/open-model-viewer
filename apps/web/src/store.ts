@@ -76,6 +76,8 @@ interface Remembered {
   theme: Theme;
   left: boolean;
   right: boolean;
+  /** A click on an element opens the right panel (until the user closes it with something selected). */
+  rightAuto: boolean;
   data: boolean;
   leftW: number;
   rightW: number;
@@ -144,7 +146,8 @@ export interface UiState extends Remembered {
   dataVersion: number;
   sort: SortState;
   toast: { text: string; n: number } | null;
-  /** The properties panel's search: kept from element to element, not on the device. */
+  /** The panels' searches: kept while a panel is closed and from element to element, not on the device. */
+  treeSearch: string;
   propSearch: string;
   about: boolean;
   /** A file above the size limit, waiting for the user's answer. */
@@ -159,6 +162,7 @@ const DEFAULTS: Remembered = {
   theme: "light",
   left: true,
   right: true,
+  rightAuto: true,
   data: true,
   leftW: 300,
   rightW: 340,
@@ -239,6 +243,7 @@ export const useUi = create<UiState>((set) => ({
   dataVersion: 0,
   sort: { key: null, dir: 1 },
   toast: null,
+  treeSearch: "",
   propSearch: "",
   about: false,
   tooLarge: null,
@@ -292,6 +297,18 @@ export function openSettings(): OpenSettings {
   };
 }
 export const setUi = (p: Partial<UiState>) => useUi.getState().set(p);
+
+/** How narrow and how wide a side panel can be dragged. */
+export const PANEL_W = { min: 220, max: 640 };
+
+/** The user opens or closes a side panel. The right one closed with something selected stays closed when elements are
+ *  clicked, until the user opens it. */
+export function togglePanel(side: "left" | "right"): void {
+  const s = ui();
+  if (side === "left") setUi({ left: !s.left });
+  else if (s.right) setUi({ right: false, rightAuto: s.rightAuto && !s.selection.ids.length });
+  else setUi({ right: true, rightAuto: true });
+}
 
 let toastN = 0;
 export function toast(text: string): void {
