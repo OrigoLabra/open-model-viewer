@@ -10,6 +10,8 @@ import { strFromU8, unzipSync } from "fflate";
 
 const SAMPLE = fileURLToPath(new URL("../../../test-models/omv-sample.ifc", import.meta.url));
 
+const SYNTHETIC = fileURLToPath(new URL("../../../test-models/omv-synthetic.ifc", import.meta.url));
+
 /** Every request the page makes that is not to its own origin (blob: and data: are local). */
 function foreignRequests(page: Page, origin: string): string[] {
   const out: string[] = [];
@@ -62,13 +64,15 @@ function s(lang: Lang, key: string, vars: Record<string, string | number> = {}):
   return String(v).replace(/\{\{\s*(\w+)(?:,[^}]*)?\}\}/g, (_m, k: string) => String(vars[k] ?? ""));
 }
 
-async function openSample(page: Page, lang: Lang = "en", query = "") {
+async function openSample(page: Page, lang: Lang = "en", query = "", file = SAMPLE, elements = 3) {
   await page.goto(`/${query}`);
   // the language and the default layout: settings from an earlier test do not leak in
   await page.evaluate((l) => localStorage.setItem("omv:settings", JSON.stringify({ lang: l, theme: "light" })), lang);
   await page.reload();
-  await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
-  await expect(page.getByTestId("status")).toContainText(s(lang, "status.elements", { count: 3 }), { timeout: 30_000 });
+  await page.locator('[data-testid="file-input"]').setInputFiles(file);
+  await expect(page.getByTestId("status")).toContainText(s(lang, "status.elements", { count: elements }), {
+    timeout: 30_000,
+  });
   await expect(page.getByTestId("progress")).toBeHidden();
 }
 
@@ -263,7 +267,7 @@ async function focusWall(page: Page): Promise<{ x: number; y: number }> {
   await clearSelection(page);
   const box = await page.getByTestId("viewer").boundingBox();
   if (!box) throw new Error("no 3D view");
-  await page.waitForTimeout(300); // the camera's damping settles
+  await page.waitForTimeout(300); // the fitted view is drawn
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -275,7 +279,7 @@ async function clearSelection(page: Page) {
   await expect(page.getByTestId("inspector")).not.toContainText(WALL_1);
 }
 
-/** Waits until the 3D view stops changing (the camera's damping has settled), however fast the machine draws. */
+/** Waits until the 3D view stops changing (the last move is drawn), however fast the machine draws. */
 async function settled(page: Page) {
   let prev: Buffer | undefined;
   for (let i = 0; i < 40; i++) {
@@ -442,7 +446,7 @@ function pixelDiff(page: Page, a: string, b: string): Promise<{ max: number; off
   );
 }
 
-/** A picture of the view once it stops changing (the camera's damping has settled). */
+/** A picture of the view once it stops changing. */
 async function steadySnap(page: Page, name: string): Promise<void> {
   await snap(page, name);
   for (let i = 0; i < 20; i++) {
@@ -521,7 +525,7 @@ test("the wheel zooms toward the cursor and stops at the surface; turning is abo
   await page.mouse.down({ button: "right" });
   for (let i = 1; i <= 10; i++) await page.mouse.move(c.x + i * 25, c.y);
   await page.mouse.up({ button: "right" });
-  await settled(page); // the pan's damping settles
+  await settled(page);
   await expectPicksWall(page, off);
   await clearSelection(page);
   // a drag from there turns the view about that point of the wall, so it stays under the pointer (turned about the
@@ -530,8 +534,182 @@ test("the wheel zooms toward the cursor and stops at the surface; turning is abo
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(off.x + i * 10, off.y + i * 4);
   await page.mouse.up();
-  await settled(page); // the turn's damping settles
+  await settled(page);
   await expectPicksWall(page, off);
+});
+
+test("the middle button pans: it neither selects nor clears, and the browser's autoscroll stays out", async ({
+  page,
+}) => {
+  await openSample(page);
+  const c = await focusWall(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { middle: boolean[] };
+    w.middle = [];
+    window.addEventListener("mousedown", (e) => e.button === 1 && w.middle.push(e.defaultPrevented));
+  });
+  const badge = page.getByTestId("sel-badge");
+  // clicks of the other buttons on the wall select nothing
+  for (const button of ["middle", "right"] as const) await page.mouse.click(c.x, c.y, { button });
+  await page.waitForTimeout(200);
+  await expect(badge).toHaveCount(0);
+  // zoomed out, dragged with the middle button: the wall follows the pointer
+  await page.mouse.move(c.x, c.y);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 100);
+  await settled(page);
+  await page.mouse.down({ button: "middle" });
+  for (let i = 1; i <= 10; i++) await page.mouse.move(c.x + i * 25, c.y);
+  await page.mouse.up({ button: "middle" });
+  await settled(page);
+  await expectPicksWall(page, { x: c.x + 250, y: c.y });
+  // the other buttons on empty space keep the selection
+  for (const button of ["middle", "right"] as const) await page.mouse.click(c.x - 300, c.y - 150, { button });
+  await page.waitForTimeout(200);
+  await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
+  // the left one clears it: that point is empty
+  await page.mouse.click(c.x - 300, c.y - 150);
+  await expect(badge).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { middle: boolean[] }).middle)).toEqual([true, true, true]);
+});
+
+test("the view stops when the mouse stops", async ({ page }) => {
+  await openSample(page);
+  const c = await focusWall(page);
+  await steadySnap(page, "before");
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(c.x + i * 15, c.y);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await snap(page, "stopped");
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  await snap(page, "later");
+  expect((await pixelDiff(page, "before", "stopped")).off).toBeGreaterThan(0.01);
+  expect((await pixelDiff(page, "stopped", "later")).max).toBe(0);
+});
+
+test("the tree: Ctrl adds and removes a row, Shift selects a range, and an eye switches all the selected rows", async ({
+  page,
+}) => {
+  await openSample(page);
+  const tree = page.getByTestId("tree");
+  const row = (key: string) => tree.locator(`[data-key="${key}"]`);
+  const pipes = row("n:50:IfcPipeSegment");
+  const walls = row("n:50:IfcWall");
+  const wall = (n: number) => tree.locator(".tree-row", { has: page.locator(`[title="Wall ${n}"]`) });
+  const badge = page.getByTestId("sel-badge");
+  const selected = tree.locator('[role="treeitem"][aria-selected="true"]');
+  const visible = (count: number) =>
+    expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
+  const label = ".tree-label";
+
+  // Ctrl (Cmd on a Mac): one more, and off again
+  await pipes.locator(label).click();
+  await walls.locator(label).click({ modifiers: ["ControlOrMeta"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 3 }));
+  await expect(selected).toHaveCount(2);
+  await pipes.locator(label).click({ modifiers: ["ControlOrMeta"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 2 }));
+  await expect(selected).toHaveCount(1);
+
+  // Shift: from the group to the last element of the next one, and back to a shorter range from the same anchor
+  await walls.locator(".twisty").click();
+  await pipes.locator(label).click();
+  await wall(2)
+    .locator(label)
+    .click({ modifiers: ["Shift"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 3 }));
+  await expect(selected).toHaveCount(4); // pipes, walls, Wall 1, Wall 2
+  await wall(1)
+    .locator(label)
+    .click({ modifiers: ["Shift"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 2 }));
+  await expect(selected).toHaveCount(2); // pipes, Wall 1: not the rest of the walls
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+
+  // the eye of a selected row: all of them; of another row: that row alone
+  await visible(3);
+  await pipes.locator(".eye").click();
+  await visible(1);
+  await expect(badge).toContainText(s("en", "view.selected", { count: 2 }));
+  await wall(1).locator(".eye").click();
+  await visible(3);
+  await wall(2).locator(".eye").click();
+  await visible(2);
+  await walls.locator(".eye").click(); // partly shown: hidden
+  await visible(1);
+});
+
+test("the tree: a Shift range reaches over rows that are not in the page", async ({ page }) => {
+  await openSample(page, "en", "", SYNTHETIC, 67);
+  const tree = page.getByTestId("tree");
+  const rows = tree.locator(".tree-row");
+  const first = tree.locator(".tree-row", { hasText: "Space" }).first();
+  const key = await first.getAttribute("data-key");
+  // every group on the way opened: the list is long
+  for (const cls of ["IfcPipeSegment", "IfcWall"])
+    await tree.locator(".tree-row", { hasText: cls }).first().locator(".twisty").click();
+  await first.locator(".tree-label").click();
+  await tree.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(tree.locator(`[data-key="${key}"]`)).toHaveCount(0);
+  await rows
+    .last()
+    .locator(".tree-label")
+    .click({ modifiers: ["Shift"] });
+  // everything from the first storey's first room on: 67 elements, 6 rooms and the two storeys in between
+  await expect(page.getByTestId("sel-badge")).toContainText(s("en", "view.selected", { count: 75 }));
+});
+
+test("the table: Ctrl adds and removes a row, Shift selects a range, of items, merged rows and groups", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page.getByTestId("tab-elements").click();
+  const table = page.getByTestId("table");
+  const badge = page.getByTestId("sel-badge");
+  const selected = table.locator('[role="row"][aria-selected="true"]');
+  const group = (name: string) => table.locator(".tr.grp", { hasText: `Class: ${name}` });
+  const merged = table.locator('[data-members="2"]');
+
+  // groups
+  await group("Pipes").click();
+  await group("Walls").click({ modifiers: ["ControlOrMeta"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 3 }));
+  await expect(group("Pipes")).toHaveAttribute("aria-selected", "true");
+  await expect(group("Walls")).toHaveAttribute("aria-selected", "true");
+  await group("Walls").click({ modifiers: ["ControlOrMeta"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
+  // one group left: the inspector shows its sums again
+  await expect(page.getByTestId("inspector")).toContainText(s("en", "common.group"));
+
+  // a range: from the pipes' group to the walls' merged row, every row of it
+  await group("Pipes").click();
+  await merged.click({ modifiers: ["Shift"] });
+  await expect(badge).toContainText(s("en", "view.selected", { count: 3 }));
+  await expect(selected).toHaveCount(6); // class › type › item, twice
+  expect(await page.evaluate(() => String(getSelection()))).toBe("");
+
+  // no grouping: an item row and a merged one
+  await page.getByTestId("grouping").click();
+  await page
+    .getByTestId("group-menu")
+    .getByRole("button", { name: s("en", "table.clear"), exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const pipe = table.locator(".tbody .tr:not([data-members])");
+  await pipe.click();
+  await expect(selected).toHaveCount(1);
+  await merged.click({ modifiers: ["Shift"] });
+  await expect(selected).toHaveCount(2);
+  await expect(badge).toContainText(s("en", "view.selected", { count: 3 }));
+  await pipe.click({ modifiers: ["ControlOrMeta"] });
+  await expect(selected).toHaveCount(1);
+  await expect(page.getByTestId("inspector")).toContainText(s("en", "inspector.ofIdentical", { count: 2 }));
+  // a plain click: that one alone
+  await pipe.click();
+  await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
 });
 
 test("selects an element by clicking it in 3D", async ({ page }) => {

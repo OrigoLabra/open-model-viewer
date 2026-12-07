@@ -21,8 +21,8 @@ bar and the table's total row show how many elements are visible in all open mod
 ## Navigate
 
 - Rotate: drag. The view turns about the point of the model under the pointer; pressed on empty space, it turns about
-  the view's current centre.
-- Pan: right-drag or two fingers.
+  the view's current centre. The view stops when the mouse stops.
+- Pan: drag with the mouse wheel (the middle button) or the right button pressed, or with two fingers.
 - Zoom: scroll or pinch. The scroll wheel zooms toward the point under the cursor, in steps that get smaller as you get
   closer, so it slows down at a surface and stops just in front of it instead of passing through. Over empty space it
   keeps moving forward.
@@ -38,13 +38,28 @@ to the view. Front looks north, Top is a plan with north up. The face buttons ca
 
 ## Select and read properties
 
-Click an element to select it; hold a modifier key to add to the selection. The properties panel shows the element's
+Click an element to select it; in the 3D view Ctrl, Cmd or Shift + click adds to the selection or removes from it.
+
+In the structure tree and the tables several rows are selected as in a file manager:
+
+- Click: that row alone.
+- Ctrl + click (Cmd on a Mac): adds the row, or removes it.
+- Shift + click: every row from the one clicked before to this one, in the order shown. Ctrl + Shift adds them to the
+  selection.
+
+A group's row stands for all its elements. If a range ends in the middle of an open group, only the rows in the range
+are selected.
+
+The properties panel shows the element's
 attributes, type, material, classification, systems, property sets and quantities. Measures are shown in metres,
 m² and m³ whatever the model's own units are.
 
 ## Spatial tree and visibility
 
 The tree lists project → site → building → storey → elements. Hide or isolate a storey, a class or the selection.
+
+The eye of a row shows or hides that row. If the row is one of several selected, its eye shows or hides everything
+selected. In the class list Shift + click on a box also switches the classes between it and the one clicked before.
 
 ## Next
 
