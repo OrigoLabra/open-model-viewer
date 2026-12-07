@@ -3,7 +3,7 @@
 // The icon bar at the far left, always there: one entry of TOOLS is one icon, and its place never changes. A tool that
 // cannot be used yet is dimmed. What it is, its shortcut and why it is dimmed are shown next to it while the pointer is
 // on it or it has the keyboard's focus.
-import { Check, Eye, Layers, ListTree, type LucideIcon } from "lucide-react";
+import { Check, Eye, Layers, ListTree, type LucideIcon, Scissors } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useT } from "../i18n/index.ts";
 import { session } from "../session.ts";
@@ -12,7 +12,7 @@ import { Menu, useMenu } from "./Menu.tsx";
 
 interface Tool {
   /** Its locale keys: its name `tools.<id>`, what it does `tools.<id>Hint`. */
-  id: "structure" | "visibility" | "storeys";
+  id: "structure" | "visibility" | "storeys" | "section";
   Icon: LucideIcon;
   /** The key that does the same (App's onKey), as shown. */
   shortcut?: string;
@@ -43,6 +43,16 @@ const TOOLS: Tool[][] = [
       // the elements without a storey alone are not storeys to choose from
       off: (s) => (!s.model ? "tools.noModel" : session.storeys.some((x) => x.key) ? null : "tools.noStoreys"),
       menu: (close) => <StoreysMenu close={close} />,
+    },
+  ],
+  [
+    {
+      id: "section",
+      Icon: Scissors,
+      // also while it only keeps something cut
+      on: (s) => s.tool === "section" || s.cuts > 0,
+      off: (s) => (s.model ? null : "tools.noModel"),
+      act: () => session.setTool(ui().tool === "section" ? null : "section"),
     },
   ],
 ];

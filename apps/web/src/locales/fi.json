@@ -42,6 +42,8 @@
     "visibilityHint": "Tilat, läpinäkyvyys, näytä kaikki",
     "storeys": "Kerrokset",
     "storeysHint": "Näytä yksi tai useampi kerros",
+    "section": "Leikkaus",
+    "sectionHint": "Leikkaa malli auki",
     "noModel": "Avaa ensin malli",
     "noStoreys": "Mallissa ei ole kerroksia"
   },
@@ -131,6 +133,15 @@
       "right": "Oikea",
       "label": "Näkymäkuutio"
     }
+  },
+  "section": {
+    "start": "Klikkaa pintaa, jota pitkin leikataan",
+    "move": "Siirrä leikkausta nuolesta tai Ctrl + rullalla",
+    "storey": "Kerroksesta",
+    "flip": "Käännä",
+    "remove": "Poista",
+    "removeAll": "Poista kaikki",
+    "done": "Valmis: leikkaus jää voimaan (Esc)"
   },
   "inspector": {
     "title": "Ominaisuudet",

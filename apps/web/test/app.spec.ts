@@ -260,6 +260,7 @@ for (const [locale, lang] of [
 }
 
 const WALL_1 = "0YvctVUKr0kugbFTf53OB0";
+const WALL_2 = "0YvctVUKr0kugbFTf53OB1";
 
 /** Wall 1 focused from the tree, the selection cleared again: the view's centre (returned) is on the wall. */
 async function focusWall(page: Page): Promise<{ x: number; y: number }> {
@@ -712,7 +713,7 @@ for (const lang of ["en", "fi"] as const) {
       expect(box?.x).toBe(0);
       expect(box?.width).toBeLessThanOrEqual(48);
       expect(await bar.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(
-        ["structure", "visibility", "storeys"].map((id) => s(lang, `tools.${id}`)),
+        ["structure", "visibility", "storeys", "section"].map((id) => s(lang, `tools.${id}`)),
       );
     };
     await fixed();
@@ -1199,6 +1200,160 @@ test("the table: Ctrl adds and removes a row, Shift selects a range, of items, m
   // a plain click: that one alone
   await pipe.click();
   await expect(badge).toContainText(s("en", "view.selected", { count: 1 }));
+});
+
+/** The view straight at Wall 1's front, the section tool on: the wall's middle is the view's. */
+async function sectionAtWall(page: Page): Promise<{ x: number; y: number }> {
+  const at = await focusWall(page);
+  await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+  await expect.poll(() => faceOn(page, "front")).toBe(true);
+  await page.mouse.move(at.x, at.y);
+  await settled(page);
+  await page.getByTestId("tool-section").click();
+  await expect(page.getByTestId("section-bar")).toContainText(s("en", "section.start"));
+  return at;
+}
+
+/** The share of the 3D view the model is drawn on: what is darker than the (light) background. */
+async function modelShare(page: Page): Promise<number> {
+  await page.mouse.move(0, 0);
+  const style = await page.addStyleTag({ content: ".viewbar, .section-overlay { display: none !important; }" });
+  await steadySnap(page, "model");
+  await style.evaluate((el) => (el as HTMLElement).remove());
+  return page.evaluate(() => {
+    const d = (window as unknown as { snaps: Record<string, Uint8ClampedArray> }).snaps.model;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 215) n++;
+    return n / (d.length / 4);
+  });
+}
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`the section: a face clicked cuts there, the cut moves, and a click goes to what is behind it (${backend})`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const at = await sectionAtWall(page);
+    const icon = page.getByTestId("tool-section");
+    const handles = page.getByTestId("section-handle");
+    const whole = await modelShare(page);
+    // a click cuts: it does not select
+    await page.mouse.click(at.x, at.y);
+    await expect(handles).toHaveCount(1);
+    await expect(page.getByTestId("section-bar")).toContainText(s("en", "section.move"));
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    // the plane is at the wall's face: its cut surface is there, and it is the wall's
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("section-bar")).toHaveCount(0);
+    await expectPicksWall(page, { x: at.x + 60, y: at.y });
+    await clearSelection(page);
+    // Ctrl and the wheel push it through the wall
+    await icon.click();
+    await page.mouse.move(at.x + 60, at.y);
+    await page.keyboard.down("Control");
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -100);
+    await page.keyboard.up("Control");
+    await page.keyboard.press("Escape");
+    // the tool is left, the cut stays and the icon tells so
+    await expect(handles).toBeHidden();
+    await expect(icon).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.click(at.x + 60, at.y);
+    await expect(page.getByTestId("inspector")).toContainText(WALL_2);
+    await clearSelection(page);
+    // nothing is hidden, nothing in the tables changed
+    await expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count: 3 }));
+    await page.getByTestId("tab-elements").click();
+    await expect(page.getByTestId("table").locator('[data-members="2"]')).toHaveCount(1);
+
+    // dragged back toward the viewer (seen end on: down), the wall is there again
+    await icon.click();
+    const h = await handles.locator("svg").boundingBox();
+    if (!h) throw new Error("no handle");
+    const from = { x: h.x + h.width / 2, y: h.y + h.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 60, { steps: 6 });
+    await page.mouse.move(from.x, from.y + 140, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    await expectPicksWall(page, { x: at.x + 60, y: at.y });
+    await clearSelection(page);
+
+    // flipped, the wall goes away and so does all that is behind it
+    await icon.click();
+    await page.getByTestId("section-flip").click();
+    expect(await modelShare(page)).toBeLessThan(whole / 10);
+    await page.getByTestId("section-flip").click();
+    expect(await modelShare(page)).toBeGreaterThan(whole / 2);
+    // removed, the icon goes off with the tool
+    await page.getByTestId("section-remove").click();
+    await expect(handles).toHaveCount(0);
+    await expect(icon).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("section-done").click();
+    await expect(icon).toHaveAttribute("aria-pressed", "false");
+    await expectPicksWall(page, at);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("the section: cut at a storey, two planes, remove all, and show all removes the cut too", async ({ page }) => {
+  await openSample(page);
+  const at = await sectionAtWall(page);
+  const handles = page.getByTestId("section-handle");
+  const whole = await modelShare(page);
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  await expect(handles).toHaveCount(1);
+  // 1.2 m of three is left of the walls
+  const low = await modelShare(page);
+  expect(low / whole).toBeGreaterThan(0.3);
+  expect(low / whole).toBeLessThan(0.65);
+  // the same storey again moves the same plane
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  await expect(handles).toHaveCount(1);
+  await expect(page.getByTestId("section-remove-all")).toBeDisabled();
+  // the middle of the wall, 1.5 m up, is gone: nothing there to cut along or to select
+  await page.mouse.click(at.x + 60, at.y - 30);
+  await expect(handles).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(at.x + 60, at.y - 30);
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+  // another plane at the wall's face; removed together
+  await page.getByTestId("tool-section").click();
+  await page.mouse.click(at.x + 60, at.y + 60);
+  await expect(handles).toHaveCount(2);
+  await page.getByTestId("section-remove-all").click();
+  await expect(handles).toHaveCount(0);
+  expect(await modelShare(page)).toBeCloseTo(whole, 2);
+  // Shift+H: all shown, uncut; the tool stays
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  await expect(handles).toHaveCount(1);
+  await page.keyboard.press("Shift+H");
+  await expect(handles).toHaveCount(0);
+  expect(await modelShare(page)).toBeCloseTo(whole, 2);
+  // a model added is cut too (the same one again, in the same place), and the cut outlives one of them
+  await page.getByTestId("section-storey").click();
+  await page.getByRole("menuitem", { name: "1. krs" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
+  await chooser.setFiles(SAMPLE);
+  await expect(page.getByTestId("status")).toContainText(s("en", "status.elements", { count: 6 }), { timeout: 30_000 });
+  await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+  const both = await modelShare(page);
+  await page.getByTestId("model-close").first().click();
+  await expect(page.getByTestId("model-chip")).toHaveCount(1);
+  await expect(handles).toHaveCount(1);
+  expect(await modelShare(page)).toBeCloseTo(both, 2);
+  await page.getByTestId("section-remove").click();
+  expect(await modelShare(page)).toBeGreaterThan(both * 1.5);
+  // closing the last model ends it all
+  await page.getByTestId("model-close").click();
+  await expect(page.getByTestId("section-bar")).toHaveCount(0);
+  await expect(page.getByTestId("tool-section")).toBeDisabled();
 });
 
 test("selects an element by clicking it in 3D", async ({ page }) => {
