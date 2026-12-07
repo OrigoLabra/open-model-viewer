@@ -72,17 +72,22 @@ is refused when the calculation has changed since.
 
 ## How figures are calculated
 
-- **Units**: a figure is converted (lengths to m, areas to m², volumes to m³, masses to kg) only when the model states
-  its unit: the property's or quantity's own unit, or the project's for its kind of measure. Feet, inches and other
-  units the model defines count. A figure whose unit the model does not state is shown as it is, without a unit, and is
-  not taken as a length, area or volume.
+- **Units**: a figure is converted to SI units only when the model states its unit. Feet, litres per second, bars and
+  other units the model defines count.
+  - Lengths (m), areas (m²), volumes (m³) and masses (kg): by the property's or quantity's own unit, else by the
+    project's.
+  - Everything else – flow (m³/s), power (W), pressure (Pa), velocity (m/s), U-value (W/(m²·K)) and so on: only by the
+    property's or quantity's own unit. The project's unit is not always the one its figures are in. Angles are shown
+    in degrees and temperatures in °C.
+  - A figure whose unit is not stated so is shown as it is, without a unit, and is not taken as a length, area or volume.
 - **Length, area and volume** come from the element's own sets; from its type's only when it has none. A system's
   quantities are never an element's.
 - **Several units in one column**: the column is text, each figure with its unit. They are not added up.
 - **Equal values**: two figures are the same value for grouping, merging and filtering when they agree to six decimals
   (below 1: six significant digits).
 - **Rounding**: sums are calculated with full precision and rounded when shown, halves up (1.45 → 1.5). The table, the
-  CSV file and the filters round alike; the workbook has the figure to six decimals.
+  CSV file and the filters round alike; the workbook has the figure itself. A figure below 1 is shown with three
+  significant digits where its column's decimals would lose them (0.0155 m³/s, not 0.02).
 
 ## How the reader reads a model
 

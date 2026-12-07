@@ -37,7 +37,7 @@ A column of figures is shown as a value or summed:
 Quantity sets (Qto_…, `IfcElementQuantity`) are summed and everything else is a value until you choose otherwise in
 the column's header menu (**Value** / **Sum**). The choice follows the property set and property name, so it applies to
 every model that has the same property, and it is remembered on your device. The unit is the one the model
-states (m, m², m³, kg, pcs; [how](./data-correctness.md#how-figures-are-calculated)); a figure without one is shown as
+states, in SI units (m, m², m³, kg, m³/s, W, Pa …; [how](./data-correctness.md#how-figures-are-calculated)); a figure without one is shown as
 it is. A property that has different units in the open models is a text column: its figures are not added up. Text columns are values as before.
 
 The exports follow the table: a summed column has its sums in the CSV and the workbook, a value column its values.

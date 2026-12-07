@@ -22,17 +22,34 @@ stays wrong.
 
 ## 2. Figures and units
 
-1. A figure is converted and given a unit only when the model states its unit: a length to m, an area to m², a volume
-   to m³, a mass (`IfcQuantityWeight`) to kg. The unit is the property's or quantity's own `Unit` when it has one, else
-   the project's unit (`UnitsInContext`) for that kind of measure. `IfcSIUnit` with any prefix and
-   `IfcConversionBasedUnit` (feet, inches …) count. A unit the model does not state is not guessed – not from another
-   unit, not from the figure: such a figure is shown as it is, without a unit.
-2. What kind of measure a property is: its value's type (`IfcLengthMeasure`, `IfcPositiveLengthMeasure`,
-   `IfcNonNegativeLengthMeasure`, `IfcAreaMeasure`, `IfcVolumeMeasure`), or its own `Unit` being a length, area, volume
-   or mass unit whatever the value's type. A bare `IfcReal` without a unit is a bare number.
-3. A count (`IfcQuantityCount`) is in pcs. A time (`IfcQuantityTime`) is in s where its unit is the second, else as it
-   is. Every other figure is as the model gives it, without a unit.
-4. Figures are kept to 12 significant digits (a 64-bit float's own noise is beyond them).
+1. A figure is converted to SI units and given a unit only when the model states its unit, and which unit counts
+   depends on the figure:
+   - a length (m), an area (m²), a volume (m³), a mass (kg) or a time (s): the property's or quantity's own `Unit` when
+     it has one, else the project's unit (`UnitsInContext`) for that kind of measure;
+   - every other figure (a flow, a power, a pressure, a U-value, an angle, a temperature …): only its own `Unit`. The
+     project's unit is not used: in practice the figures are not always in it.
+
+   A unit the model does not state is not guessed – not from another unit, not from the figure, not from the
+   property's name: such a figure is shown as it is, without a unit.
+2. What kind of measure a figure is: a quantity's class; a property's value type (`IfcLengthMeasure`,
+   `IfcPositiveLengthMeasure`, `IfcNonNegativeLengthMeasure`, `IfcAreaMeasure`, `IfcVolumeMeasure`); its own `Unit`,
+   whatever the value's type. A figure that is a length, an area or a volume by its class or type and whose own unit is
+   of another kind is a bare number; so is an `IfcReal` without a unit. A text with a unit is a text.
+3. Units that are understood: `IfcSIUnit` (with any prefix, raised to the unit's power: a square millimetre is
+   10⁻⁶ m²), `IfcConversionBasedUnit` of one that is understood (feet, hours, bars …), `IfcDerivedUnit` of these. Not
+   understood, so that the figure stays as it is: a unit with an offset, a conversion-based unit of temperature (its
+   zero is not stated), a context-dependent or monetary unit, a unit whose `UnitType` is not that of the SI unit it is
+   or is converted to, a derived unit that has a part not understood, or that comes to nothing (m/m) or to a kelvin.
+4. The label of a derived unit is its SI units' symbols in one order, whatever the order in the model: first those
+   named after a quantity (W J N Pa kg mol A V C F Ω S Wb T H cd lm lx Hz Bq Gy Sv), then m s K rad sr; the same symbol
+   once, with its power; those with a negative power after a slash, several of them in brackets: `m³/s`, `W/(m²·K)`,
+   `N·m`, `1/s`. A degree Celsius in it is a kelvin.
+5. An angle is in degrees: radians × 180/π; a conversion-based unit that is π/180 radians to six digits is a degree.
+   A temperature is in °C: a degree Celsius as it is, a kelvin less 273.15 when the figure is an absolute temperature
+   (`IfcThermodynamicTemperatureMeasure`); any other figure in kelvins may be a difference and stays in K.
+6. A count (`IfcQuantityCount`) is in pcs. A time (`IfcQuantityTime`) is in s where its unit is the second, else as it
+   is; a property is no time, whatever its unit.
+7. Figures are kept to 12 significant digits (a 64-bit float's own noise is beyond them).
 
 ## 3. The tables' own columns
 
@@ -86,7 +103,7 @@ unit counts (§2): a bare number called Pituus is not a length.
 5. Figures that a quantity set of the elements has are summed and others are values, until the user chooses. What others say of the element
    (its systems, groups, hosts) is never summed.
 6. A complex property or quantity is its parts, named `Complex.Part`. A bounded value is its set point, else
-   "lower – upper"; a list is its values with commas.
+   "lower – upper" with their unit; a list is its values with commas.
 
 ## 5. Grouping, merging, filters, sums
 
@@ -102,5 +119,6 @@ unit counts (§2): a bare number called Pituus is not a length.
    (not) empty. Filters of several columns all apply, before grouping.
 6. A shown figure is rounded to its column's decimals, halves away from zero, as the decimal number it is (1.45 → 1.5).
    Count 0, length and area 1, volume 2, height 2; a property in m 3, m² 2, m³ 3, pcs 0, others 2.
-   The table, the CSV file and the filters' ranges show the same figure. The workbook has the figure to 6 decimals and
-   displays it with its column's decimals.
+   A figure below 1 has as many more as its first three significant digits need (0.0155, not 0.02; 0.2, not 0.200),
+   down to 10⁻¹². The table, the CSV file and the filters' ranges show the same figure. The workbook has the figure
+   itself and displays it with these decimals.

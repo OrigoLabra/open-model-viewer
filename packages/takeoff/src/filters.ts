@@ -3,7 +3,7 @@
 // Column filters: only the rows whose cells pass every column's filter. Applied to the rows before grouping and
 // merging, so the groups, their sums, the total and the exports are those of the filtered rows. No row is copied: the
 // filtered rows are the same row objects, in a new array only when a filter is on.
-import { round, valueKey } from "./figures.ts";
+import { decimals, round, valueKey } from "./figures.ts";
 import { compareText, EMPTY } from "./grouping.ts";
 import { aggOf, type Cell, type Col, type Dataset, type Row } from "./tables.ts";
 
@@ -64,7 +64,7 @@ function testOf(c: Col, f: ColFilter): Test {
     tests.push((r) => {
       const v = r[k];
       if (typeof v !== "number") return false;
-      const s = round(v, digits);
+      const s = round(v, decimals(v, digits));
       return s >= lo && s <= hi;
     });
   }
