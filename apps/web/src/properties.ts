@@ -37,12 +37,21 @@ export interface Words {
   group: (g: Group) => string;
   /** The names of the rows that are not the model's own properties. */
   cls: string;
+  code: string;
+  type: string;
   id: string;
   model: string;
   layers: string;
+  /** A system or group without a name. */
+  unnamed: string;
 }
 
-export interface PanelProp extends Prop {
+/** A row's name and value, and for a system or group in others their names from the top down (its value last). */
+interface Row extends Prop {
+  above?: string[];
+}
+
+export interface PanelProp extends Row {
   /** Its place in the set: stays the same when others are left out. */
   at: number;
 }
@@ -73,21 +82,79 @@ export interface PanelSets {
 
 const filled = (p: Prop) => p.value != null && p.value !== "";
 
+/** Names in the language's order: those beginning with a number first, by the number (2 before 10). */
+export function nameOrder(locale: string): (a: string, b: string) => number {
+  const { compare } = new Intl.Collator(locale, { numeric: true });
+  const rank = (s: string) => (/^\s*\d/.test(s) ? 0 : 1);
+  return (a, b) => rank(a) - rank(b) || compare(a, b);
+}
+
+/** How many ways up a system or group is shown with: a group in many that are in many has no end of them. */
+const MAX_WAYS = 20;
+
+/** The ways from the top down to a system or group: those it is in. One that is in several has a way through each. */
+function waysDown(m: ModelIndex, group: number): number[][] {
+  const out: number[][] = [];
+  const climb = (way: number[]) => {
+    if (out.length >= MAX_WAYS) return;
+    // a loop in a malformed model ends where it meets itself
+    const up = (m.group(way[0])?.in ?? []).filter((g) => !way.includes(g));
+    if (!up.length) out.push(way.slice(0, -1));
+    for (const g of up) climb([g, ...way]);
+  };
+  climb([group]);
+  return out;
+}
+
+/** A row for each of a set's systems or groups, with what it is in; its code and type, where they say more. */
+function groupRows(m: ModelIndex, s: PropSet, words: Words): Row[] {
+  const label = words.setName(s);
+  const rows: Row[] = [];
+  const seen = new Set<string>();
+  for (const i of s.groups ?? []) {
+    const g = m.group(i);
+    if (!g) continue;
+    const value = g.name || words.unnamed;
+    const said = (text: string) => text === "" || fold(g.name).includes(fold(text));
+    const more: Row[] = [];
+    if (!said(g.code)) more.push({ name: `${label} · ${words.code}`, value: g.code });
+    if (!said(g.type) && g.type !== g.code) more.push({ name: `${label} · ${words.type}`, value: g.type });
+    const own: Row[] = waysDown(m, i).map((way) => {
+      const above = way.map((x) => m.group(x)?.name ?? "").filter((n) => n !== "");
+      return above.length ? { name: label, value, above } : { name: label, value };
+    });
+    // alike in every way: once
+    const fresh = own.filter((r) => {
+      const key = JSON.stringify([r, more]);
+      return !seen.has(key) && seen.add(key);
+    });
+    if (fresh.length) rows.push(...fresh, ...more);
+  }
+  return rows;
+}
+
 /** What an element is and what it belongs to, from its layers and its sets that are neither properties nor quantities. */
 function infoProps(
+  m: ModelIndex,
   sets: readonly PropSet[],
   words: Words,
   layers: readonly string[] = [],
-): { name: Prop[]; what: Prop[]; belongs: Prop[] } {
+): { name: Prop[]; what: Prop[]; belongs: Row[] } {
   const name: Prop[] = [];
   const type: Prop[] = [];
   const attrs: Prop[] = [];
   const typeMore: Prop[] = [];
-  const belongs: Prop[] = [];
+  const belongs: Row[] = [];
   const more: Prop[] = [];
   for (const kind of ["attr", "type", "material", "class", "system", "group", "rel"])
-    for (const s of sets)
-      for (const p of s.kind === kind ? s.props : []) {
+    for (const s of sets) {
+      if (s.kind !== kind) continue;
+      // an index read before the groups were in it has their names only, as the set's properties
+      if (s.groups && m.data.groups) {
+        belongs.push(...groupRows(m, s, words));
+        continue;
+      }
+      for (const p of s.props) {
         if (kind === "attr") (p.name === "Name" || p.name === "LongName" ? name : attrs).push(p);
         else if (kind === "rel") more.push(p);
         else {
@@ -99,6 +166,7 @@ function infoProps(
           else (main || kind === "class" ? belongs : more).push(named);
         }
       }
+    }
   belongs.push({ name: words.layers, value: layers.join(" / ") });
   return { name, what: [...type, ...attrs, ...typeMore], belongs: [...belongs, ...more] };
 }
@@ -121,8 +189,8 @@ const markOf = (s: PropSet): Mark | undefined =>
  *  its systems' and those above. `file`: the name of its model's file. */
 export function panelSets(m: ModelIndex, id: number, words: Words, file?: string): PanelSets {
   let at = 0;
-  const place = (props: readonly Prop[]): PanelProp[] => props.map((p, i) => ({ ...p, at: i }));
-  const info = (groups: Partial<Record<Group, Prop[]>>, host: boolean): PanelSet[] =>
+  const place = (props: readonly Row[]): PanelProp[] => props.map((p, i) => ({ ...p, at: i }));
+  const info = (groups: Partial<Record<Group, Row[]>>, host: boolean): PanelSet[] =>
     GROUPS.flatMap((g) => {
       const props = place((groups[g] ?? []).filter(filled));
       if (!props.length) return [];
@@ -135,6 +203,8 @@ export function panelSets(m: ModelIndex, id: number, words: Words, file?: string
       MARKS.flatMap((mark) =>
         sets
           .filter((s) => s.kind === kind && markOf(s) === mark)
+          // by name; those of the systems and groups above stay nearest first
+          .sort((a, b) => (mark === "up" ? 0 : words.compare(a.name, b.name)))
           .map((s) => ({
             at: at++,
             view,
@@ -142,7 +212,7 @@ export function panelSets(m: ModelIndex, id: number, words: Words, file?: string
             mark,
             key: `${view}:${host ? "host" : (mark ?? "own")}:${s.name}`,
             open: !host,
-            props: place(s.props),
+            props: place(s.props).sort((a, b) => words.compare(a.name, b.name)),
           })),
       );
     return [...of("qto", "quantities"), ...of("pset", "properties")];
@@ -150,7 +220,7 @@ export function panelSets(m: ModelIndex, id: number, words: Words, file?: string
 
   const attrs: PropSet = { name: "Attributes", kind: "attr", fromType: false, props: m.attributes(id) };
   const sets = inspectorSets(m, id, words.compare);
-  const { name, what, belongs } = infoProps([attrs, ...sets], words, m.get(id)?.layers);
+  const { name, what, belongs } = infoProps(m, [attrs, ...sets], words, m.get(id)?.layers);
   const cls: Prop = { name: words.cls, value: words.className(m.cls(id)) };
   const ifcId: Prop = { name: words.id, value: `#${expressIdOf(id)}` };
   const groups = { what: [...name, cls, ...what, ifcId], where: whereProps(m, id, words, file), belongs };
@@ -159,7 +229,7 @@ export function panelSets(m: ModelIndex, id: number, words: Words, file?: string
     hosts: inspectorHosts(m, id, words.compare).map((h) => ({
       from: h.from,
       via: h.via,
-      sets: [...info(infoProps(h.sets, words), true), ...split(h.sets, true)],
+      sets: [...info(infoProps(m, h.sets, words), true), ...split(h.sets, true)],
     })),
   };
 }
@@ -206,7 +276,9 @@ export function search(p: PanelSets, query: string, words: Pick<Words, "value">)
   return filtered(p, (s) => {
     // the info groups are not sets of the model: their rows are looked for, not their names
     if (s.view !== "info" && fold(s.name).includes(q)) return s;
-    const props = s.props.filter((x) => fold(x.name).includes(q) || fold(words.value(x.value, x.unit)).includes(q));
+    const props = s.props.filter((x) =>
+      [x.name, words.value(x.value, x.unit), ...(x.above ?? [])].some((text) => fold(text).includes(q)),
+    );
     return props.length ? { ...s, props } : null;
   });
 }

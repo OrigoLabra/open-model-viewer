@@ -167,6 +167,7 @@
     "ofIdentical": "1 / {{count, number}} samanlaisesta",
     "id": "IFC-tunniste",
     "model": "Malli",
+    "code": "Koodi",
     "place": {
       "IfcSite": "Tontti",
       "IfcBuilding": "Rakennus",

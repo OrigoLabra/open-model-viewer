@@ -49,10 +49,14 @@ export function mergeIndexes(parts: readonly FederatedPart[]): ModelIndexData {
   const elevations: ModelIndexData["elevations"] = {};
   const children: TreeNode[] = [];
   const hosts: NonNullable<ModelIndexData["hosts"]> = [];
+  const groups: NonNullable<ModelIndexData["groups"]> = [];
   const schemas = new Set<string>();
   for (const { data, label } of parts) {
     const base = sets.length;
-    for (const s of data.sets) sets.push(s);
+    const first = groups.length;
+    const moved = (of: number[]) => of.map((i) => i + first);
+    for (const s of data.sets) sets.push(first && s.groups ? { ...s, groups: moved(s.groups) } : s);
+    for (const g of data.groups ?? []) groups.push(first ? { ...g, in: moved(g.in) } : g);
     for (const e of data.elements)
       elements.push(base ? { ...e, sets: e.sets.map((i) => i + base), psets: e.psets.map((i) => i + base) } : e);
     Object.assign(elevations, data.elevations);
@@ -68,5 +72,6 @@ export function mergeIndexes(parts: readonly FederatedPart[]): ModelIndexData {
     elements,
     elevations,
     hosts,
+    groups,
   };
 }

@@ -10,6 +10,7 @@ import {
   allSets,
   inView,
   isOpen,
+  nameOrder,
   type OpenSets,
   type PanelSet,
   type PanelSets,
@@ -31,7 +32,7 @@ const DUCT = 160; // in a system that is in another
 const STOREY = 52;
 
 const words = (lang: Lang): Words => ({
-  compare: new Intl.Collator(LABELS[lang].locale).compare,
+  compare: nameOrder(LABELS[lang].locale),
   setName: (s) => s.name,
   value: (v, unit) => valueText(v, LABELS[lang], unit),
   className: (cls) => cls,
@@ -41,6 +42,9 @@ const words = (lang: Lang): Words => ({
   id: "IFC id",
   model: "Model",
   layers: "Layers",
+  code: "Code",
+  type: "Type",
+  unnamed: "Unnamed",
 });
 const fi = words("fi");
 const en = words("en");
@@ -90,9 +94,6 @@ describe("the info view", () => {
     expect(named(inView(panelSets(l, 610, fi), "info").own, "belongs").props).toMatchObject([
       { name: "Layers", value: "Korjattavat / Ovet" },
     ]);
-    const belongs = rows(DUCT, "belongs").map(([name]) => name);
-    expect(belongs.slice(0, 2)).toEqual(["System", "Group"]);
-    expect(belongs).toContain("System · Part of");
   });
 
   it("tells the space an element is in", () => {
@@ -164,21 +165,196 @@ describe("the info view", () => {
 
   it("has every attribute and property of the sets that are not properties or quantities, once", () => {
     for (const e of m.elements()) {
-      const sets: PropSet[] = m.allSets(e.id).filter((s) => s.kind !== "qto" && s.kind !== "pset");
+      // the systems and groups: below
+      const not = ["qto", "pset", "system", "group"];
+      const sets: PropSet[] = m.allSets(e.id).filter((s) => !not.includes(s.kind));
       const given = sets.flatMap((s) => s.props).filter((p) => p.value != null && p.value !== "");
       const shown = view(e.id, "info")
         .own.filter((s) => s.name !== "where")
         .flatMap((s) => s.props)
-        .filter((p) => p.name !== "Class" && p.name !== "IFC id");
+        .filter((p) => p.name !== "Class" && p.name !== "IFC id" && !/^(System|Group)\b/.test(p.name));
       expect(shown.map((p) => p.value).sort()).toEqual(given.map((p) => p.value).sort());
     }
+  });
+});
+
+describe("systems and groups", () => {
+  /** An element's rows of what it belongs to in a model with these groups: [name, those it is in, code, type]. */
+  type G = [name: string, up?: number[], code?: string, type?: string];
+  const model = (groups: G[], systems: number[], others: number[] = []) => {
+    const of = (kind: "system" | "group", gs: number[]): PropSet => ({
+      name: kind === "system" ? "System" : "Group",
+      kind,
+      fromType: false,
+      props: [{ name: "Name", value: gs.map((i) => groups[i][0]).join(" / ") }],
+      groups: gs,
+    });
+    const sets = [...(systems.length ? [of("system", systems)] : []), ...(others.length ? [of("group", others)] : [])];
+    const e = { ...m.data.elements[0], id: 1, sets: sets.map((_s, i) => i), psets: [] };
+    const data = groups.map(([name, up = [], code = "", type = ""]) => ({ name, code, type, in: up }));
+    return new ModelIndex({ ...m.data, elements: [e], sets, groups: data, hosts: [] });
+  };
+  const belongs = (x: ModelIndex, id = 1) =>
+    (named(panelSets(x, id, fi).own, "belongs")?.props ?? []).map((p) => [
+      p.name,
+      [...(p.above ?? []), p.value].join(" > "),
+    ]);
+
+  it("each is a row of its own, a hierarchy from the top down", () => {
+    const x = model(
+      [["KV1"], ["LV1"], ["Pipe", [3]], ["Pipes", [4]], ["Codes"], ["Zone A", [6]], ["Zones"]],
+      [0, 1],
+      [2, 5],
+    );
+    expect(belongs(x)).toEqual([
+      ["System", "KV1"],
+      ["System", "LV1"],
+      ["Group", "Codes > Pipes > Pipe"],
+      ["Group", "Zones > Zone A"],
+    ]);
+    // one in nothing is a row like the others
+    const [kv1] = named(panelSets(x, 1, fi).own, "belongs").props;
+    expect(kv1).toEqual({ name: "System", value: "KV1", at: 0 });
+  });
+
+  it("two that share what they are in have each a whole path", () => {
+    expect(belongs(model([["Pipe", [2]], ["Fitting", [2]], ["Pipes", [3]], ["Codes"]], [], [0, 1]))).toEqual([
+      ["Group", "Codes > Pipes > Pipe"],
+      ["Group", "Codes > Pipes > Fitting"],
+    ]);
+  });
+
+  it("one in several has a path through each, as many as fit", () => {
+    expect(belongs(model([["A", [1, 2]], ["B", [3]], ["C", [3]], ["Top"]], [0]))).toEqual([
+      ["System", "Top > B > A"],
+      ["System", "Top > C > A"],
+    ]);
+    // 2 ^ 30 ways up
+    const many: G[] = Array.from({ length: 60 }, (_, i) => {
+      const next = (i >> 1) * 2 + 2;
+      return [`${i}`, next < 60 ? [next, next + 1] : []];
+    });
+    expect(belongs(model(many, [0])).length).toBe(20);
+  });
+
+  it("a loop in a malformed model ends", () => {
+    expect(
+      belongs(
+        model(
+          [
+            ["A", [1]],
+            ["B", [2]],
+            ["C", [0, 2]],
+          ],
+          [0],
+        ),
+      ),
+    ).toEqual([["System", "C > B > A"]]);
+    expect(belongs(model([["A", [0]]], [0]))).toEqual([["System", "A"]]);
+  });
+
+  it("the code and type only when they say more than the name", () => {
+    const x = model(
+      [
+        ["KV1 (01)", [], "kv1", "DOMESTICCOLDWATER"],
+        ["LV", [], "Warm", ""],
+        ["", [], "", ""],
+      ],
+      [0, 1, 2],
+    );
+    expect(belongs(x)).toEqual([
+      ["System", "KV1 (01)"],
+      ["System · Type", "DOMESTICCOLDWATER"],
+      ["System", "LV"],
+      ["System · Code", "Warm"],
+      ["System", "Unnamed"],
+    ]);
+  });
+
+  it("alike ones once, those above without a name left out", () => {
+    expect(belongs(model([["A", [2]], ["A", [2]], ["", [3]], ["Top"]], [0, 1]))).toEqual([["System", "Top > A"]]);
+    expect(belongs(model([["A", [1]], [""]], [0]))).toEqual([["System", "A"]]);
+  });
+
+  it("an index without the groups: their names as before", () => {
+    const { groups: _, ...old } = model([["KV1"], ["LV1"]], [0, 1]).data;
+    expect(belongs(new ModelIndex(old))).toEqual([["System", "KV1 / LV1"]]);
+  });
+
+  it("of a test model, whose groups have a loop", () => {
+    expect(belongs(m, DUCT).filter(([name]) => /^(System|Group)/.test(String(name)))).toEqual([
+      ["System", "Kaikki > Ilmanvaihto > TK01 (Tulo)"],
+      ["System · Type", "VENTILATION"],
+      ["System", "Poisto (PK01)"],
+      ["Group", "Ryhmä 1"],
+      ["Group · Code", "Kuvaus"],
+    ]);
+  });
+
+  it("a host's too", () => {
+    const x = model([["Insulation"], ["Pipe", [2]], ["Codes"]], [], [1]);
+    const [pipe] = x.data.elements;
+    const cover = { ...pipe, id: 2, sets: [] };
+    const both = new ModelIndex({ ...x.data, elements: [pipe, cover], hosts: [[2, "covers", 1]] });
+    const [row] = named(panelSets(both, 2, fi).hosts[0].sets, "belongs").props;
+    expect([row.above, row.value]).toEqual([["Codes"], "Pipe"]);
+  });
+
+  it("found by any name of the path", () => {
+    const x = model([["Pipe", [1]], ["Pipes", [2]], ["Codes"], ["Zone A"]], [], [0, 3]);
+    const hits = (q: string) => search(panelSets(x, 1, fi), q, fi).own.flatMap((s) => s.props.map((p) => p.value));
+    expect(hits("codes")).toEqual(["Pipe"]);
+    expect(hits("PIPES")).toEqual(["Pipe"]);
+    expect(hits("zone")).toEqual(["Zone A"]);
+  });
+});
+
+describe("the order of names", () => {
+  const sorted = (names: string[], locale = "fi-FI") => [...names].sort(nameOrder(locale));
+
+  it("numbers first, by the number", () => {
+    expect(sorted(["10 a", "2 b", "1 c"])).toEqual(["1 c", "2 b", "10 a"]);
+    expect(sorted(["10 a", "02 b", "01 c"])).toEqual(["01 c", "02 b", "10 a"]);
+    expect(sorted(["B", "10", "_c", "(d)", "a", "2"])).toEqual(["2", "10", "_c", "(d)", "a", "B"]);
+    expect(sorted(["Kerros 10", "Kerros 2"])).toEqual(["Kerros 2", "Kerros 10"]);
+  });
+
+  it("then the language's alphabet", () => {
+    expect(sorted(["Öljy", "Äly", "Åre", "Zeta", "ala"])).toEqual(["ala", "Zeta", "Åre", "Äly", "Öljy"]);
+    expect(sorted(["Öljy", "Zeta", "ala"], "en-GB")).toEqual(["ala", "Öljy", "Zeta"]);
+  });
+
+  it("orders the properties of a set, which keep their places' numbers, and the sets", () => {
+    const set = (name: string, names: string[], more: Partial<PropSet> = {}): PropSet => ({
+      name,
+      kind: "pset",
+      fromType: false,
+      props: names.map((n) => ({ name: n, value: 1 })),
+      ...more,
+    });
+    const sets = [
+      set("10", ["b"]),
+      set("2", ["10 x", "Öljy", "2 x", "Ala", "01 x"]),
+      set("B", ["b", "a"], { fromGroup: true }),
+      set("A", ["a"], { fromGroup: true }),
+      set("Z", ["b", "a"], { fromGroup: true, via: ["group"] }),
+      set("Y", ["a"], { fromGroup: true, via: ["group", "group"] }),
+    ];
+    const e = { ...m.data.elements[0], id: 1, sets: sets.map((_s, i) => i), psets: [0, 1] };
+    const x = new ModelIndex({ ...m.data, elements: [e], sets, hosts: [] });
+    const { own } = inView(panelSets(x, 1, fi), "properties");
+    expect(own.map((s) => s.name)).toEqual(["2", "10", "A", "B", "Z", "Y"]); // above: nearest first
+    expect(own[0].props.map((p) => p.name)).toEqual(["01 x", "2 x", "10 x", "Ala", "Öljy"]);
+    expect(own[0].props.map((p) => p.at)).toEqual([4, 2, 0, 3, 1]);
+    expect(own[4].props.map((p) => p.name)).toEqual(["a", "b"]);
+    expect(sets[1].props[0].name).toBe("10 x"); // the model's data as it was
   });
 });
 
 describe("quantities and properties", () => {
   it("are split by what the sets are, not by their names", () => {
     expect(list(view(BEAM, "quantities"))).toEqual([
-      "Quantities: Kpl, Paino, Aika, Kerros.Width, Kerros.Volume, GrossArea",
+      "Quantities: Aika, GrossArea, Kerros.Volume, Kerros.Width, Kpl, Paino",
     ]);
     expect(list(view(BEAM, "properties"))).toEqual([]);
     expect(view(WALL, "properties").own.map((s) => s.name)).toEqual(["Mitat", "Muut"]);
@@ -222,7 +398,7 @@ describe("the search", () => {
 
   it("shows the whole set for its name, only the property for a property's, whatever the case", () => {
     expect(find(WALL, "MITAT")).toEqual([
-      "Mitat: Pinta-ala, Tilavuus, Paksuus, Kerroin, Luokka, Lista, Alue, Asetus, Taulukko",
+      "Mitat: Alue, Asetus, Kerroin, Lista, Luokka, Paksuus, Pinta-ala, Taulukko, Tilavuus",
     ]);
     expect(find(WALL, "paksu")).toEqual(["Mitat: Paksuus"]);
     expect(find(WALL, "globalid")).toEqual(["what: GlobalId"]);

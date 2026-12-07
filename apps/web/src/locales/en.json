@@ -167,6 +167,7 @@
     "ofIdentical": "1 / {{count, number}} identical",
     "id": "IFC id",
     "model": "Model",
+    "code": "Code",
     "place": {
       "IfcSite": "Site",
       "IfcBuilding": "Building",
