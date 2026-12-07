@@ -12,6 +12,7 @@
     "group": "Ryhmä",
     "selection": "Valinta",
     "back": "Takaisin",
+    "searchClear": "Tyhjennä haku",
     "on": "päällä"
   },
   "top": {
@@ -44,8 +45,12 @@
     "storeysHint": "Näytä yksi tai useampi kerros",
     "section": "Leikkaus",
     "sectionHint": "Leikkaa malli auki",
+    "measure": "Mittaus",
+    "measureHint": "Kahden pisteen etäisyys",
     "noModel": "Avaa ensin malli",
-    "noStoreys": "Mallissa ei ole kerroksia"
+    "noStoreys": "Mallissa ei ole kerroksia",
+    "properties": "Ominaisuudet",
+    "propertiesHint": "Valitun osan tiedot"
   },
   "file": {
     "dropTitle": "Pudota IFC-tiedosto tähän",
@@ -87,6 +92,8 @@
       "materialHint": "materiaali › luokka",
       "system": "Järjestelmätyypeittäin",
       "systemHint": "järjestelmätyyppi › luokka",
+      "layer": "Tasoittain",
+      "layerHint": "taso › luokka",
       "model": "Malleittain",
       "modelHint": "malli › luokka"
     },
@@ -94,16 +101,17 @@
       "type": "Mallissa ei ole osia",
       "material": "Mallissa ei ole materiaaleja",
       "system": "Mallissa ei ole järjestelmiä",
+      "layer": "Mallissa ei ole tasoja",
       "model": "Vain yksi malli on auki"
     },
     "grouping": "Ryhmittely",
     "search": "Hae puusta",
     "searchHint": "Hae nimellä, tyypillä tai luokalla",
-    "searchClear": "Tyhjennä haku",
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",
     "noMaterial": "(ei materiaalia)",
     "noSystem": "(ei järjestelmää)",
+    "noLayer": "(ei tasoa)",
     "empty": "Avaa malli nähdäksesi tontin, rakennukset ja kerrokset.",
     "showHide": "Näytä / piilota"
   },
@@ -143,16 +151,26 @@
     "removeAll": "Poista kaikki",
     "done": "Valmis: leikkaus jää voimaan (Esc)"
   },
+  "measure": {
+    "first": "Klikkaa ensimmäistä pistettä",
+    "second": "Klikkaa toista pistettä",
+    "horizontal": "vaaka {{value}}",
+    "vertical": "pysty {{value}}",
+    "remove": "Poista",
+    "done": "Valmis (Esc)"
+  },
   "inspector": {
     "title": "Ominaisuudet",
     "empty": "Valitse osa mallista, rakenteesta tai taulukosta.",
     "noModel": "Avaa malli ja valitse osa.",
+    "oneOnly": "Valitse yksi osa",
     "elementsSelected_one": "{{count, number}} osa valittu",
     "elementsSelected_other": "{{count, number}} osaa valittu",
     "byClass": "Luokittain",
     "ofIdentical": "1 / {{count, number}} samanlaisesta",
     "id": "IFC-tunniste",
     "model": "Malli",
+    "code": "Koodi",
     "place": {
       "IfcSite": "Tontti",
       "IfcBuilding": "Rakennus",
@@ -164,17 +182,24 @@
       "where": "Sijainti",
       "belongs": "Mihin kuuluu"
     },
+    "views": "Näkymät",
     "view": {
       "info": "Tiedot",
       "quantities": "Määrät",
       "properties": "Ominaisuudet"
     },
-    "search": "Etsi",
+    "search": "Hae ominaisuuksista",
     "noHits": "Haulla ”{{text}}” ei löytynyt mitään.",
     "noQuantities": "Osalla ei ole määriä.",
     "noProperties": "Osalla ei ole ominaisuusjoukkoja.",
     "openAll": "Avaa kaikki",
     "closeAll": "Sulje kaikki",
+    "file": {
+      "format": "Muoto",
+      "application": "Ohjelma",
+      "author": "Tekijä",
+      "time": "Tehty"
+    },
     "kind": {
       "qto": "määrät",
       "type": "tyyppi",
@@ -338,7 +363,7 @@
     "mouseHelp": "Vasen kiertää · oikea tai keskipainike siirtää · rulla zoomaa · klikkaus valitsee (Ctrl lisää, Shift välin) · kaksoisklikkaus kohdistaa · [ ] \\ paneelit"
   },
   "panels": {
-    "right": "Ominaisuuspaneeli (])",
+    "right": "Ominaisuuspaneeli",
     "data": "Data-alue (\\)"
   },
   "about": {

@@ -67,6 +67,7 @@ function fakeViewer() {
     onPick: (_id: number | null, _add: boolean) => {},
     onVisibility: () => {},
     section: { planes: [] as object[], editing: false, onChange: () => {}, clear: vi.fn() },
+    measure: { editing: false, points: 0, result: null, onChange: () => {}, click: vi.fn() },
     setTool: vi.fn(),
   };
   return v;
@@ -189,6 +190,18 @@ describe("visibility", () => {
       v.section.planes = [{}];
       v.section.onChange();
       expect(visible()).toEqual(before);
+    });
+  });
+
+  describe("the measuring tool", () => {
+    it("takes turns with the section tool", () => {
+      session.setTool("section");
+      session.setTool("measure");
+      expect([ui().tool, v.section.editing, v.measure.editing]).toEqual(["measure", false, true]);
+      v.setTool.mock.lastCall?.[0]?.click(null);
+      expect(v.measure.click).toHaveBeenCalledOnce();
+      session.setTool(null);
+      expect([ui().tool, v.measure.editing, v.setTool.mock.lastCall?.[0]]).toEqual([null, false, null]);
     });
   });
 

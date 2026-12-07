@@ -127,6 +127,9 @@ is refused when the calculation has changed since.
   nearest first (*Part of*: "Ilmanvaihto › Kaikki"), to any depth (a loop in a model ends where it meets one already
   named). Their own sets are shown last, marked *parent group*, and are columns of their own: never mixed with the
   element's own system's set of the same name.
+- **Layers**: an element is on the layers (`IfcPresentationLayerAssignment`) its shape is assigned to: one of its
+  representations, an item of one, or the shared shape an item draws. Each layer is there once, in the order of their
+  names; layers of the same name are one, and one without a name is left out.
 - **Through a host**: what the element a covering covers (an insulation's pipe), the wall a door or window is in
   (through its opening), the element a part is nested in, or the assembly a part belongs to says of it, and those
   hosts' hosts in turn, nearest first. The index keeps only the references (element, relation, host); the host's

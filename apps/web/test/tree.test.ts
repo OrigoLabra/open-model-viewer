@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The structure tree: by model (the open models by file, their classes, their elements), by storey (their order and
-// elevations), by class and type, by material, what it can be grouped by, and the search.
+// elevations), by class and type, by material, by layer, what it can be grouped by, and the search.
 import { readFileSync } from "node:fs";
 import { expandIndex, globalId, ModelIndex, mergeIndexes, offsetIndex } from "@open-model-viewer/core";
 import { LABELS } from "@open-model-viewer/takeoff";
@@ -10,9 +10,11 @@ import { describe, expect, it } from "vitest";
 import type { TreeMode } from "../src/store.ts";
 import { buildTree, byStorey, flatten, noMode, type TNode, type TreeModel, treeElements } from "../src/tree.ts";
 
-const sample = expandIndex(
-  JSON.parse(readFileSync(new URL("../../../test-models/native-index/omv-sample.json", import.meta.url), "utf8")),
-);
+const read = (name: string) =>
+  expandIndex(
+    JSON.parse(readFileSync(new URL(`../../../test-models/native-index/${name}.json`, import.meta.url), "utf8")),
+  );
+const sample = read("omv-sample");
 const t = ((k: string) => k) as unknown as TFunction;
 
 /** The tree by model of models of these names, every one the sample (one named "empty…" has no index). */
@@ -147,6 +149,38 @@ describe("the tree by material", () => {
   });
 });
 
+describe("the tree by layer", () => {
+  const { roots, find } = buildTree(new ModelIndex(read("omv-layers")), "layer", t, LABELS.en, []);
+  const names = (n: TNode | undefined) => n?.kids?.().flatMap((c) => c.kids?.().map((e) => e.label) ?? []);
+
+  it("has a row in each of an element's layers, and those on none last", () => {
+    expect(Object.fromEntries(roots.map((n) => [n.label, names(n)]))).toEqual({
+      Eristeet: ["Wall 2", "Wall 3"],
+      Kalusteet: ["Cabinet"],
+      Keskilinjat: ["Wall 1"],
+      Korjattavat: ["Door 2", "Cabinet"],
+      LVI: ["Pipe 2"],
+      "LVI / Vesi": ["Pipe 1"], // a name with a slash is one layer
+      Ovet: ["Door 1", "Door 2"],
+      Seinät: ["Wall 1", "Wall 2", "Wall 3", "Wall 4"],
+      seinät: ["Wall 5"],
+      Vesi: ["Pipe 2"],
+      Vetimet: ["Cabinet"],
+      "🔩": ["Beam 1"],
+      Ｔeräs: ["Beam 1", "Beam 2"],
+      "tree.noLayer": ["Frame", "Slab"], // and no spaces
+    });
+    expect(roots.at(-1)?.label).toBe("tree.noLayer");
+    const open = new Set(roots.flatMap((n) => n.kids?.().map((k) => k.key) ?? []));
+    const keys = flatten(roots, open).map((r) => r.node.key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("is searched by layer", () => {
+    expect(find("vetim").map((n) => [n.label, n.count])).toEqual([["Vetimet", 1]]);
+  });
+});
+
 describe("the tree by class and type", () => {
   it("lists the spaces as a class, as the class list did", () => {
     const { roots } = buildTree(new ModelIndex(sample), "type", t, LABELS.fi, []);
@@ -161,11 +195,14 @@ describe("the tree by class and type", () => {
 
 describe("a grouping the models have nothing for", () => {
   const reasons = (m: ModelIndex, models = 1) =>
-    (["spatial", "storey", "type", "material", "system", "model"] as const).map((mode) => noMode(m, mode, models));
+    (["spatial", "storey", "type", "material", "system", "layer", "model"] as const).map((mode) =>
+      noMode(m, mode, models),
+    );
 
   it("has its reason", () => {
-    expect(reasons(new ModelIndex(sample))).toEqual([null, null, null, null, null, "tree.off.model"]);
-    expect(reasons(new ModelIndex(sample), 2)[5]).toBeNull();
+    expect(reasons(new ModelIndex(sample))).toEqual([null, null, null, null, null, "tree.off.layer", "tree.off.model"]);
+    expect(reasons(new ModelIndex(sample), 2)[6]).toBeNull();
+    expect(reasons(new ModelIndex(read("omv-layers")))[5]).toBeNull();
     const elements = sample.elements.map((e) => ({ ...e, storey: null, sets: [], systemTypes: [] }));
     expect(reasons(new ModelIndex({ ...sample, elements }))).toEqual([
       null,
@@ -173,6 +210,7 @@ describe("a grouping the models have nothing for", () => {
       null,
       "tree.off.material",
       "tree.off.system",
+      "tree.off.layer",
       "tree.off.model",
     ]);
     expect(reasons(new ModelIndex({ ...sample, elements: [] }))[2]).toBe("tree.off.type");
@@ -278,6 +316,8 @@ describe("every grouping of the tree", () => {
     "omv-units",
     "omv-units-feet",
     "omv-unplaced",
+    "omv-copies-a",
+    "omv-copies-b",
   ];
   const index = (name: string) =>
     expandIndex(

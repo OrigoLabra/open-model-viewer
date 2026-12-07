@@ -132,6 +132,9 @@ mitään itse malleista. Julkaisu estyy, jos laskenta on muuttunut sen jälkeen.
   lähin ensin (*Part of*: "Ilmanvaihto › Kaikki"), mihin syvyyteen tahansa (mallin silmukka päättyy, kun se kohtaa jo
   nimetyn). Niiden omat joukot näytetään viimeisinä merkinnällä *ylempi ryhmä*, ja ne ovat omia sarakkeitaan: niitä ei
   koskaan sekoiteta osan oman järjestelmän samannimiseen joukkoon.
+- **Tasot**: osa on niillä tasoilla (`IfcPresentationLayerAssignment`), joille sen muoto on liitetty: jokin sen
+  esityksistä, esityksen kappale tai jaettu muoto, jonka kappale piirtää. Jokainen taso on kerran, nimien järjestyksessä;
+  samannimiset tasot ovat yksi, ja nimetön jätetään pois.
 - **Isännän kautta**: mitä sanoo osa, jota pinnoite tai eriste peittää (eristeen putki), seinä, jonka aukossa ovi tai
   ikkuna on, osa, johon osa on liitetty (nests), tai kokoonpano, johon osa kuuluu, ja edelleen näiden isännät, lähin
   ensin. Indeksiin tallennetaan vain viitteet (osa, relaatio, isäntä); isännän joukot haetaan, kun tarkastelija tai

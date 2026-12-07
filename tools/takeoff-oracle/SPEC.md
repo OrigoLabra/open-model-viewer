@@ -94,6 +94,7 @@ object, which IFC gives to every occurrence that does not override them.
 | Name | `Name` |
 | Type | first(a property `WallType`, `ObjectType`, the type object's name) |
 | System | the names of the systems (`IfcSystem` and below) it is assigned to, distinct, " / " between |
+| Layers | the names of the layers it is on (§6), " / " between |
 | System type | their types, distinct: first(a property of the system's called Järjestelmätyyppi / SystemType / System Type, with or without a number before it; `PredefinedType` unless NOTDEFINED or USERDEFINED; `ObjectType`; the name without a code in brackets) |
 | Count | 1 |
 | Length, m | a length (not of doors and windows) called Length, Pituus |
@@ -141,8 +142,8 @@ unit counts (§2): a bare number called Pituus is not a length.
    (empty) group.
 2. Two figures of a value column are the same value when they agree to 6 decimals (below 1: to 6 significant digits).
    Grouping, merging and value filters all use that.
-3. Identical items (the same values in the shown ones of class, IFC class, storey, type, system type, system, and in
-   every shown property column that is not summed) of one group are one line. Rooms are never merged.
+3. Identical items (the same values in the shown ones of class, IFC class, storey, type, system type, system, layers,
+   and in every shown property column that is not summed) of one group are one line. Rooms are never merged.
 4. A summed column's group, line and total is the sum of its rows' figures to 12 significant digits; empty when no row
    has one. A value column's is the value when every row has the same one, else empty.
 5. A filter keeps the rows whose value is one of the chosen, or whose figure as shown is in the range, or that are
@@ -152,3 +153,18 @@ unit counts (§2): a bare number called Pituus is not a length.
    A figure below 1 has as many more as its first three significant digits need (0.0155, not 0.02; 0.2, not 0.200),
    down to 10⁻¹². The table, the CSV file and the filters' ranges show the same figure. The workbook has the figure
    itself and displays it with these decimals.
+
+## 6. Layers
+
+1. A layer is an `IfcPresentationLayerAssignment` (an `IfcPresentationLayerWithStyle` is one too), known by its `Name`:
+   assignments with the same name (the spelling counts), in one model or in several, are one layer. An assignment
+   without a name is no layer.
+2. An element is on a layer that is assigned to one of its representations (`Representation.Representations`, whichever
+   they are: body, axis, footprint …) or to an item of one (`Items`). Where an item is an `IfcMappedItem`, the element is
+   also on the layers of the shared representation it draws and of that one's items, to any depth. Nothing else puts an
+   element on a layer: not what an item is made of, not its parts or the whole it is a part of, not its type or host.
+3. An element's layers are each once, in the order of their names (by UTF-16 code units), whatever the order in the model.
+4. In the table an element on several layers is still one row. Its value is all of them together, `A / B`: grouped by
+   layers it is in the group `A / B`, not in `A` and not in `B`, and a filter takes it by that value. Its figures are in
+   one group only, so the groups add up to the total and nothing is counted twice.
+5. The structure tree has no sums: there an element has a row under each of its layers.

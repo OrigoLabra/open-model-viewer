@@ -75,6 +75,9 @@ groups can be opened and closed. Selecting rows selects the elements in 3D, and 
 Shift + click selects a range, group rows too; double-click focuses on the row's elements
 ([selecting](./viewing#select-and-read-properties)).
 
+The model's layers are the **Layers** column of the elements table, hidden until you show it or group by it. An element
+on several layers is one row in the group of them all (`A / B`), so nothing is counted twice.
+
 ## Filter
 
 Filter a table by any column from its header menu (**Filter…**, or right-click the header):

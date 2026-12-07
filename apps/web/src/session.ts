@@ -49,6 +49,7 @@ import { eyeIds, type Keys, marker, type PickRow, pickRow } from "./selection.ts
 import {
   type ColPrefs,
   openSettings,
+  PANEL_W,
   type Selection,
   type Stage,
   setUi,
@@ -133,15 +134,16 @@ class Session {
       cancelAnimationFrame(this.visFrame);
       this.visFrame = requestAnimationFrame(() => setUi({ visVersion: ui().visVersion + 1 }));
     };
-    v.onPick = (id, add) => {
+    v.onPick = (id, add, at) => {
       // a click among the solid elements leaves the others see-through as they are
       const pick = (ids: readonly number[]) => this.select({ ids }, false);
       if (id == null) return add ? undefined : pick([]);
-      if (!add) return pick([id]);
-      const cur = ui().selection.ids;
+      const cur = add ? ui().selection.ids : [];
       pick(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+      if (this.showProperties(at)) this.opener = { id, at, time: performance.now() };
     };
     v.section.onChange = () => setUi({ cuts: v.section.planes.length });
+    v.measure.onChange = () => setUi({ measure: { points: v.measure.points, result: v.measure.result } });
     this.attached();
   }
 
@@ -186,7 +188,7 @@ class Session {
   }
 
   /** The open models (for the model list). */
-  openModels(): readonly { slot: number; name: string; size: number }[] {
+  openModels(): readonly Pick<OpenModel, "slot" | "name" | "size" | "data">[] {
     return this.models;
   }
 
@@ -479,7 +481,14 @@ class Session {
       this.fileName = "";
       this.setTool(null);
       this.viewer?.section.clear();
-      setUi({ storeys: null, model: null, models: [], dataVersion: ui().dataVersion + 1 });
+      setUi({
+        storeys: null,
+        model: null,
+        models: [],
+        dataVersion: ui().dataVersion + 1,
+        treeSearch: "",
+        propSearch: "",
+      });
       return;
     }
     const index = new ModelIndex(mergeIndexes(ms.map((m) => ({ data: m.data, label: m.name }))));
@@ -537,6 +546,25 @@ class Session {
     // one row and nothing else: the inspector shows it
     const alone = only && !more && new Set(only[1]).size === ids.length;
     this.select({ ...(alone ? rows.find((r) => r.key === only[0])?.alone : null), ids, pick, fromTable });
+    if (!fromTable) this.showProperties(ids);
+  }
+
+  /** The click in the 3D view that opened the right panel: where on the page, and when (performance.now). */
+  opener: { id: number; at: { x: number; y: number }; time: number } | null = null;
+
+  /**
+   * Elements were clicked, in the 3D view (`clicked`: where on the page) or in the tree (the elements): the right panel
+   * opens, and they do not stay under it. Not when the user closed it, or when it would leave next to nothing of the view.
+   */
+  private showProperties(clicked: { x: number; y: number } | readonly number[]): boolean {
+    const s = ui();
+    const v = this.viewer;
+    if (!v || s.right || !s.rightAuto || !s.selection.ids.length) return false;
+    if (v.renderer.domElement.clientWidth - s.rightW < PANEL_W.min) return false;
+    const at = "x" in clicked ? clicked : v.screenPoint(clicked);
+    if (at) v.keepInView(at);
+    setUi({ right: true });
+    return true;
   }
 
   selectAll(): void {
@@ -745,16 +773,19 @@ class Session {
   }
 
   // ---------- tools ----------
-  /** The tool that has the 3D view's clicks, or (null) none: they select again. A tool's work stays when it is left. */
+  /** The tool that has the 3D view's clicks, or (null) none: they select again. The section's
+   *  cuts stay when it is left. */
   setTool(tool: Tool | null): void {
     setUi({ tool });
     const v = this.viewer;
     if (!v) return;
-    const { section } = v;
+    const { section, measure } = v;
+    v.setTool(null); // the tool before lets go of the pointer
     section.editing = tool === "section";
-    v.setTool(
-      tool === "section" ? { click: (hit) => hit && section.cutFace(hit), hover: (hit) => section.hover(hit) } : null,
-    );
+    measure.editing = tool === "measure";
+    if (tool === "section")
+      v.setTool({ click: (hit) => hit && section.cutFace(hit), hover: (hit) => section.hover(hit) });
+    else if (tool === "measure") v.setTool({ click: (hit) => measure.click(hit), hover: (hit) => measure.hover(hit) });
   }
 
   /** The storeys the model can be cut at, from the top down, with the heights they are cut at. */

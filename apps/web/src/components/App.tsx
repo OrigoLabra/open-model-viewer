@@ -1,10 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The page: top bar; icon bar, structure, 3D view and properties side by side; the data area under them; the status bar.
+// The page: top bar; structure, 3D view and properties side by side between the icon bars; the data area under them; the
+// status bar.
 import { useEffect } from "react";
 import { startDesktop } from "../desktop.ts";
 import { session } from "../session.ts";
-import { setUi, ui, useUi } from "../store.ts";
+import { setUi, togglePanel, ui, useUi } from "../store.ts";
 import { About } from "./About.tsx";
 import { DataArea } from "./DataArea.tsx";
 import { ensureFileInput } from "./files.ts";
@@ -52,7 +53,7 @@ export function App() {
     <div className="app" style={{ "--data-h": `${dataOpen ? dataH : 0}px` } as React.CSSProperties}>
       <TopBar />
       <div className="workspace">
-        <ToolBar />
+        <ToolBar side="left" />
         <SidePanel side="left">
           <StructurePanel />
         </SidePanel>
@@ -60,6 +61,7 @@ export function App() {
         <SidePanel side="right">
           <Inspector />
         </SidePanel>
+        <ToolBar side="right" />
       </div>
       <DataArea />
       <StatusBar />
@@ -72,8 +74,8 @@ export function App() {
   );
 }
 
-/** Keyboard: [ ] \ panels, Esc leaves the tool or else clears the selection, H hides, I isolates, Shift+H shows all,
- *  Ctrl+A selects all, F fits. */
+/** Keyboard: [ ] \ panels, Esc leaves the tool or else clears the selection and closes the right panel, H hides, I
+ *  isolates, Shift+H shows all, Ctrl+A selects all, F fits. */
 function onKey(e: KeyboardEvent): void {
   const t = e.target as HTMLElement;
   if (t.closest("input, textarea, select, [contenteditable]")) return;
@@ -84,13 +86,14 @@ function onKey(e: KeyboardEvent): void {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (document.querySelector("[data-menu-open]") && e.key === "Escape") return; // the menu closes itself
+  // a menu or a dialog closes itself
+  if (e.key === "Escape" && document.querySelector("[data-menu-open], dialog[open]")) return;
   switch (e.key) {
     case "[":
-      setUi({ left: !s.left });
+      togglePanel("left");
       return;
     case "]":
-      setUi({ right: !s.right });
+      togglePanel("right");
       return;
     case "\\":
       setUi({ data: !s.data });
@@ -98,7 +101,10 @@ function onKey(e: KeyboardEvent): void {
     case "Escape":
       if (s.about) setUi({ about: false });
       else if (s.tool) session.setTool(null);
-      else session.select({ ids: [] });
+      else {
+        session.select({ ids: [] });
+        setUi({ right: false });
+      }
       return;
   }
   if (!s.model) return;

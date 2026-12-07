@@ -5,7 +5,8 @@
 //! request with one scan of the file:
 //!
 //! - byte spans of every record except the bulk geometry records (points, faces, loops, representation items …),
-//!   which are most of a large file and are never needed for the model's data;
+//!   which are most of a large file and are never needed for the model's data (the few that say which elements are on
+//!   the model's layers are kept when it has layers);
 //! - the records the model index ([`crate::index`]) starts from, by type;
 //! - aggregation and spatial containment, for the spatial tree (`TreeNode` in packages/core/src/types.ts).
 
@@ -85,7 +86,14 @@ const BULK: &[&str] = &[
     "IFCSHAPEASPECT",
 ];
 
-/// Record types the model index ([`crate::index`]) reads by type, in file order: the project and the relations.
+/// Those of [`BULK`] on the way from an element to what its layers are assigned to: kept when the model has layers.
+const SHAPES: &[&str] = &["IFCPRODUCTDEFINITIONSHAPE", "IFCSHAPEREPRESENTATION", "IFCMAPPEDITEM"];
+
+/// The model's layers.
+pub(crate) const LAYERS: &[&str] = &["IFCPRESENTATIONLAYERASSIGNMENT", "IFCPRESENTATIONLAYERWITHSTYLE"];
+
+/// Record types the model index ([`crate::index`]) reads by type, in file order: the project, the relations and the
+/// layers.
 pub(crate) const INDEXED_TYPES: &[&str] = &[
     "IFCPROJECT",
     "IFCRELDEFINESBYPROPERTIES",
@@ -99,6 +107,8 @@ pub(crate) const INDEXED_TYPES: &[&str] = &[
     "IFCRELVOIDSELEMENT",
     "IFCRELFILLSELEMENT",
     "IFCRELNESTS",
+    "IFCPRESENTATIONLAYERASSIGNMENT",
+    "IFCPRESENTATIONLAYERWITHSTYLE",
 ];
 
 pub(crate) struct Index {
@@ -217,9 +227,13 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
     let mut by_type: HashMap<&'static str, Vec<u32>> = HashMap::new();
     let mut placed = Vec::new();
     let mut placed_types: HashMap<&str, bool> = HashMap::new();
+    let mut shapes: Vec<(u32, usize, usize)> = Vec::new();
     let mut scanner = EntityScanner::new(bytes);
     while let Some((id, kw, start, end)) = scanner.next_entity() {
         if bulk.contains(kw) {
+            if SHAPES.contains(&kw) {
+                shapes.push((id, start, end));
+            }
             continue;
         }
         spans.insert(id, (start, end));
@@ -238,6 +252,9 @@ fn build_index(bytes: &[u8]) -> Result<Index, String> {
     }
     placed.sort_unstable();
     placed.dedup();
+    if LAYERS.iter().any(|t| by_type.contains_key(t)) {
+        spans.extend(shapes.into_iter().map(|(id, start, end)| (id, (start, end))));
+    }
     let spans = Arc::new(spans);
     let mut d = EntityDecoder::with_arc_index(bytes, spans.clone());
     let length_scale = d.length_unit_scale();

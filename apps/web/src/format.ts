@@ -30,6 +30,11 @@ export function valueText(v: Value, L: Labels, unit?: string): string {
   return String(v);
 }
 
+/** A measured length, to the millimetre. */
+export function lengthText(metres: number, L: Labels): string {
+  return `${nf(L.locale, 3, 3).format(metres)}\u00a0m`;
+}
+
 /** A storey's elevation as on drawings: +3,00 m, ±0,00 m, −2,50 m. */
 export function elevationText(v: number, L: Labels): string {
   const cm = Math.round(v * 100) / 100;

@@ -18,10 +18,13 @@ const NATIVE = [
   "omv-sample",
   "omv-index-features",
   "omv-index-ifc2x3",
+  "omv-layers",
   "omv-synthetic",
   "omv-units",
   "omv-units-feet",
   "omv-unplaced",
+  "omv-copies-a",
+  "omv-copies-b",
 ];
 
 let s: Synthetic;

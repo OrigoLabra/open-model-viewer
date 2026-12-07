@@ -40,6 +40,7 @@ function fakeViewer() {
     onVisibility: () => {},
     onPick: () => {},
     section: { clear: () => {} },
+    measure: {},
     setTool: () => {},
   };
   return { v: v as unknown as Viewer, slots };

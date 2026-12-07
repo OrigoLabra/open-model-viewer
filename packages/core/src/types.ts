@@ -45,6 +45,19 @@ export interface PropSet {
   /** A set of an object further away than the element's own systems and groups: the relations from those to it
    *  (["group"]: a system or group its system or group is in). Never one of the element's own sets. */
   via?: Via[];
+  /** The systems or groups a System or Group set is of: indexes into ModelIndexData.groups. */
+  groups?: number[];
+}
+
+/** A system or group of the model. */
+export interface GroupData {
+  name: string;
+  /** Its long name, else its description. */
+  code: string;
+  /** Its predefined type, else its own (ObjectType); "" where the model does not define one. */
+  type: string;
+  /** The systems and groups it is in in turn: indexes into ModelIndexData.groups. A malformed model can have a loop. */
+  in: number[];
 }
 
 /** A node of the spatial tree (project → site → building → storey → elements). */
@@ -78,6 +91,8 @@ export interface ElementData {
   systems: string[];
   /** The types of those systems (FI_Järjestelmä "Järjestelmätyyppi", PredefinedType …). */
   systemTypes: string[];
+  /** The names of the presentation layers it is on, each once, in order; left out when there are none. */
+  layers?: string[];
 }
 
 /**
@@ -97,4 +112,18 @@ export interface ModelIndexData {
   /** The elements' hosts as references only: [element, relation, host], by element, relation and host. What a host
    *  says is looked up when needed (ModelIndex.inherited), not copied to the element. */
   hosts?: [number, Via, number][];
+  /** What the file's header says; an index cached before it was read has none. */
+  header?: FileHeader;
+  /** The systems and groups elements are in, and those these are in, each once (PropSet.groups). */
+  groups?: GroupData[];
+}
+
+/** Who made the file, with what and when, as the IFC file's header states it ("" where it states nothing). */
+export interface FileHeader {
+  author: string;
+  organization: string;
+  /** The application that wrote the file (originating_system). */
+  application: string;
+  /** time_stamp: ISO 8601 when well formed. */
+  time: string;
 }

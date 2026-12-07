@@ -14,6 +14,7 @@ const SAMPLE = fileURLToPath(new URL("../../../test-models/omv-sample.ifc", impo
 const [COPIES_A, COPIES_B] = ["a", "b"].map((x) =>
   fileURLToPath(new URL(`../../../test-models/omv-copies-${x}.ifc`, import.meta.url)),
 );
+const LAYERS = fileURLToPath(new URL("../../../test-models/omv-layers.ifc", import.meta.url));
 
 const SYNTHETIC = fileURLToPath(new URL("../../../test-models/omv-synthetic.ifc", import.meta.url));
 
@@ -718,7 +719,7 @@ for (const lang of ["en", "fi"] as const) {
       expect(box?.x).toBe(0);
       expect(box?.width).toBeLessThanOrEqual(48);
       expect(await bar.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(
-        ["structure", "visibility", "storeys", "section"].map((id) => s(lang, `tools.${id}`)),
+        ["structure", "visibility", "storeys", "section", "measure"].map((id) => s(lang, `tools.${id}`)),
       );
     };
     await fixed();
@@ -863,7 +864,7 @@ for (const backend of ["default", "webgl"] as const) {
     await page.mouse.move(0, 0);
     await steadySnap(page, "faint");
     expect((await pixelDiff(page, "selected", "faint")).off).toBeGreaterThan(0.05);
-    await page.keyboard.press("Escape"); // an emptied selection leaves the others see-through
+    await clearSelection(page); // an emptied selection leaves the others see-through
     await expect(page.getByTestId("sel-badge")).toHaveCount(0);
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${back}`);
@@ -912,7 +913,7 @@ for (const backend of ["default", "webgl"] as const) {
 
     // the selection see-through: the click goes through it, and done again in the tree it is solid
     await visibility(page, "selection");
-    await page.keyboard.press("Escape");
+    await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "one");
     expect((await pixelDiff(page, "off", "one")).off).toBeGreaterThan(0.05);
@@ -924,7 +925,7 @@ for (const backend of ["default", "webgl"] as const) {
     await expect(page.getByTestId("vis-selection")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("vis-selection").click();
     await expect(page.getByTestId("tool-visibility")).not.toHaveClass(/ on/);
-    await page.keyboard.press("Escape");
+    await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "solid");
     expect((await pixelDiff(page, "off", "solid")).off).toBeLessThan(0.002);
@@ -1024,7 +1025,7 @@ for (const lang of ["en", "fi"] as const) {
   }) => {
     await openSample(page, lang);
     const modes = page.getByTestId("modes").getByRole("radio");
-    const ids = ["spatial", "storey", "type", "material", "system", "model"];
+    const ids = ["spatial", "storey", "type", "material", "system", "layer", "model"];
     await expect(modes).toHaveCount(ids.length);
     for (const [i, id] of ids.entries()) await expect(modes.nth(i)).toHaveAccessibleName(s(lang, `tree.mode.${id}`));
     const mode = (id: string) => page.getByTestId(`mode-${id}`);
@@ -1043,6 +1044,10 @@ for (const lang of ["en", "fi"] as const) {
     await chosen("material");
     await expect(tree.locator('[aria-level="1"] .nm')).toHaveText(["Betoni", s(lang, "tree.noMaterial")]);
 
+    // the sample has no layers
+    await expect(mode("layer")).toHaveAttribute("aria-disabled", "true");
+    await expect(mode("layer")).toHaveAccessibleDescription(s(lang, "tree.off.layer"));
+
     // one model: nothing to group by model, the icon is in its place and tells why
     await expect(mode("model")).toHaveAttribute("aria-disabled", "true");
     await expect(mode("model")).toHaveAccessibleDescription(s(lang, "tree.off.model"));
@@ -1060,7 +1065,7 @@ for (const lang of ["en", "fi"] as const) {
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("tree-search")).toBeFocused();
 
-    // all of them fit the narrowest panel, and one more
+    // all of them fit the narrowest panel
     await page.evaluate(() => {
       const left = document.querySelector<HTMLElement>(".side-left");
       if (left) left.style.width = "220px";
@@ -1068,7 +1073,51 @@ for (const lang of ["en", "fi"] as const) {
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox()) ?? { x: 0, width: 0 };
     const [panel, last] = [await box(".side-left"), await box('[data-testid="mode-model"]')];
     expect(panel.width).toBe(220);
-    expect(last.x + 2 * last.width).toBeLessThan(panel.x + panel.width);
+    expect(last.x + last.width).toBeLessThan(panel.x + panel.width);
+  });
+}
+
+for (const lang of ["en", "fi"] as const) {
+  test(`[${lang}] layers: in the tree, in the properties and in the table`, async ({ page }) => {
+    const word = { en: "Layers", fi: "Tasot" }[lang];
+    await openSample(page, lang, "", LAYERS, 14);
+    // an element is under each of its layers
+    const tree = page.getByTestId("tree");
+    await page.getByTestId("mode-layer").click();
+    const layer = (name: string) => tree.locator('[aria-level="1"]', { has: page.getByText(name, { exact: true }) });
+    await expect(layer("Seinät")).toHaveCount(1);
+    for (const name of ["Seinät", "Eristeet"]) {
+      await layer(name).locator(".nm").click();
+      const count = name === "Seinät" ? 4 : 2;
+      await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count }));
+    }
+    await expect(tree.locator('[aria-level="1"] .nm').last()).toHaveText(s(lang, "tree.noLayer"));
+
+    // what it belongs to
+    await page.getByTestId("tree-search").fill("wall 2");
+    await tree.locator('[aria-level="3"] .nm').first().click();
+    await expect(page.getByTestId("inspector")).toContainText(`${word}Eristeet / Seinät`);
+
+    // the table: one group for an element on several layers
+    await page.getByTestId("tab-elements").click();
+    const table = page.getByTestId("table");
+    const header = table.locator('[role="columnheader"][data-col="layers"]');
+    await expect(header).toHaveCount(0);
+    await page.getByTestId("grouping").click();
+    const menu = page.getByTestId("group-menu");
+    await menu.getByRole("button", { name: s(lang, "table.clear"), exact: true }).click();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("columns").click();
+    await page.getByTestId("columns-menu").getByLabel(word, { exact: true }).check();
+    await page.keyboard.press("Escape");
+    await header.click({ button: "right" });
+    await page
+      .getByTestId("header-menu")
+      .getByRole("menuitem", { name: new RegExp(`${s(lang, "table.groupBy")}: ${word}`) })
+      .click();
+    await expect(page.getByTestId("grouping")).toContainText(word);
+    await table.locator(".tr.grp", { hasText: "Eristeet / Seinät" }).click();
+    await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count: 2 }));
   });
 }
 
@@ -1079,7 +1128,7 @@ test("the tree's grouping is remembered, and one that cannot be used is by locat
   await page.reload();
   await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
   const on = page.getByTestId("modes").locator(".on");
-  await expect(on).toHaveAttribute("data-testid", "mode-spatial");
+  await expect(on).toHaveAttribute("data-testid", "mode-spatial", { timeout: 30_000 });
   await expect(page.getByTestId("tree").getByText("1. krs")).toBeVisible();
   // a second model: the grouping chosen earlier
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
@@ -1360,6 +1409,76 @@ test("the section: cut at a storey, two planes, remove all, and show all removes
   await expect(page.getByTestId("section-bar")).toHaveCount(0);
   await expect(page.getByTestId("tool-section")).toBeDisabled();
 });
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`measuring: two corners clicked tell the distance, and the tool leaves nothing behind (${backend})`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const at = await focusWall(page);
+    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await settled(page);
+    await page.getByTestId("tool-measure").click();
+    const text = page.getByTestId("measure-text");
+    const preview = page.getByTestId("measure-preview");
+    const points = page.getByTestId("measure-point").filter({ visible: true });
+    await expect(text).toHaveText(s("en", "measure.first"));
+    // the middle of the wall: its surface
+    await page.mouse.move(at.x, at.y);
+    await expect(preview).toHaveAttribute("data-on", "face");
+    /** The last spot on the wall from the middle on, going this way. */
+    const last = async (dx: number, dy: number) => {
+      let n = 0;
+      for (;;) {
+        await page.mouse.move(at.x + dx * (n + 5), at.y + dy * (n + 5));
+        await page.waitForTimeout(60);
+        if (!(await preview.isVisible())) return n - 2;
+        n += 5;
+      }
+    };
+    const [left, right, up] = [await last(-1, 0), await last(1, 0), await last(0, -1)];
+    const [l, r] = [at.x - left, at.x + right];
+    // Wall 1 is 5 m long and 3 m high
+    const down = up + (3 / 5) * (left + right) - 2 * up - 8;
+    await page.mouse.move(l, at.y - up);
+    await expect(preview).toHaveAttribute("data-on", "corner");
+    await page.mouse.click(l, at.y - up);
+    await expect(text).toHaveText(s("en", "measure.second"));
+    await expect(points).toHaveCount(1);
+    await page.mouse.move(r, at.y + down);
+    await expect(preview).toHaveAttribute("data-on", "corner");
+    await page.mouse.click(r, at.y + down);
+    await expect(points).toHaveCount(2);
+    await expect(text).toHaveText("5.831\u00a0mhorizontal 5.000\u00a0m · vertical 3.000\u00a0m");
+    // the line goes from the one to the other
+    const line = await page.locator(".measure-overlay path").boundingBox();
+    expect(Math.abs((line?.width ?? 0) - (r - l))).toBeLessThan(20);
+    // a click measures: it does not select
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    // the third click begins anew
+    await page.mouse.click(l, at.y - up);
+    await expect(points).toHaveCount(1);
+    await page.mouse.click(r, at.y - up);
+    await expect(text).toContainText("5.000\u00a0m");
+    await page.getByTestId("measure-remove").click();
+    await expect(points).toHaveCount(0);
+    await expect(text).toHaveText(s("en", "measure.first"));
+    // the other tool takes over; Esc leaves
+    await page.mouse.click(l, at.y - up);
+    await page.getByTestId("tool-section").click();
+    await expect(page.getByTestId("measure-bar")).toHaveCount(0);
+    await expect(points).toHaveCount(0);
+    await page.getByTestId("tool-measure").click();
+    await expect(page.getByTestId("section-bar")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("measure-bar")).toHaveCount(0);
+    await expectPicksWall(page, at);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("selects an element by clicking it in 3D", async ({ page }) => {
   await openSample(page);

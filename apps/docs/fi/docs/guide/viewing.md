@@ -50,25 +50,36 @@ Rakennepuussa ja taulukoissa valitaan useita rivejä kuten tiedostoluettelossa:
 
 Ryhmän rivi tarkoittaa kaikkia sen osia. Jos väli päättyy avatun ryhmän keskelle, vain välin rivit valitaan.
 
+Osan klikkaus 3D-näkymässä tai rakennepuussa avaa oikealle ominaisuuspaneelin, jos ikkunassa on sille tilaa. Esc poistaa
+valinnan ja sulkee paneelin; jos jokin työkalu on päällä, ensimmäinen Esc lopettaa sen. Kun paneeli avautuu, malli pysyy
+ruudulla paikallaan tai siirtyy vain sen verran, että klikkaamasi kohta jää näkyviin.
+
+Myös oikean reunan kuvake ja näppäin `]` avaavat ja sulkevat paneelin. Jos suljet sen niillä osan ollessa valittuna,
+klikkaukset eivät enää avaa sitä, ennen kuin avaat sen itse.
+
 Ominaisuuspaneeli näyttää osan
-attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Luvut näytetään
+attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, tasot, ominaisuusjoukot ja määrät. Luvut näytetään
 SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data-correctness.md#miten-luvut-lasketaan).
+
+Kun mitään ei ole valittuna, paneeli näyttää, kuka kunkin avoimen mallin tiedoston on tehnyt, millä ohjelmalla ja
+milloin, sekä sen IFC-version, niin kuin ne tiedostossa lukevat. Se, minkä tiedosto jättää tyhjäksi, jätetään pois.
 
 ### Osan tiedot näkymittäin
 
 Kun valittuna on yksi osa, paneeli näyttää sen tiedot kolmessa näkymässä:
 
 - **Tiedot**: mikä osa on (nimi, luokka, tyyppi, GlobalId ja muut attribuutit), missä se on (mallitiedosto, tontti,
-  rakennus, kerros, tila) ja mihin se kuuluu (materiaali, luokitus, järjestelmä). Se, mitä mallissa ei kerrota, jää pois.
+  rakennus, kerros, tila) ja mihin se kuuluu (materiaali, luokitus, järjestelmä, tasot). Se, mitä mallissa ei
+  kerrota, jää pois.
 - **Määrät**: osan määräjoukot.
 - **Ominaisuudet**: osan ominaisuusjoukot.
 
 Osan tyypin, järjestelmän ja ylemmän ryhmän joukoissa on merkintä, kenen ne ovat; isäntien joukot ovat osan omien
 alla. Näkymä säilyy, kun valitset toisen osan. Näkymä, johon osalla ei ole mitään, on himmeä.
 
-**Etsi** hakee kaikista näkymistä yhtä aikaa, myös isäntien joukoista, ja näyttää joukot ja ominaisuudet, joiden nimessä
+**Haku** etsii kaikista näkymistä yhtä aikaa, myös isäntien joukoista, ja näyttää joukot ja ominaisuudet, joiden nimessä
 tai arvossa on kirjoittamasi teksti. Arvoja etsitään sellaisina kuin ne näkyvät (`0,24`, englanniksi `0.24`). Teksti
-säilyy, kun valitset toisen osan; Esc tai näkymän valinta tyhjentää sen.
+säilyy, kun valitset toisen osan; Esc, rasti tai näkymän valinta tyhjentää sen.
 
 Klikkaa joukon nimeä avataksesi tai sulkeaksesi sen. Se pysyy niin myös seuraavassa osassa, jolla on samanniminen joukko.
 Haun vieressä oleva painike sulkee tai avaa näkymän kaikki joukot, myös myöhemmin valittavien osien: sulje
@@ -81,7 +92,7 @@ Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa C
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
-näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko ja **Leikkaus**-työkalu. Kun viet osoittimen kuvakkeen
+näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko sekä **Leikkaus**- ja **Mittaus**-työkalut. Kun viet osoittimen kuvakkeen
 päälle, näet, mitä se tekee.
 
 Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
@@ -92,6 +103,7 @@ malleissa ei ole ryhmittelyyn mitään, kuvake on himmeä ja kertoo syyn.
 - **Luokittain ja tyypeittäin**: yksi silmä näyttää tai piilottaa koko luokan, esimerkiksi kaikki ovet, ja myös tilat.
 - **Materiaaleittain**: osa, jolla on useita materiaaleja, on jokaisen alla; ilman materiaalia olevat ovat viimeisenä.
 - **Järjestelmätyypeittäin**: usean järjestelmän osa on jokaisen alla; ilman järjestelmää olevat ovat viimeisenä.
+- **Tasoittain**: mallin tasot; usealla tasolla oleva osa on jokaisen alla; ilman tasoa olevat ovat viimeisenä.
 - **Malleittain**: jokainen avoin tiedosto on oma rivinsä, joten yksi silmä näyttää tai piilottaa koko mallin.
 
 Sijainnin mukaan ja kerroksittain kerroksen korkeusasema näkyy nimen perässä. Jos samannimisten kerrosten korkeusasemat
@@ -105,8 +117,8 @@ Kirjoita puun yläpuolella olevaan kenttään: puuhun jäävät vain rivit, joid
 niiden yläpuoliset rivit. Haku toimii kaikissa ryhmittelyissä. Esc kentässä tai kentän rasti palauttaa koko puun.
 
 Haun aikana rivi tarkoittaa sitä, mitä sen alla näkyy: klikkaus kerrokseen valitsee vain kerroksen löydetyt osat, ja
-kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali tai järjestelmä tulee mukaan kokonaan. Jos
-yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
+kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali, järjestelmä tai taso tulee mukaan
+kokonaan. Jos yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
 
 ### Näkyvyys-valikko
 
@@ -155,6 +167,21 @@ Umpinaisten osien leikkauspinta on täytetty. Suuressa mallissa täyttö tulee n
 Läpinäkyviä osia ja avoimia pintoja, kuten maanpintaa, ei täytetä.
 
 Leikkaus muuttaa vain sitä, mitä näet: taulukot, niiden summat ja näkyvien osien määrä pysyvät samoina.
+
+## Mittaus
+
+Viivainkuvake mittaa kahden pisteen etäisyyden. Klikkaa ensimmäistä pistettä ja sitten toista: 3D-näkymän alareunan palkki
+näyttää suoran etäisyyden sekä vaaka- ja pystyetäisyyden metreinä millimetrin tarkkuudella.
+
+Ennen klikkausta merkki kertoo, mihin piste tarttuu: **neliö** kulmaan, **rengas** reunaan ja **pieni piste** pintaan. Vie
+osoitin lähelle kulmaa tai reunaa, niin piste tarttuu siihen. Piilotettuja, läpinäkyviä ja pois leikattuja osia ei mitata,
+mutta leikkauspinnan reunoihin voi tarttua.
+
+Seuraava klikkaus aloittaa uuden mitan. **Poista** poistaa pisteet. Esc, palkin × tai kuvake lopettaa työkalun, ja mitta
+häviää.
+
+Työpöytäsovelluksen oma moottori tallentaa suurten mallien muodot noin millimetrin tarkkuudella, joten niissä mitta voi
+heittää millimetrin.
 
 ## Seuraavaksi
 

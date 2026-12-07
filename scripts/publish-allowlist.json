@@ -14,6 +14,10 @@
       "reason": "Hand-written for this project, MPL-2.0 (test-models/README.md)"
     },
     {
+      "path": "test-models/omv-layers.ifc",
+      "reason": "Hand-written for this project, MPL-2.0 (test-models/README.md)"
+    },
+    {
       "path": "test-models/omv-units.ifc",
       "reason": "Hand-written for this project, MPL-2.0 (test-models/README.md)"
     },

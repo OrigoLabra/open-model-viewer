@@ -33,6 +33,8 @@ const MODELS = [
   "omv-units",
   "omv-units-feet",
   "omv-unplaced",
+  "omv-copies-a",
+  "omv-copies-b",
 ];
 const stepOf = (name: string) => readFileSync(new URL(`${name}.ifc`, dir), "latin1");
 const web = async (step: string) => new ModelIndex(await readIndex(new Uint8Array(Buffer.from(step, "latin1"))));

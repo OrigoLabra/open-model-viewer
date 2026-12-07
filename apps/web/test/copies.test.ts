@@ -43,6 +43,7 @@ function fakeViewer() {
     ready: Promise.resolve(),
     ofHiddenClasses: new Set<number>(),
     section: { clear: () => {} },
+    measure: {},
     setTool: () => {},
     addTile: (slot: number) => {
       for (const [id, box] of opening.at) at.set(slot * ID_STRIDE + id, box);

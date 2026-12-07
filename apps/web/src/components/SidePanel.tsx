@@ -1,58 +1,33 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// A side panel: its width by dragging its inner edge. The right one folds to a strip with ] or its button, the left one
-// away with [ or its icon in the icon bar.
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import type { ReactNode } from "react";
+// A side panel: its width by dragging its inner edge. It opens and closes with its icon in the icon bar of its side or
+// with [ and ], and closes with a double click on that edge. The right one also opens with a click on an element
+// (session.ts) and closes with Esc.
+import { type ReactNode, useRef } from "react";
 import { useT } from "../i18n/index.ts";
-import { setUi, useUi } from "../store.ts";
+import { PANEL_W, setUi, togglePanel, useUi } from "../store.ts";
 import { dragResize } from "./drag.ts";
 
-const MIN = 220;
-const MAX = 640;
+const SIDES = {
+  left: { width: "leftW", title: "tree.title", grow: 1 },
+  right: { width: "rightW", title: "inspector.title", grow: -1 },
+} as const;
 
 export function SidePanel({ side, children }: { side: "left" | "right"; children: ReactNode }) {
   const { t } = useT();
+  const { width, title, grow } = SIDES[side];
   const open = useUi((s) => s[side]);
-  const w = useUi((s) => (side === "left" ? s.leftW : s.rightW));
-  const label = side === "left" ? t("tree.title") : t("inspector.title");
-  const hint = t("panels.right");
-  const toggle = () => setUi({ [side]: !open });
-  if (!open) {
-    if (side === "left") return null;
-    return (
-      <aside className="side side-right folded">
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon btn-sm"
-          aria-label={`${t("common.expand")}: ${hint}`}
-          title={hint}
-          onClick={toggle}
-        >
-          <PanelRightOpen size={16} />
-        </button>
-        <span className="side-label">{label}</span>
-      </aside>
+  const w = useUi((s) => s[width]);
+  const aside = useRef<HTMLElement>(null);
+  if (!open) return null;
+  const onDown = (e: React.PointerEvent) => {
+    const from = aside.current?.offsetWidth ?? w; // in a narrow window less than the width set
+    dragResize(e, "x", from, (d) =>
+      setUi({ [width]: Math.round(Math.max(PANEL_W.min, Math.min(PANEL_W.max, from + grow * d))) }),
     );
-  }
-  const onDown = (e: React.PointerEvent) =>
-    dragResize(e, "x", w, (d) => {
-      const next = Math.round(Math.max(MIN, Math.min(MAX, w + (side === "left" ? d : -d))));
-      setUi(side === "left" ? { leftW: next } : { rightW: next });
-    });
+  };
   return (
-    <aside className={`side side-${side}`} style={{ width: w }} aria-label={label}>
-      {side === "right" && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon btn-sm side-fold"
-          aria-label={`${t("common.collapse")}: ${hint}`}
-          title={hint}
-          onClick={toggle}
-        >
-          <PanelRightClose size={16} />
-        </button>
-      )}
+    <aside className={`side side-${side}`} style={{ width: w }} aria-label={t(title)} ref={aside}>
       {children}
       <div
         className={`splitter splitter-x splitter-${side}`}
@@ -61,7 +36,7 @@ export function SidePanel({ side, children }: { side: "left" | "right"; children
         aria-label={t("common.resize")}
         title={t("common.resize")}
         onPointerDown={onDown}
-        onDoubleClick={toggle}
+        onDoubleClick={() => togglePanel(side)}
       />
     </aside>
   );

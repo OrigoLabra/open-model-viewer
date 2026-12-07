@@ -29,6 +29,21 @@ describe("readIndex", () => {
     expect(storey.children.map((c) => c.id).sort((a, b) => a - b)).toEqual([100, 200, 300, 400]);
   });
 
+  it("reads the file's header, its escapes decoded, in every IFC version", async () => {
+    const header = async (ifc: string) => (await readIndex(new TextEncoder().encode(ifc))).header;
+    const file = readFileSync(new URL("../../../test-models/omv-index-features.ifc", import.meta.url), "utf8");
+    for (const schema of ["IFC2X3", "IFC4", "IFC4X3_ADD2"])
+      expect(await header(file.replace("FILE_SCHEMA(('IFC4'))", `FILE_SCHEMA(('${schema}'))`))).toEqual({
+        author: "Äijä O'Brien, Toinen; Tekijä",
+        organization: "OY Kömi (Testi, Oy)",
+        application: "Mallintaja 1.0",
+        time: "2026-12-04T00:00:00",
+      });
+    const none = { author: "", organization: "", application: "", time: "" };
+    expect(await header(file.replace(/FILE_NAME.*/, "FILE_NAME($,$,$,$,$,$,$);"))).toEqual(none);
+    expect(await header(file.replace(/FILE_NAME.*\n/, ""))).toEqual(none);
+  });
+
   it("indexes elements by class with their storey", () => {
     expect(m.ofClass("IfcWall")).toEqual([100, 400]);
     expect(m.cls(300)).toBe("IfcPipeSegment");

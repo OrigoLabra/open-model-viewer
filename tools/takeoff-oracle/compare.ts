@@ -64,6 +64,8 @@ export interface OracleCase {
 
 export interface OracleTable {
   ids: string[];
+  /** The layers each is on, one by one. */
+  layers: string[][];
   cols: Record<string, (string | number | null)[]>;
   props: [
     OracleCol,
@@ -192,6 +194,13 @@ export function compare(
           const r = rowOf.get(want.ids[i]);
           if (r) figure(`${want.ids[i]} ${k}`, r[k] === "" ? null : r[k], v);
         });
+    });
+    testCase("layers", () => {
+      where = at;
+      want.ids.forEach((x, i) => {
+        const r = rowOf.get(x);
+        if (r) same(`${x} layers`, show(m.get(r.id)?.layers ?? []), show(want.layers[i]));
+      });
     });
     testCase("property columns", () => {
       where = at;

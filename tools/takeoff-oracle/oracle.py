@@ -701,6 +701,27 @@ class Model:
             return pre
         return g.ObjectType or re.sub(r"\s*\([^)]*\)\s*$", "", self.name(g)) or f"#{g.id()}"
 
+    # ------------------------------------------------------------ layers (§6)
+
+    def layers(self, o):
+        """The names of the layers an element is on: what each thing it is drawn with says it is assigned to."""
+        shape = getattr(o, "Representation", None)
+        names, seen, todo = set(), set(), list(shape.Representations or ()) if shape else []
+        while todo:
+            x = todo.pop()
+            if x is None or x.id() in seen:
+                continue
+            seen.add(x.id())
+            # of an item it is LayerAssignments in IFC2X3, LayerAssignment in IFC4
+            for a in getattr(x, "LayerAssignments", None) or getattr(x, "LayerAssignment", None) or ():
+                if a.Name:
+                    names.add(a.Name)
+            if x.is_a("IfcRepresentation"):
+                todo.extend(x.Items or ())
+            elif x.is_a("IfcMappedItem"):
+                todo.append(x.MappingSource.MappedRepresentation)
+        return sorted(names, key=lambda n: n.encode("utf-16-be"))
+
     def row(self, o, table, classes):
         base = lambda n: n.endswith("BaseQuantities")  # noqa: E731
         if table == "rooms":
@@ -732,6 +753,7 @@ class Model:
             "type": self.text_property(o, ["WallType"]) or getattr(o, "ObjectType", None) or (self.name(t) if t else ""),
             "systemType": " / ".join(distinct(self.system_type(g) for g in systems)),
             "system": " / ".join(distinct(self.name(g) or f"#{g.id()}" for g in systems)),
+            "layers": " / ".join(self.layers(o)),
             "name": o.Name or "",
             "ifc": cls,
             "count": Decimal(1),
@@ -780,7 +802,7 @@ class Model:
         return out
 
     def table(self, table, classes):
-        """[(identity, own columns, {(scope, set, property): [(value, unit, kind, source), ..]})]"""
+        """[(identity, own columns, {(scope, set, property): [(value, unit, kind, source), ..]}, layers)]"""
         out = []
         for o in self.elements if table == "elements" else self.rooms:
             props = defaultdict(list)
@@ -789,7 +811,7 @@ class Model:
                     if p:
                         props[(scope, name, p)].append((v, u, kind, source))
             row = self.row(o, table, classes)
-            out.append((f"{self.label}/{o.GlobalId}/{o.id()}", row, props))
+            out.append((f"{self.label}/{o.GlobalId}/{o.id()}", row, props, self.layers(o)))
         return out
 
 
@@ -797,19 +819,20 @@ class Model:
 
 COLS = {
     "elements": [("cls", None), ("storey", None), ("type", None), ("systemType", None), ("system", None),
-                 ("name", None), ("ifc", None), ("count", 0), ("length", 1), ("area", 1), ("volume", 2)],
+                 ("layers", None), ("name", None), ("ifc", None), ("count", 0), ("length", 1), ("area", 1), ("volume", 2)],
     "rooms": [("storey", None), ("name", None), ("longName", None), ("finish", None), ("count", 0), ("floor", 1),
               ("walls", 1), ("perimeter", 1), ("height", 2), ("note", None)],
 }  # fmt: skip
-GROUPABLE = {"elements": ["cls", "storey", "type", "systemType", "system", "name", "ifc"],
+GROUPABLE = {"elements": ["cls", "storey", "type", "systemType", "system", "layers", "name", "ifc"],
              "rooms": ["storey", "name", "longName", "finish"]}  # fmt: skip
 NOSUM = {"height"}
-MERGE = ["cls", "ifc", "storey", "type", "systemType", "system"]
+MERGE = ["cls", "ifc", "storey", "type", "systemType", "system", "layers"]
 DEFAULT = {"elements": ["cls", "type"], "rooms": ["storey"]}
-HIDDEN = {"elements": ["ifc", "name"], "rooms": []}
+HIDDEN = {"elements": ["ifc", "name", "layers"], "rooms": []}
 TRIPLES = {
     "elements": [["cls", "storey", "type"], ["storey", "cls", "type"], ["systemType", "system", "cls"],
-                 ["storey", "systemType", "type"], ["system", "storey", "cls"], ["ifc", "type", "name"]],
+                 ["storey", "systemType", "type"], ["system", "storey", "cls"], ["ifc", "type", "name"],
+                 ["layers", "cls", "type"], ["storey", "layers", "cls"]],
     "rooms": [["storey", "longName", "name"], ["longName", "storey", "name"]],
 }  # fmt: skip
 DIGITS = {"m": 3, "m²": 2, "m³": 3, "pcs": 0}
@@ -890,6 +913,7 @@ class Table:
         self.table = table
         data = [r for i, m in enumerate(models) for r in m.tables[table] if (i, row_id(r)) not in copies]
         self.ids = [d[0] for d in data]
+        self.layers = [d[3] for d in data]
         self.hash = [int.from_bytes(hashlib.sha256(i.encode()).digest()[:16], "big") for i in self.ids]
         self.col = {}
         for k, _ in COLS[table]:
@@ -902,7 +926,7 @@ class Table:
         self.text_order = [k for k, _ in COLS[table] if k in self.col]
         self.props = {}
         order = {}
-        for _, _, props in data:
+        for _, _, props, _ in data:
             for k in props:
                 order.setdefault(k, len(order))
         for k in order:
@@ -1153,6 +1177,7 @@ def main():
             # JSON keys: a property column is [scope, set, property]
             result[t] = {
                 "ids": tab.ids,
+                "layers": tab.layers,
                 "cols": {k: [float(v) if isinstance(v, Decimal) else v for v in c] for k, c in tab.col.items()},
                 "props": [
                     [k, {x: p[x] for x in ("num", "unit", "count", "canSum", "sum")},
