@@ -3,7 +3,8 @@
 The desktop app can be used by talking to Claude: *open a model*, *show only the walls of the 2nd floor*, *how many
 square metres by type*, *export it to Excel*. You see everything happen in the app's window.
 
-You need the **desktop app, version 0.2 or later**, and Claude on the same computer. The web app does not have this.
+You need the **[desktop app](./desktop), version 0.2 or later**, and Claude on the same computer. Open the app once
+yourself before you connect it: your system asks about a new app the first time. The web app does not have this.
 
 ## Connect it
 
@@ -18,8 +19,12 @@ Then ask, for example: *Open a model in Open Model Viewer.*
 
 ### Cowork
 
-In Claude Desktop: **Cowork → Plugins → Add → Add marketplace**, write `OrigoLabra/open-model-viewer`, and install
-**Open Model Viewer**. This needs [Node.js](https://nodejs.org) on the computer.
+Cowork uses the same extension: install it as above. New Cowork tasks run in the cloud and reach your computer through
+Claude Desktop, so keep it open. If Cowork does not find Open Model Viewer, add it as a plugin: **Plugins → Add → Add
+marketplace**, write `OrigoLabra/open-model-viewer` (needs [Node.js](https://nodejs.org)). Or ask in an ordinary chat.
+
+There is no need to connect the model's folder to Cowork: the app opens the model itself. Claude can copy files of a
+connected folder to the cloud.
 
 ### Other assistants
 

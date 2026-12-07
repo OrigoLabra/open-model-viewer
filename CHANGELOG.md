@@ -3,6 +3,32 @@
 Changes to the Open Model Viewer app. Web and desktop are one product and share the version
 ([docs/JULKAISUT.md](docs/JULKAISUT.md)). The library packages keep their own changelogs in `packages/*/CHANGELOG.md`.
 
+## 0.2.0 (2026-12-07)
+
+### Use it by talking to Claude (desktop app)
+
+- Open a model, show parts of it, ask for quantities and properties, and export to Excel by asking Claude. The figures are the app's own: Claude does not calculate them. You connect it yourself, and the app opens no network port.
+
+### Right quantities
+
+- The tables are checked against a second calculation with IfcOpenShell, and the errors it found are fixed. **Quantities may differ from 0.1**: units such as feet are converted, a figure without a unit is not taken as a length or an area, an element's own figure comes before its type's, a system's quantities are not added to its elements', and figures in different units are not added up.
+- Nothing is left out: every building element is in the table and the structure tree, also one the model places in no storey.
+- Nothing is counted twice: the same part in several models, or twice in one, is counted once. A warning button above the table tells what to know about the count.
+- Tables of all elements, the visible ones or the selected ones.
+- Flow, power, pressure, U-value and other figures are in SI units when the model states their unit, and small figures keep their digits (0.0155, not 0.02).
+
+### Tools and panels
+
+- Section: click a surface, or choose a storey, and the model is cut open there, always level or upright. Drag the cut's arrow to move it.
+- Measure: the distance between two points, straight, horizontal and vertical. Points catch corners and edges, and can be dragged.
+- Transparency: make any part see-through from the tree or the selection; a slider sets how faint.
+- Structure tree: search, grouping also by material, layer and model, storey elevations, and a top row for everything at once. The class list under it is gone: group the tree by class and type instead.
+- Properties: three short views (info, quantities, properties) with a search; an element's layers, and its systems with the ones they are in. With nothing selected: who made the model's file, with what and when.
+- The model's layers are also a column of the elements table, to show and to group by.
+- An icon bar at the left edge: Structure, Transparency, Section, Measure. A click on an element opens its properties at the right, and Esc closes them.
+- Mouse and selection as in other programs: drag with the wheel pressed to pan; in the tree and the tables, Ctrl (Cmd) + click adds a row and Shift + click selects a range. The status bar always tells how many elements are selected.
+- Show all also makes everything solid and uncut, but leaves the spaces as they are.
+
 ## 0.1.1 (2026-12-04)
 
 ### Patch Changes

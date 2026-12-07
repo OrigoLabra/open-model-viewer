@@ -17,11 +17,14 @@ hero:
       link: /fi/docs/getting-started
 features:
   - title: Katsele
-    details: Avaa IFC 2x3-, 4- ja 4.3-mallit, selaa rakennepuuta, valitse osia ja lue niiden ominaisuudet. Työpöytäsovellus avaa yli 1 Gt:n mallit.
+    details: Avaa IFC 2x3-, 4- ja 4.3-mallit, valitse osia ja lue niiden ominaisuudet, leikkaa malli auki, mittaa. Työpöytäsovellus avaa yli 1 Gt:n mallit.
     link: /fi/docs/guide/viewing
   - title: Ota tiedot talteen
     details: Tila- ja osataulukot, sarakkeet mistä tahansa ominaisuusjoukosta, ryhmittely ja summat, vienti Exceliin ja CSV:ksi.
     link: /fi/docs/guide/takeoff
+  - title: Kysy Claudelta
+    details: Käytä työpöytäsovellusta puhumalla. Näytä 2. kerroksen seinät, kysy paljonko neliöitä, vie Exceliin.
+    link: /fi/docs/guide/claude
   - title: Yksityinen
     details: Ei palvelinta, ei käyttäjätilejä, ei analytiikkaa. Staattinen sivu, joka ottaa yhteyttä vain itseensä. Avoin lähdekoodi, MPL-2.0.
     link: /fi/docs/guide/privacy

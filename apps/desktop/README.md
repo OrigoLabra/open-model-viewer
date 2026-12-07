@@ -145,6 +145,8 @@ download the next version by hand. To replace the pair: generate a new one, put 
 | Windows | secrets `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`; variables `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERTIFICATE_PROFILE` | Azure Trusted Signing via `trusted-signing-cli`, fewer SmartScreen warnings |
 
 The workflow exports each group only when its secrets exist, so an unset group means unsigned, not a failed build.
+On macOS that is an ad-hoc signature (`bundle.macOS.signingIdentity`: `-`; `APPLE_SIGNING_IDENTITY` overrides it):
+without any, the app's signature is broken and a downloaded app can show as damaged.
 
 ## Installing unsigned builds
 

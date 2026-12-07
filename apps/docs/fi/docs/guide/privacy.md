@@ -14,15 +14,16 @@ tiedostosi, ei käyttäjätiliä, ei analytiikkaa, ei evästeitä eikä kolmansi
 
 | Missä | Mitä | Miksi | Miten poistat |
 |---|---|---|---|
-| Sivuston selaintallennustila (local storage) | Kieli- ja asetteluvalinnat, taulukon sarakkeet, ryhmittely ja arvo/summa-valinnat | Muistetaan seuraavalla kerralla | Tyhjennä sivuston tiedot selaimen asetuksista |
+| Sivuston selaintallennustila (local storage) | Asetukset: kieli, teema ja rajat, paneelien koot ja valinnat (myös avatut ja suljetut ominaisuusjoukot), taulukon sarakkeet, ryhmittely ja arvo/summa-valinnat | Muistetaan seuraavalla kerralla | Tyhjennä sivuston tiedot selaimen asetuksista |
 
-Taulukko päivitetään aina, kun sovellus alkaa tallentaa jotain uutta. Työpöytäsovellus pitää välimuistinsa
-käyttöjärjestelmän sovellusvälimuistikansiossa.
+Taulukko päivitetään aina, kun sovellus alkaa tallentaa jotain uutta. Työpöytäsovellus tallentaa samat
+asetukset ja niiden lisäksi 10 viimeksi avatun mallin polut ja ikkunansa paikan järjestelmän sovelluskansioon sekä suurten
+mallien tiedot välimuistikansioon (**Tiedosto → Tyhjennä geometriavälimuisti** tyhjentää sen).
 
 ## Työpöytäsovellus
 
-Työpöytäsovellus ei ota omia verkkoyhteyksiä, yhtä itse käynnistämääsi poikkeusta lukuun ottamatta: **Help → Check
-for Updates…** lukee uusimman julkaisun `latest.json`in GitHubista ja lataa päivityksen vain, jos vastaat kyllä.
+Työpöytäsovellus ei ota omia verkkoyhteyksiä, yhtä itse käynnistämääsi poikkeusta lukuun ottamatta: **Ohje →
+Tarkista päivitykset…** lukee uusimman julkaisun `latest.json`in GitHubista ja lataa päivityksen vain, jos vastaat kyllä.
 Ei tarkistuksia käynnistyksessä tai taustalla, ei telemetriaa. Windowsissa `-setup.exe`-asennusohjelma voi ladata
 Microsoftin WebView2 Runtimen, sekin vain kyllä-vastauksella; `.msi` ei lataa mitään.
 

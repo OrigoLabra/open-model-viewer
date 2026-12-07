@@ -3,7 +3,8 @@
 Työpöytäsovellusta voi käyttää puhumalla Claudelle: *avaa malli*, *näytä vain 2. kerroksen seinät*, *paljonko neliöitä
 tyypeittäin*, *vie Exceliin*. Näet kaiken tapahtuvan sovelluksen ikkunassa.
 
-Tarvitset **työpöytäsovelluksen version 0.2 tai uudemman** ja Clauden samalle koneelle. Web-sovelluksessa tätä ei ole.
+Tarvitset **[työpöytäsovelluksen](./desktop) version 0.2 tai uudemman** ja Clauden samalle koneelle. Avaa sovellus kerran
+itse ennen yhdistämistä: järjestelmä kysyy uudesta sovelluksesta ensimmäisellä kerralla. Web-sovelluksessa tätä ei ole.
 
 ## Yhdistä
 
@@ -17,8 +18,13 @@ Pyydä sitten vaikka: *Avaa malli Open Model Viewerissä.*
 
 ### Cowork
 
-Claude Desktopissa: **Cowork → Plugins → Add → Add marketplace**, kirjoita `OrigoLabra/open-model-viewer` ja asenna
-**Open Model Viewer**. Koneella pitää olla [Node.js](https://nodejs.org).
+Cowork käyttää samaa laajennusta: asenna se kuten yllä. Uudet Cowork-tehtävät ajetaan pilvessä, ja ne pääsevät koneellesi
+Claude Desktopin kautta, joten pidä se auki. Jos Cowork ei löydä Open Model Vieweriä, lisää se pluginina: **Plugins →
+Add → Add marketplace**, kirjoita `OrigoLabra/open-model-viewer` (vaatii [Node.js](https://nodejs.org):n). Tai kysy
+tavallisessa keskustelussa.
+
+Mallin kansiota ei tarvitse yhdistää Coworkiin: sovellus avaa mallin itse. Yhdistetyn kansion tiedostoja Claude voi
+kopioida pilveen.
 
 ### Muut tekoälyohjelmat
 

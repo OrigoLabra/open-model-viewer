@@ -1,7 +1,8 @@
 <!-- Template for the GitHub Release notes, filled in by `node scripts/app-version.mjs notes X.Y.Z` (release.yml).
      {{VERSION}}, {{CHANGES}} (the version's CHANGELOG.md section), {{WEB_URL}} (repo variable WEB_URL; lines with it
      are dropped when unset), {{#PRERELEASE}}…{{/PRERELEASE}} (kept only for -beta.N / -rc.N).
-     Before publishing the draft, replace the two <…> summaries by hand. -->
+     The two lists at the top, in Finnish and in English, are what is new in one version: write them anew for each
+     release, one line a change, in words any user understands. -->
 {{#PRERELEASE}}
 > [!WARNING]
 > **Beta.** Testiversio, ei vielä tuotantokäyttöön: palaute GitHub Issuesiin. Asenna beta vain, jos haluat testata.
@@ -10,43 +11,68 @@
 {{/PRERELEASE}}
 ## Suomeksi
 
-**Open Model Viewer {{VERSION}}**: <1–3 lausetta tämän version tärkeimmistä muutoksista käyttäjän kannalta.>
+- Käytä ohjelmaa puhumalla Claudelle: avaa malli, kysy määriä, vie Exceliin (työpöytäsovellus).
+- Määrät on tarkistettu toisella ohjelmalla ja virheet korjattu. Luvut voivat poiketa versiosta 0.1.
+- Jokainen rakennusosa on taulukossa, ja useassa mallissa oleva sama osa lasketaan vain kerran.
+- Taulukon voi tehdä kaikista, näkyvistä tai valituista osista.
+- Leikkaa malli auki pinnan tai kerroksen kohdalta.
+- Mittaa kahden pisteen etäisyys.
+- Tee osia läpinäkyviksi ja katso niiden taakse.
+- Hae osia rakennepuusta ja ryhmittele ne myös materiaalin, tason tai mallin mukaan.
+- Hae osan ominaisuuksista: tiedot ovat kolmessa lyhyessä näkymässä.
+- Valitse monta riviä Ctrl- ja Shift-näppäimillä, ja siirrä näkymää hiiren rulla pohjassa.
+
+## In English
+
+- Use the app by talking to Claude: open a model, ask for quantities, export to Excel (desktop app).
+- The quantities are checked with another program and the errors fixed. Figures may differ from 0.1.
+- Every building element is in the table, and the same part in several models is counted only once.
+- Make the table of all elements, the visible ones or the selected ones.
+- Cut the model open at a surface or a storey.
+- Measure the distance between two points.
+- Make parts see-through and look behind them.
+- Search the structure tree, and group it also by material, layer or model.
+- Search an element's properties: they are in three short views.
+- Select many rows with Ctrl and Shift, and pan with the mouse wheel pressed.
+
+## Lataa
 
 - **Selaimessa:** {{WEB_URL}}/app/ (ei asennusta, malli ei lähde laitteeltasi).
-- **Työpöytäsovellus** isoille malleille: valitse alta (kohta *Assets*) koneellesi sopiva tiedosto.
+- **Työpöytäsovellus** isoille malleille ja Claudelle: valitse alta (kohta *Assets*) koneellesi sopiva tiedosto.
 
 | Kone | Lataa tämä | Huom. |
 |---|---|---|
 | **Windows** | `….msi` | Tavallinen asennus. Jos koneella ei ole järjestelmänvalvojan oikeuksia, ota `…-setup.exe`. |
-| **Mac** | `….dmg` | Avaa ja vedä sovellus Ohjelmat-kansioon. |
+| **Mac** | `….dmg` | Avaa ja vedä sovellus Ohjelmat-kansioon. `…_aarch64.dmg` toimii vain Apple-sirulla (M1 ja uudemmat). |
 | **Linux** (Ubuntu, Debian) | `….deb` | Muut Linuxit: `….AppImage`, ei asennusta. |
 
-- **Claudella:** `open-model-viewer.mcpb` yhdistää työpöytäsovelluksen Claudeen, jos haluat. [Ohje]({{WEB_URL}}/fi/docs/guide/claude).
+- **Claude:** asenna ensin työpöytäsovellus, sitten `open-model-viewer.mcpb` Claude Desktopiin. [Ohje]({{WEB_URL}}/fi/docs/guide/claude).
+- **Ensimmäinen avaus:** paketteja ei ole vielä allekirjoitettu, joten Windows tai macOS varoittaa. [Näin avaat sovelluksen silti]({{WEB_URL}}/fi/docs/guide/desktop).
+- **Päivitys:** lataa uusi versio täältä ja asenna se vanhan päälle.
+- `SHA256SUMS.txt` on latauksen tarkistamiseen, sitä ei tarvitse ladata.
 
-Paketteja ei ole vielä allekirjoitettu, joten Windows tai macOS varoittaa ensimmäisellä avauskerralla. [Näin avaat sen silti]({{WEB_URL}}/fi/docs/guide/desktop). `SHA256SUMS.txt` on latauksen tarkistamiseen, sitä ei tarvitse ladata.
-- **Päivitys:** asennetussa sovelluksessa *Help → Check for Updates…* (vain sovelluksen julkaisemilla allekirjoitetuilla versioilla), tai lataa uusi versio täältä ja asenna vanhan päälle. Sovellus ottaa verkkoyhteyden vain, kun valitset Check for Updates.
+Ilmainen ja sellaisenaan, ilman takuuta: tarkista luvut mallista ennen kuin luotat niihin.
 
-## In English
-
-**Open Model Viewer {{VERSION}}**: <1–3 sentences on what matters most to users in this version.>
+## Download
 
 - **In the browser:** {{WEB_URL}}/app/ (nothing to install, the model never leaves your device).
-- **Desktop app** for large models: pick the file for your computer below (under *Assets*).
+- **Desktop app** for large models and Claude: pick the file for your computer below (under *Assets*).
 
 | Computer | Download | Note |
 |---|---|---|
 | **Windows** | `….msi` | The usual installer. Without admin rights, take `…-setup.exe`. |
-| **Mac** | `….dmg` | Open it and drag the app to Applications. |
+| **Mac** | `….dmg` | Open it and drag the app to Applications. `…_aarch64.dmg` is for Apple silicon (M1 and later) only. |
 | **Linux** (Ubuntu, Debian) | `….deb` | Other distributions: `….AppImage`, nothing to install. |
 
-- **With Claude:** `open-model-viewer.mcpb` connects the desktop app to Claude, if you want. [How]({{WEB_URL}}/docs/guide/claude).
+- **Claude:** install the desktop app first, then `open-model-viewer.mcpb` in Claude Desktop. [How]({{WEB_URL}}/docs/guide/claude).
+- **The first launch:** the installers are not signed yet, so Windows or macOS warns. [How to open the app anyway]({{WEB_URL}}/docs/guide/desktop).
+- **Updating:** download the new version here and install it over the old one.
+- `SHA256SUMS.txt` is for verifying downloads; you don't need it.
 
-The installers are not signed yet, so Windows or macOS warns the first time you open the app: [how to open it anyway]({{WEB_URL}}/docs/guide/desktop). `SHA256SUMS.txt` is for verifying downloads; you don't need it.
-- **Updating:** in the installed app, *Help → Check for Updates…*, or download the new version here and install it over the old one. The app connects to the network only when you choose Check for Updates.
+Free and provided as is, without warranty: check the figures against the model before you rely on them.
 
-## Changes / Muutokset
+## All changes
 
 {{CHANGES}}
 
-Full changelog: [CHANGELOG.md](https://github.com/OrigoLabra/open-model-viewer/blob/v{{VERSION}}/CHANGELOG.md) ·
-unsigned installers: [how to open them](https://github.com/OrigoLabra/open-model-viewer/blob/v{{VERSION}}/apps/desktop/README.md)
+Full changelog: [CHANGELOG.md](https://github.com/OrigoLabra/open-model-viewer/blob/v{{VERSION}}/CHANGELOG.md)

@@ -391,6 +391,10 @@ async function quantities(a: Args, shell: Shell): Promise<string> {
   session.clearFilters(d);
   for (const [key, f] of Object.entries(filters)) session.setFilter(d, key, f);
   session.setScope(scope);
+  // the figures of the answer are in the table and its file too, also those whose columns are hidden
+  const told = figures(d).map((c) => c.key);
+  if (session.prefsOf(d).hidden.some((k) => told.includes(k)))
+    session.setPrefs(d, (p) => ({ ...p, hidden: p.hidden.filter((k) => !told.includes(k)) }));
   // a filter the table does not use would make the figures those of something else
   if (session.filterCount(d) !== Object.keys(filters).length) throw new Error("The table could not be filtered so.");
   return report(

@@ -45,6 +45,7 @@ crates.io-julkaisua. Ne ratkaisevat monen kehittäjän ja kymmenien pakettien on
 | `apps/desktop/src-tauri/tauri.conf.json` | `"version": "../package.json"`: Tauri lukee desktopin package.jsonin; asennuspakettien nimet ja työpöydän *About*-valikko |
 | `apps/desktop/src-tauri/Cargo.toml`, `Cargo.lock` | skripti |
 | `package.json` (juuri) | skripti |
+| `apps/claude-plugin/manifest.json`, `apps/claude-plugin/.claude-plugin/plugin.json` | skripti; `.claude-plugin/marketplace.json`:ssa ei ole versiota |
 | Web-sovelluksen *About*-ikkuna | `__APP_VERSION__`, Viten `define` lukee `apps/web/package.json`:n (`apps/web/vite.config.ts`) |
 | Dokumentaatiosivuston yläpalkki | `apps/docs/.vitepress/config.mts` lukee `apps/web/package.json`:n |
 
@@ -103,8 +104,8 @@ dependencies"). Juuren `CHANGELOG.md`:hen tällaisesta tulee vain rivi *Library 
   juuren `CHANGELOG.md` (skripti siirtää sinne Changesetsin `apps/*/CHANGELOG.md`:t, poistaa riippuvuusrivit ja
   lisää päivämäärän).
 - Julkaisutiedotteen pohja on `.github/release-notes.md`: suomi ja englanti, latausohjeet, tarkistussummat ja
-  version muutokset `CHANGELOG.md`:stä. Workflow täyttää sen luonnokseen; ennen julkaisua kirjoitetaan käsin 1–3
-  lauseen tiivistelmä kummallakin kielellä. Esikatselu: `pnpm release:notes 0.3.0`.
+  version muutokset `CHANGELOG.md`:stä. Julkaisu-PR:ssä pohjaan kirjoitetaan version tärkeimmät muutokset kummallakin
+  kielellä; workflow täyttää sen luonnokseen. Esikatselu: `pnpm release:notes 0.3.0`.
 
 ## 7. Julkaisun tarkistuslista
 
@@ -128,7 +129,11 @@ Automaattisesti (`.github/workflows/release.yml`):
 7. [ ] *verify*: tagi = versio kaikkialla, ei käsittelemättömiä changesetejä, `check:publish`, typecheck, testit, e2e.
 8. [ ] *draft*: GitHub Release -luonnos tiedotteineen (beta → pre-release).
 9. [ ] *desktop* (`release-desktop.yml`): macOS-, Windows- (`.msi` ensisijainen, NSIS `-setup.exe` toissijainen) ja
-   Linux-asennuspaketit, `latest.json` + allekirjoitukset (vain jos päivitysavain on asetettu) ja `SHA256SUMS.txt`.
+   Linux-asennuspaketit, `open-model-viewer.mcpb`, `latest.json` + allekirjoitukset (vain jos päivitysavain on asetettu)
+   ja `SHA256SUMS.txt`. Jos GitHub ei anna macOS-konetta (työ odottaa 15 min ja kaatuu, kuten
+   0.1.0:ssa ja 0.1.1:ssä), muut paketit ja summat tulevat silti. Silloin Mac-paketti tehdään omalla Macilla **tagista** ja
+   lisätään luonnokseen uusien summien kanssa **ennen julkaisua**: komennot [RELEASING.md](../RELEASING.md), *The macOS
+   installer by hand*.
    Sovellus lukee `latest.json`in vain, kun käyttäjä valitsee *Check for Updates…*.
 
 Käsin ennen julkaisua:
@@ -137,7 +142,7 @@ Käsin ennen julkaisua:
     *About* näyttää oikean version, edellisestä versiosta *Help → Check for Updates…* tarjoaa tämän version ja asentaa
     sen vasta Kyllä-vastauksella, *Help → Releases Page* avaa julkaisusivun selaimessa. Windows ilman WebView2:ta: `.msi` pysähtyy ilmoitukseen, `-setup.exe` kysyy ennen latausta.
 11. [ ] Tarkistussummat: `shasum -a 256 -c SHA256SUMS.txt` ladatuille tiedostoille.
-12. [ ] Tiivistelmät fi/en luonnokseen → **Publish release**. Tämä on päätös julkaista.
+12. [ ] Luonnoksen teksti luettu läpi → **Publish release**. Tämä on päätös julkaista.
 
 Julkaisun jälkeen (automaattisesti, kun luonnos julkaistaan):
 
