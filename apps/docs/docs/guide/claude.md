@@ -3,7 +3,8 @@
 The desktop app can be used by talking to Claude: *open a model*, *show only the walls of the 2nd floor*, *how many
 square metres by type*, *export it to Excel*. You see everything happen in the app's window.
 
-You need the **desktop app, version 0.2 or later**, and Claude on the same computer. The web app does not have this.
+You need the **[desktop app](./desktop), version 0.2 or later**, and Claude on the same computer. Open the app once
+yourself before you connect it: your system asks about a new app the first time. The web app does not have this.
 
 ## Connect it
 

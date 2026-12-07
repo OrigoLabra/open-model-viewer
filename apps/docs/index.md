@@ -17,11 +17,14 @@ hero:
       link: /docs/getting-started
 features:
   - title: View
-    details: Open IFC 2x3, 4 and 4.3 models, walk the spatial tree, select elements and read their properties. The desktop app opens models of over 1 GB.
+    details: Open IFC 2x3, 4 and 4.3 models, select elements and read their properties, cut the model open, measure. The desktop app opens models of over 1 GB.
     link: /docs/guide/viewing
   - title: Take off
     details: Tables of rooms and elements, columns from any property set, grouping with sums, export to Excel and CSV.
     link: /docs/guide/takeoff
+  - title: Ask Claude
+    details: Use the desktop app by talking. Show the walls of the 2nd floor, ask how many square metres, export to Excel.
+    link: /docs/guide/claude
   - title: Private
     details: No server, no accounts, no analytics. A static page that only connects to itself. Open source under MPL-2.0.
     link: /docs/guide/privacy
@@ -31,10 +34,5 @@ features:
 
 ## Use it as a library
 
-The viewer is built from small packages you can use in your own app:
-
-```sh
-npm install @open-model-viewer/core @open-model-viewer/engine-ifclite @open-model-viewer/takeoff
-```
-
-See [Libraries](/docs/libraries/).
+The viewer is built from small packages you can use in your own app. They are not on npm yet: see
+[Libraries](/docs/libraries/).

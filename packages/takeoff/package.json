@@ -1,6 +1,6 @@
 {
   "name": "@open-model-viewer/takeoff",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Information takeoff: tables of a model's rooms and elements, grouping with sums, Excel and CSV export.",
   "license": "MPL-2.0",
   "type": "module",

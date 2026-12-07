@@ -134,6 +134,9 @@ jobs:
         run: |
           cp apps/desktop/src-tauri/icons/128x128@2x.png icon.png
           zip -j open-model-viewer.mcpb apps/claude-plugin/manifest.json apps/claude-plugin/start.mjs icon.png
+          # run again: the old one first, two files cannot have the same name
+          old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[] | select(.name == "open-model-viewer.mcpb") | .id')
+          [ -z "$old" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
           upload=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .upload_url | sed 's/{.*}//')
           curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
             --data-binary @open-model-viewer.mcpb "$upload?name=open-model-viewer.mcpb"
@@ -141,6 +144,8 @@ jobs:
   checksums:
     name: SHA-256 checksums
     needs: [build, claude]
+    # also when a build failed: a macOS runner is not always to be had (RELEASING.md, the macOS installer by hand)
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Hash every installer in the draft and attach SHA256SUMS.txt

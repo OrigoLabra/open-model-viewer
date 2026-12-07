@@ -1,6 +1,6 @@
 {
   "name": "@open-model-viewer/engine-ifclite",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "IFC in the browser with IFClite: the parser reads the properties into a compact model index, the geometry streams from IFClite's WASM workers.",
   "license": "MPL-2.0",
   "type": "module",

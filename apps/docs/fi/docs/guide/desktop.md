@@ -1,9 +1,5 @@
 # Työpöytäsovellus
 
-::: info Kehitteillä
-Työpöytäsovellusta ei ole vielä julkaistu. Tämä sivu kertoo, miten se asennetaan.
-:::
-
 Työpöytäsovelluksessa on sama käyttöliittymä kuin web-sovelluksessa, mutta IFC-tiedosto luetaan natiivisti: selaimen
 muistiraja ei rajoita, joten 1–2 Gt:n mallit aukeavat tavallisella kannettavalla.
 
@@ -13,7 +9,7 @@ Lataa asennuspaketti [uusimmasta julkaisusta](https://github.com/OrigoLabra/open
 
 | Järjestelmä | Tiedosto |
 |---|---|
-| macOS (Apple silicon ja Intel) | `.dmg` |
+| macOS 11+ | `.dmg` (`_universal`: kaikki Macit; `_aarch64`: vain Apple-siru) |
 | Windows 10/11 | `.msi` (suositeltu, myös Intune/GPO) tai `-setup.exe` (ei vaadi järjestelmänvalvojan oikeuksia) |
 | Linux | `.AppImage` tai `.deb` |
 
@@ -29,8 +25,8 @@ alas ja valitse **Avaa silti** Open Model Viewerin kohdalla. Tämä tehdään va
 
 **Windows.** SmartScreen näyttää ilmoituksen "Windows suojasi tietokonettasi". Valitse **Lisätietoja → Suorita silti**.
 
-**Linux.** Tee AppImagesta suoritettava (`chmod +x Open-Model-Viewer*.AppImage`) ja käynnistä se, tai asenna
-`.deb` komennolla `sudo apt install ./open-model-viewer*.deb`.
+**Linux.** Tee AppImagesta suoritettava (`chmod +x Open.Model.Viewer*.AppImage`) ja käynnistä se, tai asenna
+`.deb` komennolla `sudo apt install ./Open.Model.Viewer*.deb`.
 
 ## Mallien avaaminen
 
@@ -59,8 +55,11 @@ Microsoftilta, ja lataa sen vain, jos vastaat kyllä.
 
 ## Päivitykset
 
-Sovellus ottaa verkkoyhteyden vain, kun valitset **Help → Check for Updates…**. Jos uudempi versio on olemassa, se
-näyttää version ja sen muutokset ja kysyy, ladataanko ja asennetaanko se; lataus tarkistetaan projektin
+Lataa uusi versio [julkaisusivulta](https://github.com/OrigoLabra/open-model-viewer/releases) ja asenna se vanhan
+päälle.
+
+Sovellus ottaa verkkoyhteyden vain, kun valitset **Ohje → Tarkista päivitykset…**. Julkaisuissa ei ole vielä tiedostoja,
+joita se etsii, joten toistaiseksi se vain kertoo, ettei tarkistus onnistunut. Kun ne tulevat: jos uudempi versio on
+olemassa, se näyttää version ja sen muutokset ja kysyy, ladataanko ja asennetaanko se; lataus tarkistetaan projektin
 allekirjoitusta vasten ennen asennusta. Käynnistyksessä tai taustalla ei tarkisteta mitään, eikä sovellus lähetä
-mitään muuta minnekään. Voit myös ladata uuden version [julkaisusivulta](https://github.com/OrigoLabra/open-model-viewer/releases)
-ja asentaa sen vanhan päälle.
+mitään muuta minnekään.

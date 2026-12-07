@@ -22,16 +22,35 @@ or deleted. The settings are code in `.github/rulesets/`; apply them after the f
 
 1. `main` green (unit, e2e, desktop CI) and `pnpm check:publish` passes.
 2. On a branch `release-vX.Y.Z`: `pnpm release:version` (bumps versions, writes `CHANGELOG.md` for the app and
-   `packages/*/CHANGELOG.md`). Review, commit, open the pull request `Release vX.Y.Z`, squash-merge it.
+   `packages/*/CHANGELOG.md`). Review, write what is new in `.github/release-notes.md` (fi/en), commit, open the pull request `Release vX.Y.Z`, squash-merge it.
 3. On the updated `main`: `git tag -a vX.Y.Z -m "Open Model Viewer X.Y.Z" && git push origin vX.Y.Z`.
 4. `.github/workflows/release.yml` verifies the tag, creates a draft GitHub Release with bilingual notes
    (`.github/release-notes.md`) and calls `release-desktop.yml` for the installers (Windows: `.msi` first, NSIS
-   `-setup.exe` second), the signed update files (`latest.json` + `.sig`, only when the `TAURI_SIGNING_PRIVATE_KEY`
+   `-setup.exe` second), the extension for Claude Desktop (`open-model-viewer.mcpb`), the signed update files (`latest.json` + `.sig`, only when the `TAURI_SIGNING_PRIVATE_KEY`
    secret is set) and `SHA256SUMS.txt`. The app reads `latest.json` only when a user clicks Check for Updates.
-5. Smoke-test the installers, write the fi/en summary in the draft, **publish**.
+5. Smoke-test the installers, read the draft through, **publish**.
 6. Publishing deploys the docs site and web app from the same tag to Cloudflare Pages (if configured) and, once
    enabled with the repository variable `NPM_PUBLISH=true`, publishes the libraries to npm.
 7. Stable releases: update Homebrew and winget from `packaging/`.
+
+**The macOS installer by hand.** GitHub does not always give the release a macOS runner: the job waits 15 minutes and
+fails, as in 0.1.0 and 0.1.1. The rest is built all the same. First try `gh run rerun <run> --failed`. If that fails too,
+build it on a Mac **from the tag** and add it to the draft **before publishing** (Homebrew's Rust makes it for Apple
+silicon only, `_aarch64.dmg`; this is how 0.1.1's was made):
+
+```bash
+v=0.2.0; r=OrigoLabra/open-model-viewer
+git fetch origin --tags && git worktree add --detach ../omv-release v$v && cd ../omv-release
+pnpm install --frozen-lockfile && node scripts/app-version.mjs check --tag v$v
+(cd apps/desktop && pnpm tauri build --bundles dmg)
+mkdir rel && cp "target/release/bundle/dmg/Open Model Viewer_${v}_aarch64.dmg" rel/Open.Model.Viewer_${v}_aarch64.dmg && cd rel
+gh release upload v$v -R $r Open.Model.Viewer_${v}_aarch64.dmg
+gh release download v$v -R $r -p '*.msi' -p '*.exe' -p '*.deb' -p '*.AppImage' -p '*.mcpb'
+shasum -a 256 Open.Model.Viewer_* open-model-viewer.mcpb > SHA256SUMS.txt
+gh release upload v$v -R $r SHA256SUMS.txt --clobber
+```
+
+Then remove the worktree: `git worktree remove --force ../omv-release`.
 
 **Betas.** `pnpm changeset pre enter beta`, then release as above (`0.3.0-beta.0`, `-beta.1`…); GitHub marks them
 pre-release, so `releases/latest` and Check for Updates skip them. `pnpm changeset pre exit` for the final version.

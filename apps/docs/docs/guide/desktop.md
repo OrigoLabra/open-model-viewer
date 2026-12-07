@@ -1,9 +1,5 @@
 # Desktop app
 
-::: info In development
-The desktop app has not been released yet. This page describes how it will be installed.
-:::
-
 The desktop app has the same interface as the web app, but reads the IFC file natively: no browser memory limit,
 so models of 1–2 GB open on an ordinary laptop.
 
@@ -13,7 +9,7 @@ Get the installer for your system from the [latest release](https://github.com/O
 
 | System | File |
 |---|---|
-| macOS (Apple silicon and Intel) | `.dmg` |
+| macOS 11+ | `.dmg` (`_universal`: every Mac; `_aarch64`: Apple silicon only) |
 | Windows 10/11 | `.msi` (recommended; also for Intune/GPO) or `-setup.exe` (no admin rights needed) |
 | Linux | `.AppImage` or `.deb` |
 
@@ -28,8 +24,8 @@ developer. Choose **Done**, then open **System Settings → Privacy & Security**
 
 **Windows.** SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
 
-**Linux.** Make the AppImage executable (`chmod +x Open-Model-Viewer*.AppImage`) and run it, or install the
-`.deb` with `sudo apt install ./open-model-viewer*.deb`.
+**Linux.** Make the AppImage executable (`chmod +x Open.Model.Viewer*.AppImage`) and run it, or install the
+`.deb` with `sudo apt install ./Open.Model.Viewer*.deb`.
 
 ## Opening models
 
@@ -58,8 +54,11 @@ download it from Microsoft and does so only if you answer yes.
 
 ## Updates
 
-The app connects to the network only when you choose **Help → Check for Updates…**. If a newer version exists, it
-shows the version and its release notes and asks whether to download and install it; the download is checked
-against the project's signature before it is installed. Nothing is checked at startup or in the background, and the
-app sends nothing else anywhere. You can also download the new version from the
-[releases page](https://github.com/OrigoLabra/open-model-viewer/releases) and install it over the old one.
+Download the new version from the [releases page](https://github.com/OrigoLabra/open-model-viewer/releases) and install
+it over the old one.
+
+The app connects to the network only when you choose **Help → Check for Updates…**. The releases do not have the files
+it looks for yet, so for now it only says that it could not check. When they do: if a newer version exists, it shows
+the version and its release notes and asks whether to download and install it; the download is checked against the
+project's signature before it is installed. Nothing is checked at startup or in the background, and the app sends
+nothing else anywhere.

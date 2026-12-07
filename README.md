@@ -14,15 +14,18 @@ The app and its documentation are available in English and Finnish.
 - Opens IFC 2x3 / 4 / 4.3 files (button, drag and drop), several models together.
 - 3D view: orbit about the point under the pointer, zoom to the cursor, a view cube for top / front / side views,
   pan with the wheel pressed, pick (Ctrl adds to the selection, Shift selects a range in the lists), double-click to focus, hide / isolate / show all,
-  spaces on and off, parts see-through, section cuts along any surface
-  or at a storey, the distance between two points.
-- Structure tree by location, storey, class and type, material, system type or model, with a search and visibility per row.
-- Properties of an element (attributes, type, material, classification, systems, property and quantity sets), a summary
+  spaces on and off, parts see-through, level and upright section cuts at a surface or a storey, the distance between
+  two points.
+- Structure tree by location, storey, class and type, material, system type, layer or model, with a search and
+  visibility per row.
+- Properties of an element (attributes, type, material, classification, systems, layers, property and quantity sets) with a search, a summary
   of many selected elements, the sums of a table group.
-- Tables of rooms and elements: grouping in several levels with sums, identical items merged into one row, columns from
-  the model's own properties, sorting, export to Excel (.xlsx with outline) and CSV, copy to the clipboard.
+- Tables of rooms and elements, of the whole model or what is visible or selected: grouping in several levels with sums, identical items merged into one row, columns from
+  the model's own properties, filters, sorting, export to Excel (.xlsx with outline) and CSV, copy to the clipboard.
 - Desktop app for large models (1 GB and more): the file is read from disk, not loaded into memory. No size limits
   anywhere – above a size you can change in the settings, the app warns and you decide.
+- The desktop app can be used by talking to Claude or another AI assistant (MCP), if you connect one:
+  [how](apps/docs/docs/guide/claude.md).
 - English and Finnish (FI | EN in the top bar), light and dark theme.
 
 <!-- Screenshot: docs/DOKUMENTAATIO.md, section 9 -->
@@ -44,7 +47,7 @@ The app and its documentation are available in English and Finnish.
 
 | OS | File |
 |---|---|
-| macOS 11+ (Apple Silicon and Intel) | `Open.Model.Viewer_<version>_universal.dmg` |
+| macOS 11+ | `Open.Model.Viewer_<version>_universal.dmg`, or `_aarch64.dmg` (Apple silicon only) |
 | Windows 10/11 | `Open.Model.Viewer_<version>_x64_en-US.msi` (or `_x64-setup.exe` without admin rights) |
 | Linux | `.AppImage` or `.deb` |
 

@@ -3,7 +3,8 @@
 Työpöytäsovellusta voi käyttää puhumalla Claudelle: *avaa malli*, *näytä vain 2. kerroksen seinät*, *paljonko neliöitä
 tyypeittäin*, *vie Exceliin*. Näet kaiken tapahtuvan sovelluksen ikkunassa.
 
-Tarvitset **työpöytäsovelluksen version 0.2 tai uudemman** ja Clauden samalle koneelle. Web-sovelluksessa tätä ei ole.
+Tarvitset **[työpöytäsovelluksen](./desktop) version 0.2 tai uudemman** ja Clauden samalle koneelle. Avaa sovellus kerran
+itse ennen yhdistämistä: järjestelmä kysyy uudesta sovelluksesta ensimmäisellä kerralla. Web-sovelluksessa tätä ei ole.
 
 ## Yhdistä
 

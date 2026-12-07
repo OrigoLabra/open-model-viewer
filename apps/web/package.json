@@ -1,6 +1,6 @@
 {
   "name": "@open-model-viewer/web",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Open Model Viewer in the browser: a static site, the model never leaves the device.",
   "license": "MPL-2.0",
