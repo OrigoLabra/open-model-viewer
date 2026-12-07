@@ -859,7 +859,7 @@ export class Viewer {
         }
       }
       if (this.gone(id)) hiddenNow = true;
-      if (hiddenNow || this.faint.has(id)) this.touched.add(chunk);
+      if (hiddenNow || this.isFaint(id)) this.touched.add(chunk);
       v += n;
       k += m.indices.length;
     }
@@ -1024,7 +1024,7 @@ export class Viewer {
     const q = k * 4;
     if (this.selectedSet.has(id)) t.texels.set(this.highlightBytes(), q);
     else t.texels.set(t.rgb.subarray(k * 3, k * 3 + 3), q);
-    t.texels[q + 3] = this.gone(id) ? 0 : this.faint.has(id) ? TEXEL_FAINT : 255;
+    t.texels[q + 3] = this.gone(id) ? 0 : this.isFaint(id) ? TEXEL_FAINT : 255;
     t.table.needsUpdate = true;
   }
 
@@ -1175,7 +1175,7 @@ export class Viewer {
     const { mesh, ghost } = p.group;
     if (!mesh) return;
     const gone = this.gone(p.id);
-    const faint = this.faint.has(p.id);
+    const faint = this.isFaint(p.id);
     (mesh.instanceMatrix.array as Float32Array).set(gone || faint ? COLLAPSED : p.matrix, p.index * 16);
     mesh.instanceMatrix.needsUpdate = true;
     if (ghost) {
@@ -1768,14 +1768,25 @@ export class Viewer {
     this.mark(this.faint, ids, on);
   }
 
-  /** How opaque the see-through elements are, 0–1: of their materials only, so it costs a frame. */
+  /** How opaque the see-through elements are, 0–1: of their materials only, so it costs a frame. At 1 they are solid. */
   setSeeThroughOpacity(opacity: number): void {
+    const turned = opacity >= 1 !== this.faintOpacity >= 1;
     this.faintOpacity = opacity;
+    if (turned) {
+      for (const id of this.faint) this.touch(id);
+      this.updateDrawn();
+      this.section.refresh();
+    }
     for (const of of [this.materials, this.instMaterials, this.tileMaterials]) {
       const mat = of.get(FAINT);
       if (mat) mat.opacity = opacity;
     }
     this.changed();
+  }
+
+  /** Whether an element is drawn faint and the ray passes it: see-through, unless those are fully opaque. */
+  private isFaint(id: number): boolean {
+    return this.faintOpacity < 1 && this.faint.has(id);
   }
 
   isSeeThrough(id: number): boolean {
@@ -1824,7 +1835,7 @@ export class Viewer {
     const geom = c.mesh.geometry;
     const attr = geom.index as THREE.BufferAttribute;
     const copy = attr.array === c.ind ? null : (attr.array as Chunk["ind"]);
-    const how = (id: number) => (this.gone(id) ? null : this.faint.has(id) ? "faint" : "solid");
+    const how = (id: number) => (this.gone(id) ? null : this.isFaint(id) ? "faint" : "solid");
     const { index, solid, faint } = drawn(c.ind, c.parts, how, copy);
     if (copy || index !== c.ind) attr.needsUpdate = true;
     attr.array = index;
@@ -1859,7 +1870,7 @@ export class Viewer {
     let faint = 0;
     for (const p of g.parts) {
       if (this.gone(p.id)) continue;
-      if (this.faint.has(p.id)) faint++;
+      if (this.isFaint(p.id)) faint++;
       else solid++;
     }
     if (!faint) this.dropGhost(g);
@@ -1885,7 +1896,7 @@ export class Viewer {
     let faint = false;
     for (const id of t.ids) {
       if (this.gone(id)) continue;
-      if (this.faint.has(id)) faint = true;
+      if (this.isFaint(id)) faint = true;
       else solid = true;
     }
     if (!faint) {
@@ -1999,7 +2010,7 @@ export class Viewer {
 
   /** What the ray passes: elements not drawn, and see-through ones. */
   private passed(id: number): boolean {
-    return this.gone(id) || this.faint.has(id);
+    return this.gone(id) || this.isFaint(id);
   }
 
   /** The visible element under a point of the page of the merged and instanced meshes (tiles left out); null for none. */

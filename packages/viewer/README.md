@@ -48,8 +48,8 @@ await viewer.fit();
   spaces): not drawn and not counted in `hiddenCount`, and `setVisible` does not bring it back. Each reason (`why`) is
   kept apart: an element is back when none is left. `hiddenClasses` are set aside as they arrive (`why`: `"class"`).
 - **See-through:** `setSeeThrough(ids, on)` draws elements faint, and picking, turning and zooming pass them. How faint:
-  the option `seeThroughOpacity` (0.1) and `setSeeThroughOpacity(opacity)`. Only meshes with such elements get a second
-  draw; when none are see-through it costs nothing.
+  the option `seeThroughOpacity` (0.1) and `setSeeThroughOpacity(opacity)`; at 1 they are drawn and picked as
+  solid. Only meshes with such elements get a second draw; when none are see-through it costs nothing.
 - **Section:** `viewer.section` cuts everything with planes: `cutFace(hit)` at a face (level or upright, also where the
   face slopes), `viewer.cutAbove(height)` above
   a height (metres from IFC's zero), then `move`, `flip`, `remove`, `clear`. The GPU clips (`ClippingGroup`), so moving
