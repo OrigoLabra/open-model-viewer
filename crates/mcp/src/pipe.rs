@@ -27,7 +27,7 @@ mod imp {
         let home = || var("HOME").ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "HOME is not set"));
         let base = if cfg!(target_os = "macos") {
             home()?.join("Library/Application Support")
-        } else if let Some(dir) = var("XDG_RUNTIME_DIR") {
+        } else if let Some(dir) = var("XDG_RUNTIME_DIR").filter(|d| d.is_dir()) {
             dir
         } else {
             home()?.join(".local/share")

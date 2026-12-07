@@ -50,10 +50,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Linux: a display and a session bus of its own, as a desktop has. The runner's own bus has no display, and what
+        # GTK and WebKit ask the desktop over it can wait long for an answer.
         include:
           - { os: macos-latest, profile: debug, args: --debug, program: open-model-viewer }
           - { os: windows-latest, profile: release, args: "", program: open-model-viewer.exe }
-          - { os: ubuntu-22.04, profile: debug, args: --debug, program: open-model-viewer, with: xvfb-run -a }
+          - { os: ubuntu-22.04, profile: debug, args: --debug, program: open-model-viewer, with: xvfb-run -a dbus-run-session -- }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -77,3 +79,13 @@ jobs:
         run: ${{ matrix.with }} node apps/desktop/scripts/try-mcp.mjs target/${{ matrix.profile }}/${{ matrix.program }}
       - name: The same as Claude's extension starts it
         run: ${{ matrix.with }} node apps/desktop/scripts/try-mcp.mjs target/${{ matrix.profile }}/${{ matrix.program }} --plugin
+      - name: Where the app is when it does not answer
+        if: failure() && runner.os == 'Linux'
+        run: |
+          pkill open-model-viewer || true
+          sudo apt-get install -y gdb
+          ${{ matrix.with }} bash -c '
+            target/${{ matrix.profile }}/${{ matrix.program }} --background & sleep 20
+            ls -laR "$XDG_RUNTIME_DIR" | head -50
+            sudo gdb -p $! -batch -ex "thread apply all bt 15" 2>&1 | grep -E "^(Thread|#)"
+            kill $!'

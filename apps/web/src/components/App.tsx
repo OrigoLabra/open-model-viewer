@@ -86,7 +86,7 @@ function onKey(e: KeyboardEvent): void {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  // a menu or a dialog closes itself
+  // a menu or a dialog closes itself (asked of the page: the store hears of it a moment later, and the next Esc is not its)
   if (e.key === "Escape" && document.querySelector("[data-menu-open], dialog[open]")) return;
   switch (e.key) {
     case "[":
@@ -99,8 +99,7 @@ function onKey(e: KeyboardEvent): void {
       setUi({ data: !s.data });
       return;
     case "Escape":
-      if (s.about) setUi({ about: false });
-      else if (s.tool) session.setTool(null);
+      if (s.tool) session.setTool(null);
       else {
         session.select({ ids: [] });
         setUi({ right: false });
