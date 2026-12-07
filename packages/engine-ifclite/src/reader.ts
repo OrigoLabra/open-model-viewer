@@ -21,6 +21,7 @@ import {
 import {
   decodeIfc,
   type ElementData,
+  type GroupData,
   ifcClassName,
   type ModelIndexData,
   type Prop,
@@ -207,6 +208,8 @@ export class IfcLiteReader {
   /** Shared sets by a key of what they are: stored once in the index. */
   private sets: PropSet[] = [];
   private setIndex = new Map<string, number>();
+  /** The systems and groups of the System and Group sets, by their place in the index. */
+  private groupIndex = new Map<number, number>();
 
   private store: IfcDataStore;
 
@@ -241,6 +244,7 @@ export class IfcLiteReader {
       elements,
       elevations,
       hosts: this.hosts(elements),
+      groups: this.groups(),
     };
   }
 
@@ -770,6 +774,30 @@ export class IfcLiteReader {
     );
   }
 
+  /** A system's or group's place in the index. */
+  private groupAt(g: number): number {
+    let i = this.groupIndex.get(g);
+    if (i == null) this.groupIndex.set(g, (i = this.groupIndex.size));
+    return i;
+  }
+
+  /** The systems and groups of the System and Group sets, then those they are in in turn, each once. */
+  private groups(): GroupData[] {
+    const out: GroupData[] = [];
+    // a Map's loop goes on to what is added meanwhile: those above
+    for (const g of this.groupIndex.keys()) {
+      const l = this.line(g);
+      const type = text(l?.PredefinedType);
+      out.push({
+        name: text(l?.Name),
+        code: text(l?.LongName) || text(l?.Description),
+        type: /^(NOTDEFINED|USERDEFINED)?$/.test(type) ? text(l?.ObjectType) : type,
+        in: (this.groupsOf.get(g) ?? []).map((a) => this.groupAt(a)),
+      });
+    }
+    return out;
+  }
+
   private groupSet(kind: "system" | "group", gs: number[]): PropSet {
     const join = (f: (g: number) => Value) =>
       [...new Set(gs.map(f).filter((v) => v !== null && v !== ""))].join(" / ") || null;
@@ -794,6 +822,7 @@ export class IfcLiteReader {
           ),
         },
       ].filter((p) => p.value !== null && p.value !== ""),
+      groups: gs.map((g) => this.groupAt(g)),
     };
   }
 

@@ -2,6 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The properties panel of one element: its views, the search, copying, and the sets open and closed, remembered from
 // element to element and over a reload. On test-models/omv-index-features.ifc: a door in a wall's opening.
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -360,4 +361,76 @@ test("typing in the search does not hide, isolate, fold panels or clear the sele
   await expect(search(page)).not.toBeFocused();
   await page.keyboard.press("h");
   await expect(page.getByTestId("visible-count")).not.toHaveText(before as string);
+});
+
+test("what an element belongs to: each system and group, its hierarchy from the top down", async ({ page }) => {
+  // the test model's duct in two more hierarchies
+  const id = (i: number) => `2YvctVUKr0kugbFTf53Z${String(i).padStart(2, "0")}`;
+  const names = ["Codes", "Ducts and parts", "Rectangular duct", "Zones", "Zone A"];
+  const groups = names.map((name, i) => `#${9000 + i}=IFCGROUP('${id(i)}',$,'${name}',$,$);`);
+  const links = [
+    [9001, 9000],
+    [9002, 9001],
+    [160, 9002],
+    [9004, 9003],
+    [160, 9004],
+  ].map(([of, to], i) => `#${9010 + i}=IFCRELASSIGNSTOGROUP('${id(10 + i)}',$,$,$,(#${of}),$,#${to});`);
+  const text = readFileSync(MODEL, "utf8");
+  const end = text.lastIndexOf("ENDSEC;");
+  const buffer = Buffer.from(`${text.slice(0, end)}${[...groups, ...links].join("\n")}\n${text.slice(end)}`);
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("omv:settings", JSON.stringify({ lang: "en", data: false })));
+  await page.reload();
+  await page.getByTestId("file-input").setInputFiles({ name: "groups.ifc", mimeType: "text/plain", buffer });
+  await expect(page.getByTestId("status")).toContainText("14", { timeout: 30_000 });
+  await expect(page.getByTestId("progress")).toBeHidden();
+  await page.getByTestId("tree").locator('[data-key="n:52:IfcDuctSegment"] .twisty').click();
+  await page.getByTestId("tree").getByRole("button", { name: "Kanava", exact: true }).click();
+
+  const belongs = set(page, "Belongs to");
+  const path = (i: number) => belongs.locator(".path").nth(i).locator("li");
+  await expect(path(0)).toHaveText(["Kaikki", "Ilmanvaihto", "TK01 (Tulo)"]);
+  await expect(path(1)).toHaveText(["Codes", "Ducts and parts", "Rectangular duct"]);
+  await expect(path(2)).toHaveText(["Zones", "Zone A"]);
+  // each level further right, the element's own emphasised
+  const at = (i: number) =>
+    path(1)
+      .nth(i)
+      .evaluate((el) => getComputedStyle(el).paddingLeft);
+  expect([await at(0), await at(1), await at(2)]).toEqual(["0px", "11px", "22px"]);
+  await expect(path(1).last()).toHaveCSS("font-weight", "600");
+  // nothing technical
+  for (const no of ["IFC class", "IfcGroup", "NOTDEFINED", "Part of"]) await expect(belongs).not.toContainText(no);
+  // a name above finds it
+  await search(page).fill("ducts and");
+  await expect(insp(page).locator(".path")).toHaveCount(1);
+  await expect(path(0).last()).toHaveText("Rectangular duct");
+  await search(page).fill("");
+  await page.getByTestId("lang-fi").click();
+  await expect(set(page, "Mihin kuuluu").locator("dt").filter({ hasText: "Järjestelmä · Tyyppi" })).toHaveCount(1);
+});
+
+test("the values are in one column and the properties in order", async ({ page }) => {
+  for (const rightW of [220, 340]) {
+    await open(page, { lang: "fi", langSet: true, theme: "light", data: false, rightW });
+    await select(page, DOOR);
+    const x = await insp(page)
+      .locator(".prop:not(.wide) dd")
+      .evaluateAll((all) => [...new Set(all.map((el) => Math.round(el.getBoundingClientRect().x)))]);
+    expect(x).toHaveLength(1);
+    expect(await page.locator(".inspector").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await select(page, WALL);
+  await view(page, "properties").click();
+  await expect(set(page, "Mitat").locator("dt")).toHaveText([
+    "Alue",
+    "Asetus",
+    "Kerroin",
+    "Lista",
+    "Luokka",
+    "Paksuus",
+    "Pinta-ala",
+    "Taulukko",
+    "Tilavuus",
+  ]);
 });

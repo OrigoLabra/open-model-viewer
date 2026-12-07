@@ -45,6 +45,19 @@ export interface PropSet {
   /** A set of an object further away than the element's own systems and groups: the relations from those to it
    *  (["group"]: a system or group its system or group is in). Never one of the element's own sets. */
   via?: Via[];
+  /** The systems or groups a System or Group set is of: indexes into ModelIndexData.groups. */
+  groups?: number[];
+}
+
+/** A system or group of the model. */
+export interface GroupData {
+  name: string;
+  /** Its long name, else its description. */
+  code: string;
+  /** Its predefined type, else its own (ObjectType); "" where the model does not define one. */
+  type: string;
+  /** The systems and groups it is in in turn: indexes into ModelIndexData.groups. A malformed model can have a loop. */
+  in: number[];
 }
 
 /** A node of the spatial tree (project → site → building → storey → elements). */
@@ -97,4 +110,6 @@ export interface ModelIndexData {
   /** The elements' hosts as references only: [element, relation, host], by element, relation and host. What a host
    *  says is looked up when needed (ModelIndex.inherited), not copied to the element. */
   hosts?: [number, Via, number][];
+  /** The systems and groups elements are in, and those these are in, each once (PropSet.groups). */
+  groups?: GroupData[];
 }

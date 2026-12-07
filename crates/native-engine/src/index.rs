@@ -20,10 +20,13 @@
 //!   "strings": [..],                                   every text, once; everything below refers to it by index
 //!   "tree": [id, type, name, [children..]],
 //!   "props": [[name, value, unit, ..], ..]              prop lists, each distinct list once
-//!   "sets": [[name, kind, flags, props], ..]            flags: 1 fromType, 2 fromGroup; props indexes "props"
+//!   "sets": [[name, kind, flags, props], ..]            flags: 1 fromType, 2 fromGroup; props indexes "props"; after it, where
+//!                                                      there are any, [relations..] and [groups..]
 //!   "elements": [[id, cls, name, longName, objectType, typeName, storey|null,
 //!                 [attr props..], [sets..], [psets..], [systems..], [systemTypes..]], ..],
-//!   "elevations": [[storey, metres], ..] }
+//!   "elevations": [[storey, metres], ..],
+//!   "hosts": [[element, relation, host], ..],
+//!   "groups": [[name, code, type, [groups it is in..]], ..] }
 //! ```
 //! A prop is three slots: name (string index), value (string index, `[number]`, true/false or null) and unit
 //! (0 none, else 1-based into [`UNITS`] and on from its end into the strings). `kind` indexes [`KINDS`].
@@ -49,7 +52,8 @@ use crate::model::Model;
 /// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
 ///    not guessed; masses in kg.
 /// 6: units: any SI or derived unit a property or quantity states as its own (flow, power, pressure …).
-pub const INDEX_FORMAT_VERSION: u32 = 6;
+/// 10: the systems and groups by themselves, with those they are in (`groups`).
+pub const INDEX_FORMAT_VERSION: u32 = 10;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
@@ -641,6 +645,17 @@ enum Key {
     Up(u8, u32),
 }
 
+/// `GroupData` of packages/core: a system or group, its texts as string indexes, the groups it is in by their places.
+struct Group {
+    name: u32,
+    code: u32,
+    ty: u32,
+    up: Vec<usize>,
+}
+
+/// The places of a System or Group set's systems or groups among the [`Group`]s, by set.
+type SetGroups = HashMap<usize, Vec<usize>>;
+
 struct Node {
     id: u32,
     ty: u32,
@@ -1068,6 +1083,7 @@ impl<'a> Reader<'a> {
         }
         elevations.sort_by_key(|e| e.0);
         elevations.dedup_by_key(|e| e.0);
+        let (groups, set_groups) = self.groups();
         let counts = IndexCounts {
             elements: count,
             sets: self.sets.len(),
@@ -1075,7 +1091,7 @@ impl<'a> Reader<'a> {
             prop_lists: self.lists.len(),
         };
         let hosts = self.hosts(&order);
-        let out = self.write(&tree, &elements, &elevations, &hosts);
+        let out = self.write(&tree, &elements, &elevations, &hosts, &groups, &set_groups);
         self.status.set(1.0);
         Ok((out, counts))
     }
@@ -1670,6 +1686,46 @@ impl<'a> Reader<'a> {
         out
     }
 
+    /// The systems and groups of the System and Group sets, then those they are in in turn, each once; and which of
+    /// them each set is of. reader.ts `groups`.
+    fn groups(&mut self) -> (Vec<Group>, SetGroups) {
+        fn at(g: u32, ids: &mut Vec<u32>, places: &mut HashMap<u32, usize>) -> usize {
+            *places.entry(g).or_insert_with(|| {
+                ids.push(g);
+                ids.len() - 1
+            })
+        }
+        // in the order of the sets, as reader.ts meets them
+        let mut sets: Vec<(usize, Vec<u32>)> = self
+            .set_index
+            .iter()
+            .filter_map(|(k, &i)| match k {
+                Key::System(gs) | Key::Group(gs) => Some((i, gs.clone())),
+                _ => None,
+            })
+            .collect();
+        sets.sort_unstable();
+        let (mut ids, mut places) = (Vec::new(), HashMap::new());
+        let set_groups = sets
+            .into_iter()
+            .map(|(i, gs)| (i, gs.into_iter().map(|g| at(g, &mut ids, &mut places)).collect()))
+            .collect();
+        let mut out = Vec::new();
+        while let Some(&g) = ids.get(out.len()) {
+            let l = self.line(g);
+            let or = |a: String, b: &str| if a.is_empty() { text(get(l.as_ref(), b)) } else { a };
+            let name = text(get(l.as_ref(), "Name"));
+            let code = or(text(get(l.as_ref(), "LongName")), "Description");
+            let ty = text(get(l.as_ref(), "PredefinedType"));
+            let ty =
+                or(if matches!(ty.as_str(), "NOTDEFINED" | "USERDEFINED") { String::new() } else { ty }, "ObjectType");
+            let up = self.groups_of.get(&g).map(Vec::as_slice).unwrap_or_default();
+            let up = up.iter().map(|&a| at(a, &mut ids, &mut places)).collect();
+            out.push(Group { name: self.s(&name), code: self.s(&code), ty: self.s(&ty), up });
+        }
+        (out, set_groups)
+    }
+
     fn group_set(&mut self, kind: u8, gs: &[u32]) -> Set {
         let mut cols: [Vec<V>; 5] = Default::default();
         for &g in gs {
@@ -1993,7 +2049,15 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn write(&self, tree: &Node, elements: &[u8], elevations: &[(u32, f64)], hosts: &[(u32, u8, u32)]) -> Vec<u8> {
+    fn write(
+        &self,
+        tree: &Node,
+        elements: &[u8],
+        elevations: &[(u32, f64)],
+        hosts: &[(u32, u8, u32)],
+        groups: &[Group],
+        set_groups: &SetGroups,
+    ) -> Vec<u8> {
         use std::io::Write;
         let mut out = Vec::with_capacity(elements.len() + self.strings.len() * 24 + self.sets.len() * 64 + 1024);
         let _ = write!(out, "{{\"format\":\"omv-index\",\"version\":{WIRE_VERSION},\"schema\":");
@@ -2031,6 +2095,10 @@ impl<'a> Reader<'a> {
                 }
                 out.push(b']');
             }
+            if let Some(gs) = set_groups.get(&i) {
+                out.extend_from_slice(b",[],");
+                write_list(&mut out, gs.iter().map(|&g| g as u32));
+            }
             out.push(b']');
         }
         out.extend_from_slice(b"],\"elements\":[");
@@ -2050,6 +2118,15 @@ impl<'a> Reader<'a> {
                 out.push(b',');
             }
             let _ = write!(out, "[{e},{v},{h}]");
+        }
+        out.extend_from_slice(b"],\"groups\":[");
+        for (i, g) in groups.iter().enumerate() {
+            if i > 0 {
+                out.push(b',');
+            }
+            let _ = write!(out, "[{},{},{},", g.name, g.code, g.ty);
+            write_list(&mut out, g.up.iter().map(|&a| a as u32));
+            out.push(b']');
         }
         out.extend_from_slice(b"]}");
         out

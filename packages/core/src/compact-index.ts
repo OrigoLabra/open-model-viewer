@@ -33,9 +33,11 @@ export const COMPACT_UNITS: readonly string[] = ["m", "m²", "m³", "pcs", "kg",
 /** A value: a string index, a number wrapped in an array, yes/no, or null. */
 type CompactValue = number | [number] | boolean | null;
 type CompactTree = [number, number, number, CompactTree[]];
-/** name, kind, flags (1 fromType, 2 fromGroup), index into `props`, and for a set further away its relations
- *  (indexes into VIAS). */
-type CompactSet = [number, number, number, number, number[]?];
+/** name, kind, flags (1 fromType, 2 fromGroup), index into `props`, for a set further away its relations (indexes into
+ *  VIAS), and for a System or Group set the systems or groups (indexes into `groups`). */
+type CompactSet = [number, number, number, number, number[]?, number[]?];
+/** name, code, type, the groups it is in. */
+type CompactGroup = [number, number, number, number[]];
 type CompactElement = [
   number,
   number,
@@ -64,6 +66,7 @@ export interface CompactIndex {
   elevations: [number, number][];
   /** [element, relation (index into VIAS), host]. */
   hosts?: [number, number, number][];
+  groups?: CompactGroup[];
 }
 
 export function isCompactIndex(x: unknown): x is CompactIndex {
@@ -95,10 +98,11 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
   });
   // sets with equal props share one array, as the TS reader's copies of a set do
   const lists = c.props.map(props);
-  const sets: PropSet[] = c.sets.map(([name, kind, flags, p, via]) => {
+  const sets: PropSet[] = c.sets.map(([name, kind, flags, p, via, groups]) => {
     const s: PropSet = { name: S[name], kind: COMPACT_KINDS[kind], fromType: (flags & 1) !== 0, props: lists[p] };
     if (flags & 2) s.fromGroup = true;
     if (via?.length) s.via = via.map((v) => VIAS[v]);
+    if (groups) s.groups = groups;
     return s;
   });
   const elements: ElementData[] = c.elements.map((e) => ({
@@ -118,5 +122,7 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
   const elevations: Record<number, number> = {};
   for (const [id, z] of c.elevations) elevations[id] = z;
   const hosts: ModelIndexData["hosts"] = (c.hosts ?? []).map(([e, v, h]) => [e, VIAS[v], h]);
-  return { version: 1, schema: c.schema, tree: node(c.tree), sets, elements, elevations, hosts };
+  const groups = c.groups?.map(([name, code, type, up]) => ({ name: S[name], code: S[code], type: S[type], in: up }));
+  const out: ModelIndexData = { version: 1, schema: c.schema, tree: node(c.tree), sets, elements, elevations, hosts };
+  return groups ? { ...out, groups } : out;
 }

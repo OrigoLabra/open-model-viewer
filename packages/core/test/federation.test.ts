@@ -71,6 +71,25 @@ describe("federation", () => {
     expect(mergeIndexes([{ data: offsetIndex(a, 0), label: "a.ifc" }])).toBe(a);
   });
 
+  it("keeps each model's systems and groups its own", () => {
+    const grouped = (name: string): ModelIndexData => ({
+      ...model(name),
+      sets: [{ name: "Group", kind: "group", fromType: false, props: [], groups: [0] }],
+      groups: [
+        { name: `${name} pipes`, code: "", type: "", in: [1] },
+        { name: `${name} codes`, code: "", type: "", in: [] },
+      ],
+    });
+    const parts = [grouped("A"), model("B"), grouped("C")];
+    const m = new ModelIndex(mergeIndexes(parts.map((x, i) => ({ data: offsetIndex(x, i), label: "" }))));
+    const of = (slot: number) => {
+      const [i] = m.allSets(globalId(slot, 9))[0].groups ?? [];
+      const g = m.group(i);
+      return g && [g.name, ...g.in.map((up) => m.group(up)?.name)];
+    };
+    expect([of(0), of(1), of(2)]).toEqual([["A pipes", "A codes"], undefined, ["C pipes", "C codes"]]);
+  });
+
   it("merges two models under one root with their own sets", () => {
     const m = new ModelIndex(
       mergeIndexes([

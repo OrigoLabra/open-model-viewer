@@ -1,6 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { ElementData, ModelIndexData, Prop, PropSet, TreeNode, Via } from "./types.ts";
+import type { ElementData, GroupData, ModelIndexData, Prop, PropSet, TreeNode, Via } from "./types.ts";
 
 /** What another element says of an element, found along the relations from it (ModelIndex.inherited). */
 export interface Inherited {
@@ -124,6 +124,11 @@ export class ModelIndex {
     if (!e) return [];
     const attrs: PropSet = { name: "Attributes", kind: "attr", fromType: false, props: e.attrs };
     return [...(e.attrs.length ? [attrs] : []), ...e.sets.map((i) => this.data.sets[i])];
+  }
+
+  /** A system or group by its index (PropSet.groups). */
+  group(i: number): GroupData | undefined {
+    return this.data.groups?.[i];
   }
 
   /** The elements an element covers, fills (through its opening), is nested in or is a part of: [relation, host]. */
