@@ -13,14 +13,21 @@
 //
 // Where the version lives (tauri.conf.json reads apps/desktop/package.json; the About dialog gets
 // __APP_VERSION__ from apps/web/package.json through Vite's define, the desktop About menu from tauri.conf.json):
-//   apps/web/package.json, apps/desktop/package.json, package.json (root), apps/desktop/src-tauri/Cargo.toml, Cargo.lock
+//   apps/web/package.json, apps/desktop/package.json, package.json (root), apps/desktop/src-tauri/Cargo.toml, Cargo.lock,
+//   apps/claude-plugin/manifest.json, apps/claude-plugin/.claude-plugin/plugin.json
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = "apps/web/package.json";
-const PACKAGE_JSONS = [SOURCE, "apps/desktop/package.json", "package.json"];
+const PACKAGE_JSONS = [
+  SOURCE,
+  "apps/desktop/package.json",
+  "package.json",
+  "apps/claude-plugin/manifest.json",
+  "apps/claude-plugin/.claude-plugin/plugin.json",
+];
 const CARGO_TOML = "apps/desktop/src-tauri/Cargo.toml";
 const CARGO_LOCK = "Cargo.lock";
 const CRATE = "open-model-viewer-desktop";

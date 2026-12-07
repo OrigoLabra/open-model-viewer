@@ -138,6 +138,27 @@ describe("network access only on Check for Updates", () => {
     expect(rust.join()).not.toMatch(/TcpStream|UdpSocket|reqwest|hyper::|ureq/);
   });
 
+  it("opens no network port for an assistant: stdio and a local pipe", () => {
+    const rust = [...tree(join("src-tauri", "src")), ...tree(join("..", "..", "crates", "mcp", "src"))];
+    expect(rust.map((f) => f.split("/").pop())).toContain("pipe.rs");
+    for (const f of rust)
+      expect(read(f), f).not.toMatch(/(?<!unix::)\bnet::|Tcp(Listener|Stream)|UdpSocket|SocketAddr/);
+    const deps = read("..", "..", "crates", "mcp", "Cargo.toml")
+      .split(/^\[.*dependencies\]$/m)
+      .slice(1)
+      .join("");
+    expect([...deps.matchAll(/^([\w-]+)\s*=/gm)].map((m) => m[1]).sort()).toEqual([
+      "interprocess",
+      "serde_json",
+      "tempfile",
+      "widestring",
+    ]);
+    // only the user's own account: the folder of the socket, the access list of the named pipe
+    const pipe = read("..", "..", "crates", "mcp", "src", "pipe.rs");
+    expect(pipe).toMatch(/mode\(0o700\)/);
+    expect(pipe).toContain("D:P(A;;GA;;;OW)");
+  });
+
   it("skips Tauri's WebView2 download in both Windows installers", () => {
     expect(conf.bundle.windows.webviewInstallMode).toEqual({ type: "skip" });
     expect(conf.bundle.windows.nsis.installerHooks).toBe("windows/hooks.nsh");

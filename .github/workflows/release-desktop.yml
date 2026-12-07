@@ -1,5 +1,6 @@
 # Desktop installers for a release. Called by release.yml on a tag vX.Y.Z (never runs on its own): builds the
-# installers on macOS, Windows (.msi first, NSIS .exe second) and Linux and attaches them, the update files
+# installers on macOS, Windows (.msi first, NSIS .exe second) and Linux and attaches them, the extension for Claude
+# Desktop (open-model-viewer.mcpb), the update files
 # (latest.json + signatures, read only when a user clicks Check for Updates) and SHA256SUMS.txt to the DRAFT GitHub
 # Release that release.yml made. Publish the draft by hand.
 #
@@ -121,9 +122,25 @@ jobs:
           # WiX (MSI) accepts only numeric pre-release identifiers, so a beta (0.2.0-beta.1) gets the NSIS setup.exe only.
           args: ${{ matrix.args }} --config ${{ steps.signing.outputs.config }}${{ inputs.prerelease && runner.os == 'Windows' && ' --bundles nsis' || '' }}
 
+  claude:
+    name: Claude Desktop extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zip apps/claude-plugin and attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          cp apps/desktop/src-tauri/icons/128x128@2x.png icon.png
+          zip -j open-model-viewer.mcpb apps/claude-plugin/manifest.json apps/claude-plugin/start.mjs icon.png
+          upload=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .upload_url | sed 's/{.*}//')
+          curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @open-model-viewer.mcpb "$upload?name=open-model-viewer.mcpb"
+
   checksums:
     name: SHA-256 checksums
-    needs: build
+    needs: [build, claude]
     runs-on: ubuntu-latest
     steps:
       - name: Hash every installer in the draft and attach SHA256SUMS.txt

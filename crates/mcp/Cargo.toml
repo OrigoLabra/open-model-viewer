@@ -1,0 +1,19 @@
+[package]
+name = "omv-mcp"
+version = "0.0.0"
+description = "Open Model Viewer's MCP server: stdio on one side, a pipe to the running app on the other"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+# Named pipes (unix has its sockets in the standard library).
+[target.'cfg(windows)'.dependencies]
+interprocess = "2.4"
+widestring = "1"
+
+[dev-dependencies]
+tempfile = "3"

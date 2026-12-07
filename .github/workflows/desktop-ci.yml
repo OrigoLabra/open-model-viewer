@@ -1,5 +1,6 @@
 # Desktop CI on pull requests: Rust checks and tests, then a debug build of the app on all three platforms
-# (no installers, nothing published).
+# (no installers, nothing published), each tried as an assistant's MCP server. Windows gets a release build: only that
+# is a program without a console, whose stdin and stdout must be shown to work.
 name: desktop-ci
 
 on:
@@ -7,6 +8,8 @@ on:
     paths:
       - "apps/desktop/**"
       - "apps/web/**"
+      - "apps/claude-plugin/**"
+      - "crates/**"
       - "packages/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -47,7 +50,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-22.04]
+        # Linux: a display and a session bus of its own, as a desktop has. The runner's own bus has no display, and what
+        # GTK and WebKit ask the desktop over it can wait long for an answer.
+        include:
+          - { os: macos-latest, profile: debug, args: --debug, program: open-model-viewer }
+          - { os: windows-latest, profile: release, args: "", program: open-model-viewer.exe }
+          - {
+              os: ubuntu-22.04,
+              profile: debug,
+              args: --debug,
+              program: open-model-viewer,
+              with: xvfb-run -a dbus-run-session --,
+            }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -64,4 +78,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @open-model-viewer/desktop tauri build --debug --no-bundle
+      - run: pnpm --filter @open-model-viewer/desktop tauri build ${{ matrix.args }} --no-bundle
+      - name: The pipe between --mcp and the app
+        run: cargo test -p omv-mcp --locked
+      - name: The app as an assistant's MCP server
+        run: ${{ matrix.with }} node apps/desktop/scripts/try-mcp.mjs target/${{ matrix.profile }}/${{ matrix.program }}
+      - name: The same as Claude's extension starts it
+        run: ${{ matrix.with }} node apps/desktop/scripts/try-mcp.mjs target/${{ matrix.profile }}/${{ matrix.program }} --plugin

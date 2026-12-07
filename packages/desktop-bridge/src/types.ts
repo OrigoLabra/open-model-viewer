@@ -4,7 +4,7 @@
 import type { NativeEngine } from "./native-engine.ts";
 
 /** How a model reached the app. Every route ends in the same queue in the shell. */
-export type OpenSource = "dialog" | "association" | "drop" | "recent" | "argv";
+export type OpenSource = "dialog" | "association" | "drop" | "recent" | "argv" | "assistant";
 
 /** A model the user asked to open. Mirrors `OpenRequest` in apps/desktop/src-tauri/src/open.rs. */
 export interface OpenRequest {
@@ -43,6 +43,19 @@ export interface NativeEngineStatus {
   memory?: number | null;
 }
 
+/** A question of an AI assistant. Mirrors `Call` in apps/desktop/src-tauri/src/mcp.rs. */
+export interface McpCall {
+  id: number;
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+/** The answer, or (`refused`) why there is none. */
+export interface McpAnswer {
+  text: string;
+  refused: boolean;
+}
+
 export type Unsubscribe = () => void;
 
 /**
@@ -70,6 +83,14 @@ export interface DesktopHost {
   recentFiles(): Promise<RecentFile[]>;
   openRecent(path: string): Promise<void>;
   clearRecentFiles(): Promise<void>;
+  /** Whether the app has its window (an assistant can start it without); with `show`, it gets it. */
+  window(show?: boolean): Promise<boolean>;
+  /** Calls `handler` when an app started without its window gets it. */
+  onWindowShown(handler: () => void): Promise<Unsubscribe>;
+  /** Answers the questions of AI assistants, also those asked before the UI subscribed. */
+  onMcpCall(handler: (call: McpCall) => Promise<McpAnswer>): Promise<Unsubscribe>;
+  /** Saves a table (.xlsx, .csv) in Downloads, never over another file; its path. */
+  saveTable(name: string, data: Uint8Array): Promise<string>;
   nativeEngine(): Promise<NativeEngineStatus>;
   /** The native engine: opens a model by path, streams its geometry and reads its data from Rust. */
   native: NativeEngine;
