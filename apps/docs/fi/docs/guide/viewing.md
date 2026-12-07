@@ -29,7 +29,7 @@ taulukon yhteensä-rivillä.
   eteenpäin.
 - Sovita koko malli tai valinta näkymään.
 
-Piilotettuja ja läpinäkyviä osia ei huomioida: kierto ja zoomaus kohdistuvat osiin, jotka eivät ole läpinäkyviä.
+Piilotettuja, läpinäkyviä ja pois leikattuja osia ei huomioida: kierto ja zoomaus kohdistuvat muihin osiin.
 
 ### Näkymäkuutio
 
@@ -82,7 +82,8 @@ Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa C
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
-näppäimellä `[`), **Näkyvyys**-valikko ja **Kerrokset**-valikko. Kun viet osoittimen kuvakkeen päälle, näet, mitä se tekee.
+näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko ja **Leikkaus**-työkalu. Kun viet osoittimen kuvakkeen
+päälle, näet, mitä se tekee.
 
 Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
 malleissa ei ole ryhmittelyyn mitään, kuvake on himmeä ja kertoo syyn.
@@ -120,7 +121,7 @@ kokonaan. Jos yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyv
   taulukosta valitut osat jäävät näkyviin ja muut himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä.
   Sama kohta ottaa toiminnon pois päältä.
 - **Näytä kaikki** (Shift + H) palauttaa näkymän ennalleen: kaikki piilotettu ja kaikki kerrokset tulevat näkyviin, eikä
-  mikään ole läpinäkyvää. Tilat jäävät niin kuin niiden kytkin on.
+  mikään ole läpinäkyvää tai leikattu. Tilat jäävät niin kuin niiden kytkin on.
 
 Kumpikin läpinäkyvyys vaatii, että jotain on valittuna. Vain toinen on päällä kerrallaan: toisen valinta lopettaa toisen.
 
@@ -133,6 +134,29 @@ klikkaus näyttää kerrokset väliltä. Näkyvät kerrokset on merkitty, ja **K
 Osat, jotka eivät ole missään kerroksessa (esimerkiksi maanpinta), ovat luettelon lopussa omalla rivillään **(ei
 kerrosta)**. Ne näkyvät, kun se rivi tai kaikki kerrokset on valittu. Piilottamasi osat ja pois päältä olevat tilat pysyvät
 piilossa, kun kerros vaihtuu.
+
+## Leikkaus
+
+Saksikuvake leikkaa mallin auki. Kun työkalu on päällä, 3D-näkymän alareunan pieni palkki kertoo, mitä voit tehdä
+seuraavaksi.
+
+- **Leikkaa pintaa pitkin:** klikkaa pintaa. Kaikki pinnan edessä oleva lähtee pois. Toisen pinnan klikkaus lisää uuden
+  leikkauksen.
+- **Leikkaa kerroksesta:** valitse palkista **Kerroksesta**. Kaikki, mikä on yli 1,2 m kerroksen lattian yläpuolella,
+  lähtee pois.
+- **Siirrä leikkausta:** vedä sen nuolesta, tai pidä Ctrl (Macissa myös Cmd) pohjassa ja pyöritä rullaa: ylöspäin leikkaus
+  menee poispäin sinusta. Rulla siirtää viimeksi käytettyä leikkausta, jonka nuoli on kirkkain.
+- **Käännä** poistaa näkyvistä toisen puolen, **Poista** poistaa viimeksi käytetyn leikkauksen ja **Poista kaikki** kaikki
+  leikkaukset.
+
+Esc, palkin × tai kuvake lopettaa työkalun, mutta leikkaukset jäävät: kuvake pysyy korostettuna, ja valitset osia ja
+kierrät mallia kuten muutenkin. Pois leikattua ei voi klikata, vaan klikkaus osuu sen takana olevaan. Klikkaa kuvaketta
+uudelleen, kun haluat jatkaa leikkaamista. Näytä kaikki (Shift + H) poistaa myös leikkaukset.
+
+Umpinaisten osien leikkauspinta on täytetty. Suuressa mallissa täyttö tulee näkyviin, kun leikkauksen siirto pysähtyy.
+Läpinäkyviä osia ja avoimia pintoja, kuten maanpintaa, ei täytetä.
+
+Leikkaus muuttaa vain sitä, mitä näet: taulukot, niiden summat ja näkyvien osien määrä pysyvät samoina.
 
 ## Seuraavaksi
 

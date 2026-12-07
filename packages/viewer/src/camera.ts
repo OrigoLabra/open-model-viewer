@@ -26,24 +26,28 @@ export interface RayHit {
   /** Along the ray, from its origin. */
   distance: number;
   point: Vector3;
+  /** The face's normal there (unit), on the side the ray comes from. */
+  normal: Vector3;
 }
 
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
 const _p = new Vector3();
+const _v = new Vector3();
 
 /**
  * The nearest triangle the ray meets, and its element. Elements whose box the ray misses cost one box test; the others
  * are tried nearest box first, and the search stops once a hit is nearer than the next box. No acceleration structure
  * is built, so this costs no memory; the boxes the view keeps anyway do the culling. `skip` leaves elements out (the
- * hidden ones), and hits nearer than `near` (in front of the near plane, so not drawn) do not count.
+ * hidden ones), and hits nearer than `near` (in front of the near plane, so not drawn) or farther than `far` do not count.
  */
 export function raycastElements(
   ray: Ray,
   elements: Iterable<[number, RayElement]>,
   skip: (id: number) => boolean,
   near = 0,
+  far = Number.POSITIVE_INFINITY,
 ): RayHit | null {
   const boxes: { d: number; id: number; e: RayElement }[] = [];
   for (const [id, e] of elements) {
@@ -54,8 +58,9 @@ export function raycastElements(
   let best: RayHit | null = null;
   for (const { d, id, e } of boxes) {
     if (best && d > best.distance) break;
-    for (const part of e.parts) best = nearest(ray, id, part.chunk, part.i0, part.in, undefined, near, best);
-    for (const p of e.placed ?? []) best = nearest(ray, id, p.template, 0, p.template.ind.length, p.matrix, near, best);
+    for (const part of e.parts) best = nearest(ray, id, part.chunk, part.i0, part.in, undefined, near, far, best);
+    for (const p of e.placed ?? [])
+      best = nearest(ray, id, p.template, 0, p.template.ind.length, p.matrix, near, far, best);
   }
   return best;
 }
@@ -69,6 +74,7 @@ function nearest(
   n: number,
   m: ArrayLike<number> | undefined,
   near: number,
+  far: number,
   best: RayHit | null,
 ): RayHit | null {
   const { ind, pos } = mesh;
@@ -79,8 +85,10 @@ function nearest(
     // double-sided, as drawn
     if (!ray.intersectTriangle(_a, _b, _c, false, _p)) continue;
     const t = _p.distanceTo(ray.origin);
-    if (t < near || (best && t >= best.distance)) continue;
-    best = { id, distance: t, point: _p.clone() };
+    if (t < near || t > far || (best && t >= best.distance)) continue;
+    const normal = new Vector3().subVectors(_b, _a).cross(_v.subVectors(_c, _a)).normalize();
+    if (normal.dot(ray.direction) > 0) normal.negate();
+    best = { id, distance: t, point: _p.clone(), normal };
   }
   return best;
 }
@@ -158,7 +166,6 @@ export function wheelScale(px: number): number {
 }
 
 const _q = new Quaternion();
-const _v = new Vector3();
 
 /**
  * OrbitControls turns the camera about its target; this is the shift (added to both the camera and the target) that

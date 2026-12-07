@@ -199,6 +199,9 @@ importers:
 
   packages/viewer:
     dependencies:
+      '@ifc-lite/drawing-2d':
+        specifier: 5.3.1
+        version: 5.3.1
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -633,6 +636,9 @@ packages:
 
   '@ifc-lite/data@7.2.0':
     resolution: {integrity: sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q==}
+
+  '@ifc-lite/drawing-2d@5.3.1':
+    resolution: {integrity: sha512-rIRfiF56VASTrT7WbiyvbiYtGaUeMzcQ956EjbU2KxmbcImcBHfprI6UDSrmznPI1LYywOBWx+j4Vq/5t0Lltg==}
 
   '@ifc-lite/encoding@2.5.0':
     resolution: {integrity: sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw==}
@@ -2645,6 +2651,11 @@ snapshots:
   '@ifc-lite/data@7.2.0':
     dependencies:
       '@ifc-lite/encoding': 2.5.0
+
+  '@ifc-lite/drawing-2d@5.3.1':
+    dependencies:
+      '@ifc-lite/data': 7.2.0
+      '@ifc-lite/geometry': 9.1.0
 
   '@ifc-lite/encoding@2.5.0': {}
 
