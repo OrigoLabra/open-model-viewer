@@ -128,7 +128,28 @@ describe("visibility", () => {
       expect([0, 1, 2].map((s) => v.isVisible(inSlot(s, space)))).toEqual([true, true, true]);
     });
 
-    it("the class list's box is the same switch", () => {
+    it("the eye of a row of all of them is the same switch, and of a storey's row it is not", () => {
+      const row = (key: string, ...ids: number[]) => ({ key, depth: 0, open: false, own: [], ids: () => ids });
+      const [spaces, walls] = [row("spaces", space), row("walls", wall1, wall2)];
+      session.toggleRow("l", spaces);
+      expect([ui().spaces, visible()]).toEqual([true, geometry]);
+      session.toggleRow("l", spaces);
+      expect([ui().spaces, visible()]).toEqual([false, [wall1, wall2, pipe]]);
+      const storey = row("storey", ...geometry);
+      session.toggleRow("l", storey);
+      session.toggleRow("l", storey);
+      expect([ui().spaces, visible()]).toEqual([false, [wall1, wall2, pipe]]);
+      // together with another row
+      session.pickRow("l", [spaces, walls], 0, { ctrlKey: false, metaKey: false, shiftKey: false });
+      session.pickRow("l", [spaces, walls], 1, { ctrlKey: false, metaKey: false, shiftKey: true });
+      session.toggleRow("l", walls);
+      expect([ui().spaces, visible()]).toEqual([false, [pipe]]);
+      session.toggleRow("l", walls);
+      expect([ui().spaces, visible()]).toEqual([true, geometry]);
+      session.select({ ids: [] });
+    });
+
+    it("a class shown or hidden as a whole is the same switch", () => {
       session.showClasses([SPACE, "IfcWall"], false);
       expect([ui().spaces, visible()]).toEqual([false, [pipe]]);
       session.showClasses([SPACE, "IfcWall"], true);
