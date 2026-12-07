@@ -37,7 +37,13 @@
   "tools": {
     "label": "Työkalut",
     "structure": "Rakenne",
-    "visibility": "Näkyvyys"
+    "structureHint": "Mallin osat puuna",
+    "visibility": "Näkyvyys",
+    "visibilityHint": "Tilat, läpinäkyvyys, näytä kaikki",
+    "storeys": "Kerrokset",
+    "storeysHint": "Näytä yksi tai useampi kerros",
+    "noModel": "Avaa ensin malli",
+    "noStoreys": "Mallissa ei ole kerroksia"
   },
   "file": {
     "dropTitle": "Pudota IFC-tiedosto tähän",
@@ -98,8 +104,10 @@
     "showAll": "Näytä kaikki",
     "showAllHint": "Näytä kaikki (Shift+H)",
     "spaces": "Tilat",
-    "seeThrough": "Muut läpinäkyviksi",
+    "selectionSeeThrough": "Valinta läpinäkyväksi",
+    "othersSeeThrough": "Muut läpinäkyviksi",
     "seeThroughHint": "valitse ensin osia",
+    "allStoreys": "Kaikki kerrokset",
     "clear": "Poista valinta (Esc)",
     "allVisible": "Kaikki näkyvät",
     "cube": {

@@ -44,6 +44,41 @@ const once = <T>(f: () => T): (() => T) => {
   };
 };
 
+/** A storey as the tree by storey and the storeys menu show it. */
+export interface Storey {
+  /** Its name; "" for the elements without a storey. */
+  key: string;
+  ids: number[];
+}
+
+/** The elements the grouped trees list: not the spatial containers, the spaces where asked for. */
+export function treeElements(m: ModelIndex, spaces: boolean): number[] {
+  const listed = (cls: string) => !SPATIAL.has(cls) || (spaces && cls === "IfcSpace");
+  return m
+    .elements()
+    .filter((e) => listed(e.cls))
+    .map((e) => e.id);
+}
+
+/** These elements by storey, from the top down: storeys of the same name are one, over the models too. Last those
+ *  without a storey. */
+export function byStorey(m: ModelIndex, ids: Iterable<number>): Storey[] {
+  const out = new Map<string, Storey & { elevation: number }>();
+  const keys = new Map<number, string>();
+  for (const id of ids) {
+    const st = m.storeyOf(id);
+    let key = st == null ? "" : keys.get(st);
+    if (st != null && key == null) keys.set(st, (key = m.name(st) || m.get(st)?.longName || `#${st}`));
+    key ??= "";
+    let s = out.get(key);
+    if (!s) out.set(key, (s = { key, ids: [], elevation: (st != null && m.elevation(st)) || 0 }));
+    s.ids.push(id);
+  }
+  return [...out.values()]
+    .sort((a, b) => +!a.key - +!b.key || b.elevation - a.elevation || compareText(a.key, b.key))
+    .map(({ key, ids }) => ({ key, ids }));
+}
+
 function below(n: TreeNode, out: number[] = []): number[] {
   out.push(n.id);
   for (const c of n.children) below(c, out);
@@ -126,25 +161,17 @@ function groupedTree(
   L: Labels,
   models: readonly TreeModel[],
 ): TNode[] {
-  const ids: number[] = [];
-  const spaces = mode === "storey" || mode === "model";
-  for (const e of m.elements()) if (!SPATIAL.has(e.cls) || (spaces && e.cls === "IfcSpace")) ids.push(e.id);
+  const ids = treeElements(m, mode === "storey" || mode === "model");
   const cls = (id: number) => classLabel(L, m.cls(id));
-  const storeyRank = new Map<string, number>();
-  const storey = (id: number) => {
-    const st = m.storeyOf(id);
-    if (st == null) return t("tree.noStorey");
-    const n = m.name(st) || m.get(st)?.longName || `#${st}`;
-    if (!storeyRank.has(n)) storeyRank.set(n, m.elevation(st) ?? 0);
-    return n;
-  };
+  const storeys = mode === "storey" ? byStorey(m, ids) : [];
+  const storeyOf = new Map(storeys.flatMap((s) => s.ids.map((id) => [id, s.key || t("tree.noStorey")] as const)));
   const typeOf = (id: number) => {
     const e = m.get(id);
     return e?.typeName || e?.objectType || t("tree.noType");
   };
   const [first, second, empty]: [(id: number) => string[], (id: number) => string, string] =
     mode === "storey"
-      ? [(id) => [storey(id)], cls, t("tree.noStorey")]
+      ? [(id) => [storeyOf.get(id) ?? ""], cls, ""]
       : mode === "type"
         ? [(id) => [cls(id)], typeOf, ""]
         : mode === "model"
@@ -160,8 +187,8 @@ function groupedTree(
   const tree = new Map<string, Map<string, number[]>>();
   // by model the top groups are the open models by their slot (two files may have the same name), in their order
   const bySlot = new Map(mode === "model" ? models.map((x) => [String(x.slot), x]) : []);
-  const place = [...bySlot.keys()];
-  for (const slot of place) tree.set(slot, new Map());
+  for (const slot of bySlot.keys()) tree.set(slot, new Map());
+  const place = mode === "storey" ? storeys.map((s) => s.key || t("tree.noStorey")) : [...bySlot.keys()];
   for (const id of ids) {
     const b = second(id);
     for (const a of first(id)) {
@@ -172,12 +199,9 @@ function groupedTree(
       list.push(id);
     }
   }
-  // storeys from the top down, the empty group last
+  // the models and the storeys in their own order, the empty group last
   const order = (x: string, y: string) =>
-    place.indexOf(x) - place.indexOf(y) ||
-    (x === empty ? 1 : y === empty ? -1 : 0) ||
-    (mode === "storey" ? (storeyRank.get(y) ?? 0) - (storeyRank.get(x) ?? 0) : 0) ||
-    compareText(x, y);
+    place.indexOf(x) - place.indexOf(y) || (x === empty ? 1 : y === empty ? -1 : 0) || compareText(x, y);
   const tops = [...tree].sort((a, b) => order(a[0], b[0]));
   const name = (id: number) => m.name(id) || m.get(id)?.typeName || "";
   return tops.map(([a, sub]) => {

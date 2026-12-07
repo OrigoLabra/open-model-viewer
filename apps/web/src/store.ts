@@ -29,6 +29,12 @@ export type Selection = {
   fromTable?: boolean;
 };
 
+/** The storeys shown alone, as keys of `session.storeys`, and the one a Shift range starts from. */
+export interface ShownStoreys {
+  keys: readonly string[];
+  anchor: string;
+}
+
 /** The steps of opening a model (their words are in the locale files under progress.*). */
 export type Stage = "read" | "geometry" | "properties";
 
@@ -109,8 +115,10 @@ export interface UiState extends Remembered {
   selection: Selection;
   /** The spaces are shown (off at first: they cover the rooms' contents). */
   spaces: boolean;
-  /** Everything but what was selected is see-through. */
-  seeThrough: boolean;
+  /** What is see-through: nothing, elements made so, or everything but what was selected. */
+  seeThrough: "none" | "some" | "others";
+  /** The storeys shown (null: all of them). */
+  storeys: ShownStoreys | null;
   /** Bumped when the model's visibility changed. */
   visVersion: number;
   /** Bumped when the tables were rebuilt (new model, language, property columns). */
@@ -198,7 +206,8 @@ export const useUi = create<UiState>((set) => ({
   indexing: null,
   selection: { ids: [] },
   spaces: false,
-  seeThrough: false,
+  seeThrough: "none",
+  storeys: null,
   visVersion: 0,
   dataVersion: 0,
   sort: { key: null, dir: 1 },

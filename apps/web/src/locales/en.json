@@ -37,7 +37,13 @@
   "tools": {
     "label": "Tools",
     "structure": "Structure",
-    "visibility": "Visibility"
+    "structureHint": "The model's parts as a tree",
+    "visibility": "Visibility",
+    "visibilityHint": "Spaces, see-through, show all",
+    "storeys": "Storeys",
+    "storeysHint": "Show one storey or several",
+    "noModel": "Open a model first",
+    "noStoreys": "The model has no storeys"
   },
   "file": {
     "dropTitle": "Drop an IFC file here",
@@ -98,8 +104,10 @@
     "showAll": "Show all",
     "showAllHint": "Show all (Shift+H)",
     "spaces": "Spaces",
-    "seeThrough": "Others see-through",
+    "selectionSeeThrough": "Selection see-through",
+    "othersSeeThrough": "Others see-through",
     "seeThroughHint": "select something first",
+    "allStoreys": "All storeys",
     "clear": "Clear the selection (Esc)",
     "allVisible": "All visible",
     "cube": {

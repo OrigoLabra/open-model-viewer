@@ -55,8 +55,8 @@ m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
 
 ## Rakennepuu ja näkyvyys
 
-Vasemman reunan kuvakepalkista avautuvat **Rakenne**-paneeli (myös näppäimellä `[`) ja **Näkyvyys**-valikko. Kun viet
-osoittimen kuvakkeen päälle, näet sen nimen ja pikanäppäimen.
+Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
+näppäimellä `[`), **Näkyvyys**-valikko ja **Kerrokset**-valikko. Kun viet osoittimen kuvakkeen päälle, näet, mitä se tekee.
 
 Puun yläpuolen valikosta valitaan ryhmittely: sijainti (tontti → rakennus → kerros), kerroksittain, tyypeittäin,
 järjestelmätyypeittäin tai malleittain. Malleittain jokainen avoin tiedosto on oma rivinsä, jonka alla ovat sen luokat
@@ -70,11 +70,26 @@ Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja t
 
 - **Tilat** näyttää ja piilottaa huonetilojen kappaleet. Sovelluksen käynnistyessä ne ovat piilossa, koska ne peittävät
   huoneiden sisällön. Luokkaluettelon Tilat-ruutu on sama kytkin.
-- **Muut läpinäkyviksi** himmentää kaiken muun kuin valinnan. Klikkaus, kierto ja zoomaus menevät himmeiden osien läpi
-  muihin osiin. Valitse ensin osia. Kun toiminto on päällä, puusta tai taulukosta valitut osat jäävät näkyviin ja muut
-  himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä. Sama kohta ottaa toiminnon pois päältä.
-- **Näytä kaikki** (Shift + H) palauttaa kaiken piilotetun. Tilat jäävät niin kuin niiden kytkin on, eikä läpinäkyvyys
-  mene pois päältä.
+- **Valinta läpinäkyväksi** himmentää valitut osat, esimerkiksi katon tai seinän, jotta näet niiden taakse. Klikkaus,
+  kierto ja zoomaus menevät himmeiden osien läpi muihin osiin. Osia voi himmentää lisää yksi kerrallaan. Himmeä osa
+  valitaan puusta tai taulukosta, ja sama kohta palauttaa sen ennalleen.
+- **Muut läpinäkyviksi** toimii toisin päin: kaikki muu kuin valinta himmenee. Kun toiminto on päällä, puusta tai
+  taulukosta valitut osat jäävät näkyviin ja muut himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä.
+  Sama kohta ottaa toiminnon pois päältä.
+- **Näytä kaikki** (Shift + H) palauttaa näkymän ennalleen: kaikki piilotettu ja kaikki kerrokset tulevat näkyviin, eikä
+  mikään ole läpinäkyvää. Tilat jäävät niin kuin niiden kytkin on.
+
+Kumpikin läpinäkyvyys vaatii, että jotain on valittuna. Vain toinen on päällä kerrallaan: toisen valinta lopettaa toisen.
+
+### Kerrokset-valikko
+
+Valikossa ovat avoimien mallien kerrokset ylhäältä alas; samannimiset kerrokset ovat yksi rivi. Klikkaus näyttää vain sen
+kerroksen, ja valikko jää auki seuraavaa varten. Ctrl + klikkaus (Macissa Cmd) lisää kerroksen tai poistaa sen, Shift +
+klikkaus näyttää kerrokset väliltä. Näkyvät kerrokset on merkitty, ja **Kaikki kerrokset** tuo loput takaisin.
+
+Osat, jotka eivät ole missään kerroksessa (esimerkiksi maanpinta), ovat luettelon lopussa omalla rivillään **(ei
+kerrosta)**. Ne näkyvät, kun se rivi tai kaikki kerrokset on valittu. Piilottamasi osat ja pois päältä olevat tilat pysyvät
+piilossa, kun kerros vaihtuu.
 
 ## Seuraavaksi
 

@@ -1,12 +1,12 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The tree by model: the open models by file, their classes, their elements.
+// The tree by model: the open models by file, their classes, their elements. The storeys' order, and the tree by storey.
 import { readFileSync } from "node:fs";
 import { expandIndex, globalId, ModelIndex, mergeIndexes, offsetIndex } from "@open-model-viewer/core";
 import { LABELS } from "@open-model-viewer/takeoff";
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
-import { buildTree, flatten, type TreeModel } from "../src/tree.ts";
+import { buildTree, byStorey, flatten, type TreeModel } from "../src/tree.ts";
 
 const sample = expandIndex(
   JSON.parse(readFileSync(new URL("../../../test-models/native-index/omv-sample.json", import.meta.url), "utf8")),
@@ -50,5 +50,34 @@ describe("the tree by model", () => {
     expect([empty.label, empty.count, empty.kids]).toEqual(["empty.ifc", 0, null]);
     expect(empty.ids()).toEqual([globalId(0, 999)]);
     expect(full.ids()).toEqual([globalId(1, 999)]);
+  });
+});
+
+describe("storeys", () => {
+  const up = 52; // "2. krs", above "1. krs"
+  const [wall, pipe] = ["IfcWall", "IfcPipeSegment"].map((c) => sample.elements.find((e) => e.cls === c)?.id);
+  const elements = sample.elements.map((e) => ({
+    ...e,
+    storey: e.id === wall ? up : e.id === pipe ? null : e.storey,
+  }));
+  const index = new ModelIndex(
+    mergeIndexes([0, 1].map((slot) => ({ label: `${slot}`, data: offsetIndex({ ...sample, elements }, slot) }))),
+  );
+
+  it("run from the top down, those of a name are one, and the elements without one come last", () => {
+    const ids = [pipe, wall, wall].map((id, i) => globalId(i === 2 ? 1 : 0, id as number));
+    expect(byStorey(index, [...ids, 12345])).toEqual([
+      { key: "2. krs", ids: ids.slice(1) },
+      { key: "", ids: [ids[0], 12345] },
+    ]);
+  });
+
+  it("are the same in the tree", () => {
+    const roots = buildTree(index, "storey", t, LABELS.en, []);
+    expect(roots.map((n) => [n.label, n.count])).toEqual([
+      ["2. krs", 2],
+      ["1. krs", 4],
+      ["tree.noStorey", 2],
+    ]);
   });
 });

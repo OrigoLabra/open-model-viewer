@@ -291,6 +291,9 @@ const U16 = 65535;
 const COLLAPSED = new Float32Array(16);
 COLLAPSED[15] = 1;
 
+/** Why the option's `hiddenClasses` are set aside (`setAside`). */
+const CLASS = "class";
+
 /** The see-through elements' material, in the place of a transparency. */
 const FAINT = -1;
 const FAINT_OPACITY = 0.1;
@@ -369,9 +372,9 @@ export class Viewer {
   readonly ready: Promise<void>;
   private elements = new Map<number, Element>();
   private chunks: Chunk[] = [];
-  /** Not drawn: the elements hidden, and those set aside. */
+  /** Not drawn: the elements hidden, and those set aside, by why they are. */
   private hidden = new Set<number>();
-  private aside = new Set<number>();
+  private aside = new Map<string, Set<number>>();
   /** Drawn faint, and not picked. */
   private faint = new Set<number>();
   private faintOpacity: number;
@@ -730,8 +733,8 @@ export class Viewer {
       else chunk.ranges.push({ id, start: k / 3, count: m.indices.length / 3 });
       if (m.ifcType && this.hiddenClasses.has(m.ifcType.toUpperCase())) {
         this.ofHiddenClasses.add(id);
-        if (this.asideNew && !this.aside.has(id)) {
-          this.aside.add(id);
+        if (this.asideNew && !this.isAside(id, CLASS)) {
+          this.asideFor(CLASS).add(id);
           this.touch(id); // it may have occurrences from an earlier batch
         }
       }
@@ -1331,7 +1334,7 @@ export class Viewer {
     this.controls.pivot = null;
     const inSlot = (id: number) => Math.floor(id / ID_STRIDE) === slot;
     for (const id of [...this.elements.keys()]) if (inSlot(id)) this.elements.delete(id);
-    for (const set of [this.hidden, this.aside, this.faint, this.ofHiddenClasses])
+    for (const set of [this.hidden, ...this.aside.values(), this.faint, this.ofHiddenClasses])
       for (const id of [...set]) if (inSlot(id)) set.delete(id);
     if (this.selected.some(inSlot)) {
       this.selected = this.selected.filter((id) => !inSlot(id));
@@ -1350,7 +1353,7 @@ export class Viewer {
     for (const t of this.tiles) slots.add(t.slot);
     for (const slot of slots) this.removeModel(slot);
     this.elements.clear();
-    for (const set of [this.hidden, this.aside, this.faint, this.ofHiddenClasses]) set.clear();
+    for (const set of [this.hidden, ...this.aside.values(), this.faint, this.ofHiddenClasses]) set.clear();
     this.selected = [];
     this.selectedSet.clear();
     this.base = null;
@@ -1572,19 +1575,19 @@ export class Viewer {
 
   /** Not drawn: hidden or set aside. */
   private gone(id: number): boolean {
-    return this.hidden.has(id) || this.aside.has(id);
+    return this.hidden.has(id) || this.isAside(id);
   }
 
   /** How many elements with geometry are visible (of every model in the view). */
   get visibleCount(): number {
-    return this.elements.size - this.aside.size - this.hiddenCount;
+    return this.elements.size - this.asideIds().size - this.hiddenCount;
   }
 
   /** How many elements with geometry are hidden; those set aside do not count. */
   get hiddenCount(): number {
-    let both = 0;
-    for (const id of this.aside) if (this.hidden.has(id)) both++;
-    return this.hidden.size - both;
+    let n = 0;
+    for (const id of this.hidden) if (!this.isAside(id)) n++;
+    return n;
   }
 
   async setVisible(ids: Iterable<number>, on: boolean): Promise<void> {
@@ -1593,14 +1596,30 @@ export class Viewer {
 
   /**
    * Sets elements aside, or takes them back: not drawn, yet not among the hidden (`hiddenCount`), and `setVisible` does
-   * not bring them back. What hides them otherwise stays as it was.
+   * not bring them back. What hides them otherwise stays as it was: `why` keeps apart what sets elements aside, and an
+   * element is back when nothing does. "class": the option's `hiddenClasses`.
    */
-  setAside(ids: Iterable<number>, on: boolean): void {
-    this.mark(this.aside, ids, on);
+  setAside(ids: Iterable<number>, on: boolean, why: string = CLASS): void {
+    this.mark(this.asideFor(why), ids, on);
   }
 
-  isAside(id: number): boolean {
-    return this.aside.has(id);
+  /** Whether an element is set aside: for this reason, or for any. */
+  isAside(id: number, why?: string): boolean {
+    if (why != null) return !!this.aside.get(why)?.has(id);
+    for (const set of this.aside.values()) if (set.has(id)) return true;
+    return false;
+  }
+
+  private asideFor(why: string): Set<number> {
+    let set = this.aside.get(why);
+    if (!set) this.aside.set(why, (set = new Set()));
+    return set;
+  }
+
+  /** Every element set aside. */
+  private asideIds(): ReadonlySet<number> {
+    const sets = [...this.aside.values()].filter((s) => s.size);
+    return sets.length === 1 ? sets[0] : new Set(sets.flatMap((s) => [...s]));
   }
 
   /** Draws elements faint, or solid again. The ray passes faint ones: they are not picked, turned about or zoomed to. */

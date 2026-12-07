@@ -64,7 +64,13 @@ function s(lang: Lang, key: string, vars: Record<string, string | number> = {}):
   return String(v).replace(/\{\{\s*(\w+)(?:,[^}]*)?\}\}/g, (_m, k: string) => String(vars[k] ?? ""));
 }
 
-async function openSample(page: Page, lang: Lang = "en", query = "", file = SAMPLE, elements = 3) {
+async function openSample(
+  page: Page,
+  lang: Lang = "en",
+  query = "",
+  file: string | { name: string; mimeType: string; buffer: Buffer } = SAMPLE,
+  elements = 3,
+) {
   await page.goto(`/${query}`);
   // the language and the default layout: settings from an earlier test do not leak in
   await page.evaluate((l) => localStorage.setItem("omv:settings", JSON.stringify({ lang: l, theme: "light" })), lang);
@@ -641,7 +647,7 @@ test("the tree: Ctrl adds and removes a row, Shift selects a range, and an eye s
 });
 
 /** Picks an entry of the visibility menu. */
-async function visibility(page: Page, entry: "spaces" | "see-through" | "show-all") {
+async function visibility(page: Page, entry: "spaces" | "selection" | "others" | "show-all") {
   await page.getByTestId("tool-visibility").click();
   await page.getByTestId(`vis-${entry}`).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -655,21 +661,51 @@ for (const lang of ["en", "fi"] as const) {
     const bar = page.getByRole("toolbar", { name: s(lang, "tools.label") });
     const structure = bar.getByRole("button", { name: s(lang, "tools.structure"), exact: true });
     const eye = bar.getByRole("button", { name: s(lang, "tools.visibility"), exact: true });
+    const storeys = bar.getByRole("button", { name: s(lang, "tools.storeys"), exact: true });
     const panel = page.locator(".side-left");
-    await expect(bar.getByRole("button")).toHaveCount(2);
-    expect((await bar.boundingBox())?.width).toBeLessThanOrEqual(48);
-    // without a model there is nothing to show or hide
-    await expect(eye).toBeDisabled();
+    /** The bar is at the window's left edge, its icons in their order. */
+    const fixed = async () => {
+      const box = await bar.boundingBox();
+      expect(box?.x).toBe(0);
+      expect(box?.width).toBeLessThanOrEqual(48);
+      expect(await bar.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(
+        ["structure", "visibility", "storeys"].map((id) => s(lang, `tools.${id}`)),
+      );
+    };
+    await fixed();
+    // without a model there is nothing to show or hide: the icons stay, dimmed, and tell so
+    await expect(structure).toBeEnabled();
+    for (const icon of [eye, storeys]) {
+      await expect(icon).toBeDisabled();
+      await icon.hover();
+      await expect(icon.locator(".tip")).toBeVisible();
+      await expect(icon.locator(".tip")).toContainText(s(lang, "tools.noModel"));
+      await page.mouse.move(700, 300);
+      await expect(icon.locator(".tip")).toBeHidden();
+    }
+    await structure.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(eye).toBeFocused();
+    await expect(eye.locator(".tip")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.setViewportSize({ width: 420, height: 720 });
+    await fixed();
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
     await expect(eye).toBeEnabled({ timeout: 30_000 });
+    await expect(storeys).toBeEnabled();
+    await fixed();
 
     // the panel: the icon and [ open and fold it, nothing is left of it folded
     await expect(panel).toBeVisible();
     await structure.hover();
     await expect(structure.locator(".tip")).toBeVisible();
-    await expect(structure.locator(".tip")).toHaveText(`${s(lang, "tools.structure")}[`);
+    await expect(structure.locator(".tip .tip-name")).toHaveText(`${s(lang, "tools.structure")}[`);
+    await expect(structure.locator(".tip")).toContainText(s(lang, "tools.structureHint"));
     await structure.click();
     await expect(panel).toHaveCount(0);
+    await fixed();
     await expect(structure).toHaveAttribute("aria-pressed", "false");
     await page.keyboard.press("[");
     await expect(panel).toBeVisible();
@@ -685,9 +721,11 @@ for (const lang of ["en", "fi"] as const) {
     const menu = page.getByRole("menu", { name: s(lang, "tools.visibility") });
     const spaces = menu.getByRole("menuitemcheckbox", { name: s(lang, "view.spaces") });
     await expect(spaces).toBeFocused();
-    // nothing selected: the others cannot be made see-through, the arrow skips it
-    await expect(menu.getByTestId("vis-see-through")).toBeDisabled();
-    await expect(menu.getByTestId("vis-see-through")).toContainText(s(lang, "view.seeThrough"));
+    // nothing selected: nothing can be made see-through, the arrow skips those entries
+    await expect(menu.getByTestId("vis-selection")).toBeDisabled();
+    await expect(menu.getByTestId("vis-selection")).toContainText(s(lang, "view.selectionSeeThrough"));
+    await expect(menu.getByTestId("vis-others")).toBeDisabled();
+    await expect(menu.getByTestId("vis-others")).toContainText(s(lang, "view.othersSeeThrough"));
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByTestId("vis-show-all")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -769,7 +807,7 @@ for (const backend of ["default", "webgl"] as const) {
     await wall(back).click();
     await page.mouse.move(0, 0);
     await steadySnap(page, "selected");
-    await visibility(page, "see-through");
+    await visibility(page, "others");
     await page.mouse.move(0, 0);
     await steadySnap(page, "faint");
     expect((await pixelDiff(page, "selected", "faint")).off).toBeGreaterThan(0.05);
@@ -810,9 +848,8 @@ for (const backend of ["default", "webgl"] as const) {
     await expect(page.getByTestId("sel-badge")).toHaveCount(0);
     await page.keyboard.press("Shift+H");
 
-    // off: as it was
+    // show all: as it was
     await page.getByTestId("model-close").last().click();
-    await visibility(page, "see-through");
     await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
     await expect.poll(() => faceOn(page, "front")).toBe(true);
     await page.mouse.move(0, 0);
@@ -820,9 +857,90 @@ for (const backend of ["default", "webgl"] as const) {
     expect((await pixelDiff(page, "normal", "off")).off).toBeLessThan(0.002);
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${front}`);
+
+    // the selection see-through: the click goes through it, and done again in the tree it is solid
+    await visibility(page, "selection");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "one");
+    expect((await pixelDiff(page, "off", "one")).off).toBeGreaterThan(0.05);
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(`Wall ${back}`);
+    await walls.click(); // folded when the other model was closed
+    await wall(front).click();
+    await page.getByTestId("tool-visibility").click();
+    await expect(page.getByTestId("vis-selection")).toHaveAttribute("aria-checked", "true");
+    await page.getByTestId("vis-selection").click();
+    await expect(page.getByTestId("tool-visibility")).not.toHaveClass(/ on/);
+    await page.keyboard.press("Escape");
+    await page.mouse.move(0, 0);
+    await steadySnap(page, "solid");
+    expect((await pixelDiff(page, "off", "solid")).off).toBeLessThan(0.002);
     expect(errors).toEqual([]);
   });
 }
+
+test("storeys: one, several or all of them shown, from their own menu", async ({ page }) => {
+  // the sample with its pipe upstairs and a wall on no storey
+  const ifc = readFileSync(SAMPLE, "utf8");
+  const there = "(#100,#400,#300),#50);";
+  expect(ifc).toContain(there);
+  const held = (n: number, what: string, where: string) =>
+    `#900${n}=IFCRELCONTAINEDINSPATIALSTRUCTURE('0YvctVUKr0kugbFTf53ZZ${n}',$,$,$,(${what}),${where});`;
+  const elsewhere = [held(1, "#300", "#52"), held(2, "#400", "#40")].join("\n");
+  const buffer = Buffer.from(ifc.replace(there, `(#100),#50);\n${elsewhere}`));
+  await openSample(page, "en", "", { name: "storeys.ifc", mimeType: "text/plain", buffer });
+  const visible = (count: number) =>
+    expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
+  const icon = page.getByTestId("tool-storeys");
+  const menu = page.getByRole("menu", { name: s("en", "tools.storeys") });
+  const storey = menu.getByTestId("storey");
+  const shown = (...names: string[]) => expect(menu.locator('[aria-checked="true"]')).toHaveText(names);
+  const none = s("en", "tree.noStorey");
+  await icon.click();
+  // from the top down, the elements without a storey last
+  await expect(storey).toHaveText(["2. krs", "1. krs", none]);
+  await shown(s("en", "view.allStoreys"));
+  await visible(3);
+  await expect(icon).not.toHaveClass(/ on/);
+  // one after another, the menu open
+  await storey.nth(0).click();
+  await shown("2. krs");
+  await visible(1);
+  await expect(icon).toHaveClass(/ on/);
+  await storey.nth(1).click();
+  await shown("1. krs");
+  await storey.nth(0).click({ modifiers: ["ControlOrMeta"] });
+  await shown("2. krs", "1. krs");
+  await visible(2);
+  await storey.nth(0).click();
+  await storey.nth(2).click({ modifiers: ["Shift"] });
+  await shown("2. krs", "1. krs", none);
+  await visible(3);
+  // what is hidden, and the spaces, stay so when the storey changes; a storey not shown is not hidden
+  await storey.nth(1).click();
+  await visible(1);
+  await expect(page.getByTestId("hidden-badge")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("classes").locator(".check", { hasText: "Walls" }).getByRole("checkbox").click();
+  await visible(0);
+  await icon.click();
+  await storey.nth(0).click();
+  await visible(1);
+  await storey.nth(1).click();
+  await visible(0);
+  await menu.getByTestId("storeys-all").click();
+  await expect(menu).toHaveCount(0);
+  await visible(1);
+  await expect(icon).not.toHaveClass(/ on/);
+  // show all brings back the other storeys too
+  await icon.click();
+  await storey.nth(2).click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+H");
+  await visible(3);
+  await expect(icon).not.toHaveClass(/ on/);
+});
 
 test("the tree by model: each model by its file, its classes and elements, and its eye hides it", async ({ page }) => {
   await openSample(page);
