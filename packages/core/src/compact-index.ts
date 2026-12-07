@@ -27,7 +27,7 @@ export const COMPACT_KINDS: readonly SetKind[] = [
   "pset",
   "qto",
 ];
-/** Units, 1-based in the format (0 is none). */
+/** The usual units, 1-based in the format (0 is none); any other is a string index, counted on from them. */
 export const COMPACT_UNITS: readonly string[] = ["m", "m²", "m³", "pcs", "kg", "s"];
 
 /** A value: a string index, a number wrapped in an array, yes/no, or null. */
@@ -79,11 +79,10 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
     for (let i = 0; i + 2 < flat.length; i += 3) {
       const v = flat[i + 1];
       const value: Value = typeof v === "number" ? S[v] : Array.isArray(v) ? v[0] : v;
+      const name = S[flat[i] as number];
       const unit = flat[i + 2] as number;
       out.push(
-        unit
-          ? { name: S[flat[i] as number], value, unit: COMPACT_UNITS[unit - 1] }
-          : { name: S[flat[i] as number], value },
+        unit ? { name, value, unit: COMPACT_UNITS[unit - 1] ?? S[unit - 1 - COMPACT_UNITS.length] } : { name, value },
       );
     }
     return out;

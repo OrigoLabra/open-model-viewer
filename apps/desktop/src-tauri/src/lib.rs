@@ -86,7 +86,6 @@ pub fn run() {
             native_engine::native_cancel,
             native_engine::native_model_index,
             native_engine::native_index_status,
-            native_engine::native_properties,
             native_engine::native_spatial_tree,
             native_engine::native_storeys,
             native_engine::native_clear_cache,

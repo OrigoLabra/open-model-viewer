@@ -297,9 +297,17 @@ function shared(rows: readonly Row[], key: string): number | null {
   return vs.size === 1 && typeof v === "number" ? v : null;
 }
 
-/** A figure as the table shows it. */
-const asShown = (v: number, digits: number) =>
-  Number(new Intl.NumberFormat("en", { maximumFractionDigits: digits, useGrouping: false }).format(v));
+/** A figure as the table shows it: its column's decimals, below 1 at least three significant digits. */
+const asShown = (v: number, digits: number) => {
+  const small = { maximumSignificantDigits: 3, roundingPriority: "morePrecision" };
+  return Number(
+    new Intl.NumberFormat("en", {
+      maximumFractionDigits: digits,
+      useGrouping: false,
+      ...(Math.abs(v) < 1 && Math.abs(v) >= 1e-12 ? small : {}),
+    }).format(v),
+  );
+};
 
 /** The CSV's total line is the table's total; its lines add up to it (within their rounding). */
 function checkCsv(ds: Dataset, keys: string[], total: Record<string, number | null>, where: string, bad: Bad): void {
@@ -358,7 +366,7 @@ function checkXlsx(ds: Dataset, keys: string[], total: Record<string, number | n
         ...m[4].matchAll(
           /<c r="([A-Z]+)\d+"( t="inlineStr")?(?: s="(\d+)")?>(?:<v>([^<]*)<\/v>|<is><t[^>]*>([^<]*)<\/t><\/is>)<\/c>/g,
         ),
-      ].map((c) => [c[1], { bold: c[3] === "1" || Number(c[3]) >= 6, num: c[4] != null ? Number(c[4]) : null }]),
+      ].map((c) => [c[1], { bold: c[3] === "1" || Number(c[3]) >= 17, num: c[4] != null ? Number(c[4]) : null }]),
     ),
   }));
   const col = (i: number) => {
@@ -369,17 +377,17 @@ function checkXlsx(ds: Dataset, keys: string[], total: Record<string, number | n
   const body = rows.slice(1, -1);
   const last = rows[rows.length - 1];
   const boldRow = (r: (typeof rows)[number]) => [...r.cells.values()].some((c) => c.bold);
-  const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
+  const r12 = (v: number) => Number(v.toPrecision(12));
   ds.cols.forEach((c: Col, i) => {
     if (c.num && c.noSum && i > 0) {
       const v = shared(ds.rows, c.key);
       const shown = last?.cells.get(col(i))?.num ?? null;
-      if ((v == null ? null : r6(v)) !== shown) bad(`${where}: workbook total ${c.key} ${shown} ≠ shared value ${v}`);
+      if ((v == null ? null : r12(v)) !== shown) bad(`${where}: workbook total ${c.key} ${shown} ≠ shared value ${v}`);
     }
     if (!c.num || c.noSum || i === 0) return;
     const t = total[c.key];
     const shown = last?.cells.get(col(i))?.num ?? null;
-    if ((t == null ? null : r6(t)) !== shown) bad(`${where}: workbook total ${c.key} ${shown} ≠ ${t}`);
+    if ((t == null ? null : r12(t)) !== shown) bad(`${where}: workbook total ${c.key} ${shown} ≠ ${t}`);
     const items = body.filter((r) => !boldRow(r)).reduce((a, r) => a + (r.cells.get(col(i))?.num ?? 0), 0);
     const tol = body.length * 1e-6 + 1e-9;
     if (t != null && Math.abs(items - t) > tol) bad(`${where}: workbook items' ${c.key} ${items} ≠ total ${t}`);

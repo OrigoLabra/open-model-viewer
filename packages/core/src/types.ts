@@ -1,13 +1,14 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-/** A property's value as the model gives it: text, a number (converted to metres, m², m³), yes/no, or nothing. */
+/** A property's value as the model gives it: text, a number (converted to SI units), yes/no, or nothing. */
 export type Value = string | number | boolean | null;
 
 export interface Prop {
   name: string;
   value: Value;
-  /** "m", "m²", "m³", "pcs", "kg", "s" – set where the value is a measure converted to SI units. */
+  /** The figure's unit: "m", "m²", "m³", "pcs", "kg", "s", or any other SI unit ("m³/s", "Pa", "°C") – set where the
+   *  model states what the figure is in. */
   unit?: string;
 }
 

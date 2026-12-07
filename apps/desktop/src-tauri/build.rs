@@ -22,7 +22,6 @@ const COMMANDS: &[&str] = &[
     "native_cancel",
     "native_model_index",
     "native_index_status",
-    "native_properties",
     "native_spatial_tree",
     "native_storeys",
     "native_clear_cache",

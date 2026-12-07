@@ -200,7 +200,7 @@ could keep, so the geometry goes to disk and the page takes it a piece at a time
  native_model_index(cacheKey) ─────────▶  the full model index (compact JSON, raw bytes), from <cacheKey>/ if
                                           cached, else built from the mapped file and cached there
  native_index_status(cacheKey)  ◀───────  its progress while it is built (polled)
- native_properties(cacheKey, id), native_spatial_tree, native_storeys ─▶ lazy, from the mapped file
+ native_spatial_tree(cacheKey), native_storeys ─▶ lazy, from the mapped file
  native_cancel(cacheKey)                   stops meshing between chunks (removes the half-made cache entry) and
                                           a running index build
 ```

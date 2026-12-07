@@ -26,6 +26,7 @@ import ifcopenshell.ifcopenshell_wrapper as wrapper
 CTX = Context(prec=60)
 SIG12 = Context(prec=12, rounding=ROUND_HALF_UP)
 SIG6 = Context(prec=6, rounding=ROUND_HALF_UP)
+SIG3 = Context(prec=3, rounding=ROUND_HALF_UP)
 
 # ---------------------------------------------------------------- figures and text
 
@@ -36,7 +37,7 @@ def dec(x):
 
 
 def clean(d):
-    """§2.4: 12 significant digits."""
+    """§2.7: 12 significant digits."""
     return SIG12.plus(d)
 
 
@@ -60,6 +61,12 @@ def same_value(d):
 
 def shown(d, digits):
     """§5.6."""
+    if Decimal("1e-12") <= abs(d) < 1:
+        digits = max(digits, -SIG3.plus(d).normalize().as_tuple().exponent)
+    return rounded(d, digits)
+
+
+def rounded(d, digits):
     r = d.quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP, CTX)
     s = format(r, "f")
     return s[1:] if r == 0 and s.startswith("-") else s
@@ -103,13 +110,27 @@ PREFIX = {
     "EXA": 18, "PETA": 15, "TERA": 12, "GIGA": 9, "MEGA": 6, "KILO": 3, "HECTO": 2, "DECA": 1, None: 0,
     "DECI": -1, "CENTI": -2, "MILLI": -3, "MICRO": -6, "NANO": -9, "PICO": -12, "FEMTO": -15, "ATTO": -18,
 }  # fmt: skip
+# IFC's SI units: unit type and name → its symbols with their powers, and the power of ten to the SI unit
 SI = {
-    ("LENGTHUNIT", "METRE"): ("m", 1, 0),
-    ("AREAUNIT", "SQUARE_METRE"): ("m²", 2, 0),
-    ("VOLUMEUNIT", "CUBIC_METRE"): ("m³", 3, 0),
-    ("MASSUNIT", "GRAM"): ("kg", 1, -3),
-    ("TIMEUNIT", "SECOND"): ("s", 1, 0),
-}
+    ("LENGTHUNIT", "METRE"): ({"m": 1}, 0),
+    ("AREAUNIT", "SQUARE_METRE"): ({"m": 2}, 0),
+    ("VOLUMEUNIT", "CUBIC_METRE"): ({"m": 3}, 0),
+    ("MASSUNIT", "GRAM"): ({"kg": 1}, -3),
+    ("THERMODYNAMICTEMPERATUREUNIT", "DEGREE_CELSIUS"): ({"°C": 1}, 0),
+    **{(kind + "UNIT", name): ({symbol: 1}, 0) for kind, name, symbol in (
+        ("TIME", "SECOND", "s"), ("ELECTRICCURRENT", "AMPERE", "A"), ("THERMODYNAMICTEMPERATURE", "KELVIN", "K"),
+        ("AMOUNTOFSUBSTANCE", "MOLE", "mol"), ("LUMINOUSINTENSITY", "CANDELA", "cd"), ("PLANEANGLE", "RADIAN", "rad"),
+        ("SOLIDANGLE", "STERADIAN", "sr"), ("FREQUENCY", "HERTZ", "Hz"), ("FORCE", "NEWTON", "N"),
+        ("PRESSURE", "PASCAL", "Pa"), ("ENERGY", "JOULE", "J"), ("POWER", "WATT", "W"),
+        ("ELECTRICCHARGE", "COULOMB", "C"), ("ELECTRICVOLTAGE", "VOLT", "V"), ("ELECTRICCAPACITANCE", "FARAD", "F"),
+        ("ELECTRICRESISTANCE", "OHM", "Ω"), ("ELECTRICCONDUCTANCE", "SIEMENS", "S"), ("MAGNETICFLUX", "WEBER", "Wb"),
+        ("MAGNETICFLUXDENSITY", "TESLA", "T"), ("INDUCTANCE", "HENRY", "H"), ("LUMINOUSFLUX", "LUMEN", "lm"),
+        ("ILLUMINANCE", "LUX", "lx"), ("RADIOACTIVITY", "BECQUEREL", "Bq"), ("ABSORBEDDOSE", "GRAY", "Gy"),
+        ("DOSEEQUIVALENT", "SIEVERT", "Sv"),
+    )},
+}  # fmt: skip
+ORDER = "W J N Pa kg mol A V C F Ω S Wb T H cd lm lx Hz Bq Gy Sv m s K °C rad sr".split()
+PI = Decimal("3.14159265358979323846264338327950288419716939937510")
 LABEL = {"LENGTHUNIT": "m", "AREAUNIT": "m²", "VOLUMEUNIT": "m³", "MASSUNIT": "kg", "TIMEUNIT": "s"}
 MEASURE = {
     "IfcLengthMeasure": "LENGTHUNIT",
@@ -129,18 +150,49 @@ QUANTITY = {
 }
 
 
-def si_factor(u):
-    """(kind of unit, what one of it is in SI units) of a unit the model states, or None."""
+def si_of(u):
+    """§2.3: the SI units a unit is made of, as {symbol: power}, and what one of it is in them; or None."""
     if u.is_a("IfcSIUnit"):
         si = SI.get((u.UnitType, u.Name))
-        return si and (u.UnitType, Decimal(1).scaleb(PREFIX[u.Prefix] * si[1] + si[2]))
-    if u.is_a("IfcConversionBasedUnit"):
+        return si and (si[0], Decimal(1).scaleb(PREFIX[u.Prefix] * next(iter(si[0].values())) + si[1]))
+    if u.is_a() == "IfcConversionBasedUnit":
         base = u.ConversionFactor.UnitComponent
-        base = si_factor(base) if base.is_a("IfcNamedUnit") else None
-        if not base or base[0] != u.UnitType:
+        if not base.is_a("IfcNamedUnit") or base.UnitType != u.UnitType:
             return None
-        return u.UnitType, CTX.multiply(dec(u.ConversionFactor.ValueComponent.wrappedValue), base[1])
+        si, factor = si_of(base), dec(u.ConversionFactor.ValueComponent.wrappedValue)
+        return (si[0], CTX.multiply(factor, si[1])) if si and factor > 0 else None
+    if u.is_a("IfcDerivedUnit"):
+        powers, one = Counter(), Decimal(1)
+        for e in u.Elements:
+            si = si_of(e.Unit)
+            if not si:
+                return None
+            for symbol, power in si[0].items():
+                powers["K" if symbol == "°C" else symbol] += power * e.Exponent
+            one = CTX.multiply(one, CTX.power(si[1], e.Exponent))
+        powers = {k: v for k, v in powers.items() if v}
+        return (powers, one) if powers and powers != {"K": 1} else None
     return None
+
+
+def unit_of(u):
+    """§2.3–5: (label, what one of it is) of a property's own unit, or None."""
+    si = si_of(u)
+    if not si or (u.is_a("IfcConversionBasedUnit") and u.UnitType == "THERMODYNAMICTEMPERATUREUNIT"):
+        return None
+    powers, one = si
+    if powers == {"rad": 1}:
+        one = CTX.divide(CTX.multiply(one, 180), PI)
+        return "°", Decimal(1) if abs(one - 1) < Decimal("1e-6") else one
+
+    def product(sign):
+        up = sorted(((ORDER.index(k), k, v * sign) for k, v in powers.items() if v * sign > 0))
+        return [k + (str(v).translate(str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")) if v > 1 else "") for _, k, v in up]
+
+    over, under = "·".join(product(1)) or "1", product(-1)
+    if len(under) > 1:
+        return f"{over}/({'·'.join(under)})", one
+    return f"{over}/{under[0]}" if under else over, one
 
 
 class Model:
@@ -154,7 +206,8 @@ class Model:
         for u in ua.Units if ua else ():
             kind = getattr(u, "UnitType", None)
             if kind in LABEL:
-                self.unit[kind] = si_factor(u)
+                si = si_of(u)
+                self.unit[kind] = si and (LABEL[kind], si[1])
         self._relations()
         self._structure()
         self.set_cache = {}
@@ -162,25 +215,22 @@ class Model:
 
     # ------------------------------------------------------------ figures
 
-    def measure(self, value, kind, own_unit):
+    def measure(self, value, kind, own_unit, temperature=False):
         """(figure, unit) of a number that is a measure of a kind (or None), with the unit its property states."""
         if not isinstance(value, Decimal):
             return value, None
         if own_unit is not None:
-            f = si_factor(own_unit)
-            if f is None or (kind and f[0] != kind):
-                if kind or getattr(own_unit, "UnitType", None) in LABEL:
-                    return value, None
-                f = None
-            if f and not kind and f[0] == "TIMEUNIT":
-                f = None
+            u = unit_of(own_unit)
+            if u and (u[0] != LABEL[kind] if kind else u[0] == "s"):
+                u = None
         else:
-            f = self.unit.get(kind) if kind else None
-        if not f:
+            u = self.unit.get(kind) if kind else None
+        if not u or (u[0] == "s" and u[1] != 1):
             return value, None
-        if f[0] == "TIMEUNIT" and f[1] != 1:
-            return value, None
-        return CTX.multiply(value, f[1]), LABEL[f[0]]
+        value = CTX.multiply(value, u[1])
+        if temperature and u[0] == "K":
+            return value - Decimal("273.15"), "°C"
+        return value, u[0]
 
     # ------------------------------------------------------------ relations
 
@@ -306,10 +356,8 @@ class Model:
             value = plain(getattr(q, attr))
             if q.is_a("IfcQuantityCount"):
                 v = (value, "pcs")
-            elif kind:
-                v = self.measure(value, kind, q.Unit)
             else:
-                v = (value, None)
+                v = self.measure(value, kind, q.Unit)
             out.setdefault(name, v)
 
     def _properties(self, items, prefix, out):
@@ -319,7 +367,9 @@ class Model:
                 self._properties(p.HasProperties or (), name + ".", out)
                 continue
             v = (None, None)
-            m = lambda x: self.measure(plain(x), MEASURE.get(x.is_a()) if x else None, p.Unit)  # noqa: E731
+            m = lambda x: self.measure(  # noqa: E731
+                plain(x), x and MEASURE.get(x.is_a()), p.Unit, x and x.is_a("IfcThermodynamicTemperatureMeasure")
+            )
             if p.is_a("IfcPropertySingleValue"):
                 v = m(p.NominalValue)
             elif p.is_a("IfcPropertyEnumeratedValue"):
@@ -330,11 +380,11 @@ class Model:
                 lo, hi = m(p.LowerBoundValue), m(p.UpperBoundValue)
                 point = m(p.SetPointValue) if hasattr(p, "SetPointValue") else (None, None)
                 unit = lo[1] or hi[1] or point[1]
-                v = (
-                    point[0]
-                    if point[0] is not None
-                    else " – ".join(text(x) for x in (lo[0], hi[0]) if x is not None)
-                ), unit
+                if point[0] is not None:
+                    v = point[0], unit
+                else:
+                    ends = " – ".join(text(x) for x in (lo[0], hi[0]) if x is not None)
+                    v = f"{ends} {unit}" if unit else ends, None
             elif p.is_a("IfcPropertyTableValue"):
                 a, b = p.DefiningValues or (), p.DefinedValues or ()
                 cell = lambda x: "null" if x is None else text(x)  # noqa: E731
@@ -393,7 +443,7 @@ class Model:
             thick = [self.measure(dec(x.LayerThickness), "LENGTHUNIT", None) for x in items]
             if items:
                 mm = [
-                    f"{shown(t[0] * 1000, 0)} mm" if t[1] else text(t[0])
+                    f"{rounded(t[0] * 1000, 0)} mm" if t[1] else text(t[0])
                     for t in thick
                 ]
                 out["Layers"] = (" / ".join(f"{n or '?'} {t}" for n, t in zip(names, mm)), None)

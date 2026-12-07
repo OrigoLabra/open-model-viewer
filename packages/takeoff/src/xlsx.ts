@@ -3,6 +3,7 @@
 // A minimal .xlsx writer (Office Open XML zipped with fflate): one sheet, a bold header row, numbers as
 // numbers, bold group rows with Excel's own row outline (the + / − buttons fold the groups like the table).
 import { strToU8, zipSync } from "fflate";
+import { clean, decimals } from "./figures.ts";
 
 export type Cell = string | number | null;
 
@@ -24,11 +25,10 @@ function colName(i: number): string {
   return s;
 }
 
-/** Decimals a number can be displayed with: 0 … 3. */
-const DIGITS = [0, 1, 2, 3];
-/** Styles: 0 plain, 1 bold, 2 + d a number with d decimals, 6 + d the same in bold. */
-const numberStyle = (digits: number | undefined, bold?: boolean) =>
-  (bold ? 6 : 2) + (DIGITS.includes(digits ?? 2) ? (digits ?? 2) : 2);
+/** Decimals a number can be displayed with: 0 … 14 (a small figure has more than its column, see `decimals`). */
+const DIGITS = Array.from({ length: 15 }, (_, d) => d);
+/** Styles: 0 plain, 1 bold, then a number with each of DIGITS, then the same in bold. */
+const numberStyle = (v: number, digits = 2, bold?: boolean) => 2 + (bold ? DIGITS.length : 0) + decimals(v, digits);
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="${DIGITS.length}">${DIGITS.map((d) => `<numFmt numFmtId="${164 + d}" formatCode="#,##0${d ? `.${"0".repeat(d)}` : ""}"/>`).join("")}</numFmts>
@@ -61,9 +61,9 @@ export function xlsx(
         .map((c, ci) => {
           if (c == null || c === "") return "";
           const ref = `${colName(ci)}${ri + 1}`;
-          // rounded to 6 decimals: sums carry float tails (123.67999999999999)
+          // sums carry float tails (123.67999999999999)
           if (typeof c === "number" && isFinite(c))
-            return `<c r="${ref}" s="${numberStyle(opts.digits?.[ci], r.bold)}"><v>${Math.round(c * 1e6) / 1e6}</v></c>`;
+            return `<c r="${ref}" s="${numberStyle(c, opts.digits?.[ci], r.bold)}"><v>${clean(c)}</v></c>`;
           return `<c r="${ref}" t="inlineStr"${r.bold ? ' s="1"' : ""}><is><t xml:space="preserve">${esc(String(c))}</t></is></c>`;
         })
         .join("");

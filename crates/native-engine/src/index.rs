@@ -26,7 +26,7 @@
 //!   "elevations": [[storey, metres], ..] }
 //! ```
 //! A prop is three slots: name (string index), value (string index, `[number]`, true/false or null) and unit
-//! (0 none, else 1-based into [`UNITS`]). `kind` indexes [`KINDS`].
+//! (0 none, else 1-based into [`UNITS`] and on from its end into the strings). `kind` indexes [`KINDS`].
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -48,11 +48,13 @@ use crate::model::Model;
 ///    names, their sets marked as theirs).
 /// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
 ///    not guessed; masses in kg.
-pub const INDEX_FORMAT_VERSION: u32 = 5;
+/// 6: units: any SI or derived unit a property or quantity states as its own (flow, power, pressure …).
+pub const INDEX_FORMAT_VERSION: u32 = 6;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
 pub const KINDS: &[&str] = &["attr", "type", "material", "class", "system", "group", "rel", "pset", "qto"];
+/// The usual units; any other goes to the strings.
 pub const UNITS: &[&str] = &["m", "m²", "m³", "pcs", "kg", "s"];
 /// `VIAS` of packages/core: the relations from an element to a host, in the order the wire format numbers them.
 pub const VIAS: &[&str] = &["covers", "fills", "nests", "aggregates", "group"];
@@ -94,9 +96,9 @@ const K_REL: u8 = 6;
 const K_PSET: u8 = 7;
 const K_QTO: u8 = 8;
 
-const U_PCS: u8 = 4;
+const U_PCS: u32 = 4;
 
-/// The unit types converted (time only labelled), reader.ts `UNIT_TYPES`.
+/// The unit types whose project unit counts (reader.ts `UNIT_TYPES`). Every other figure needs a unit of its own.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum UnitType {
     Len,
@@ -118,25 +120,122 @@ impl UnitType {
         })
     }
 
-    /// The SI unit's name in IFC, our unit (1-based into [`UNITS`]), the power its prefix is raised to and the SI
-    /// unit's own power of ten (a gram is 10⁻³ kg).
-    fn si(self) -> (&'static str, u8, i32, i32) {
+    /// Our unit of it, 1-based into [`UNITS`].
+    fn code(self) -> u32 {
         match self {
-            Self::Len => ("METRE", 1, 1, 0),
-            Self::Area => ("SQUARE_METRE", 2, 2, 0),
-            Self::Vol => ("CUBIC_METRE", 3, 3, 0),
-            Self::Mass => ("GRAM", 5, 1, -3),
-            Self::Time => ("SECOND", 6, 1, 0),
+            Self::Len => 1,
+            Self::Area => 2,
+            Self::Vol => 3,
+            Self::Mass => 5,
+            Self::Time => U_SECOND,
         }
     }
 }
 
-/// A unit the model states: one of it is `factor` × 10^`exp` of our unit of its type (reader.ts `Scale`).
-#[derive(Clone, Copy, Debug)]
+const U_SECOND: u32 = 6;
+
+/// reader.ts `SI_UNITS`: IFC's SI units by name: the unit type it is of, the symbol, the symbol's power (a prefix is
+/// raised to it) and what is left of the power of ten (a gram is 10⁻³ kg).
+fn si_unit(name: &str) -> Option<(&'static str, &'static str, i32, i32)> {
+    Some(match name {
+        "METRE" => ("LENGTHUNIT", "m", 1, 0),
+        "SQUARE_METRE" => ("AREAUNIT", "m", 2, 0),
+        "CUBIC_METRE" => ("VOLUMEUNIT", "m", 3, 0),
+        "GRAM" => ("MASSUNIT", "kg", 1, -3),
+        "SECOND" => ("TIMEUNIT", "s", 1, 0),
+        "AMPERE" => ("ELECTRICCURRENTUNIT", "A", 1, 0),
+        "KELVIN" => ("THERMODYNAMICTEMPERATUREUNIT", "K", 1, 0),
+        "DEGREE_CELSIUS" => ("THERMODYNAMICTEMPERATUREUNIT", "°C", 1, 0),
+        "MOLE" => ("AMOUNTOFSUBSTANCEUNIT", "mol", 1, 0),
+        "CANDELA" => ("LUMINOUSINTENSITYUNIT", "cd", 1, 0),
+        "RADIAN" => ("PLANEANGLEUNIT", "rad", 1, 0),
+        "STERADIAN" => ("SOLIDANGLEUNIT", "sr", 1, 0),
+        "HERTZ" => ("FREQUENCYUNIT", "Hz", 1, 0),
+        "NEWTON" => ("FORCEUNIT", "N", 1, 0),
+        "PASCAL" => ("PRESSUREUNIT", "Pa", 1, 0),
+        "JOULE" => ("ENERGYUNIT", "J", 1, 0),
+        "WATT" => ("POWERUNIT", "W", 1, 0),
+        "COULOMB" => ("ELECTRICCHARGEUNIT", "C", 1, 0),
+        "VOLT" => ("ELECTRICVOLTAGEUNIT", "V", 1, 0),
+        "FARAD" => ("ELECTRICCAPACITANCEUNIT", "F", 1, 0),
+        "OHM" => ("ELECTRICRESISTANCEUNIT", "Ω", 1, 0),
+        "SIEMENS" => ("ELECTRICCONDUCTANCEUNIT", "S", 1, 0),
+        "WEBER" => ("MAGNETICFLUXUNIT", "Wb", 1, 0),
+        "TESLA" => ("MAGNETICFLUXDENSITYUNIT", "T", 1, 0),
+        "HENRY" => ("INDUCTANCEUNIT", "H", 1, 0),
+        "LUMEN" => ("LUMINOUSFLUXUNIT", "lm", 1, 0),
+        "LUX" => ("ILLUMINANCEUNIT", "lx", 1, 0),
+        "BECQUEREL" => ("RADIOACTIVITYUNIT", "Bq", 1, 0),
+        "GRAY" => ("ABSORBEDDOSEUNIT", "Gy", 1, 0),
+        "SIEVERT" => ("DOSEEQUIVALENTUNIT", "Sv", 1, 0),
+        _ => return None,
+    })
+}
+
+/// reader.ts `SYMBOLS`: the order of the symbols in a derived unit's label.
+const SYMBOLS: &[&str] = &[
+    "W", "J", "N", "Pa", "kg", "mol", "A", "V", "C", "F", "Ω", "S", "Wb", "T", "H", "cd", "lm", "lx", "Hz", "Bq", "Gy",
+    "Sv", "m", "s", "K", "rad", "sr",
+];
+
+const TEMPERATURE: &str = "THERMODYNAMICTEMPERATUREUNIT";
+
+/// A unit the model states: one of it is `num` / `den` × 10^`exp` of the product of `symbols` to their powers; `ty` is
+/// IFC's unit type, of a derived unit "" (reader.ts `Scale`).
 struct Scale {
-    ty: UnitType,
-    factor: f64,
+    ty: &'static str,
+    symbols: HashMap<&'static str, i32>,
+    num: f64,
+    den: f64,
     exp: i32,
+}
+
+/// The unit of a figure (its code in the output) and how to get there (reader.ts `Unit`).
+#[derive(Clone, Copy)]
+struct Unit {
+    code: u32,
+    num: f64,
+    den: f64,
+    exp: i32,
+}
+
+/// reader.ts `unitLabel`: the label of symbols to their powers: m³/s, W/(m²·K), 1/s.
+fn unit_label(symbols: &HashMap<&'static str, i32>) -> String {
+    let part = |sign: i32| -> Vec<String> {
+        let power = |p: i32| {
+            let digits = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+            p.to_string().bytes().map(|d| digits[usize::from(d - b'0')]).collect::<String>()
+        };
+        SYMBOLS
+            .iter()
+            .filter_map(|s| match symbols.get(s).copied().unwrap_or(0) * sign {
+                1 => Some((*s).to_string()),
+                p if p > 1 => Some(format!("{s}{}", power(p))),
+                _ => None,
+            })
+            .collect()
+    };
+    let (up, down) = (part(1).join("·"), part(-1));
+    match down.len() {
+        0 => up,
+        n => {
+            let up = if up.is_empty() { "1" } else { &up };
+            if n > 1 { format!("{up}/({})", down.join("·")) } else { format!("{up}/{}", down[0]) }
+        }
+    }
+}
+
+/// A figure to 12 significant digits (JavaScript's `toPrecision(12)`).
+fn clean(v: V) -> V {
+    match v {
+        V::Num(n) => V::Num(format!("{n:.11e}").parse().unwrap_or(n)),
+        v => v,
+    }
+}
+
+/// `x` × 10^`e`. Divided by 1000, not multiplied by 0.001: 102 mm is 0.102 m, not 0.10200000000000001.
+fn scaled(x: f64, e: i32) -> f64 {
+    if e < 0 { x / pow10(-e) } else { x * pow10(e) }
 }
 
 /// SI prefixes as powers of ten (reader.ts `PREFIX`).
@@ -489,7 +588,7 @@ enum Out {
 struct P {
     name: u32,
     value: Out,
-    unit: u8,
+    unit: u32,
 }
 
 /// Exact identity of a prop, for storing equal prop lists once (numbers by their bits).
@@ -623,7 +722,8 @@ struct Reader<'a> {
     attr_sorts: HashMap<(String, &'static str), AttrSort>,
     class_names: HashMap<String, u32>,
     /// The project's units by type; one it does not state (or states as something unknown) is None.
-    units: [Option<Scale>; 5],
+    units: [Option<Unit>; 5],
+    own_units: HashMap<u32, Option<Unit>>,
     defs: HashMap<u32, Vec<(u32, bool)>>,
     type_of: HashMap<u32, u32>,
     material_of: HashMap<u32, u32>,
@@ -666,6 +766,7 @@ impl<'a> Reader<'a> {
             attr_sorts: HashMap::new(),
             class_names: HashMap::new(),
             units: [None; 5],
+            own_units: HashMap::new(),
             defs: HashMap::new(),
             type_of: HashMap::new(),
             material_of: HashMap::new(),
@@ -720,7 +821,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn prop(&mut self, name: &str, value: &V, unit: u8) -> P {
+    fn prop(&mut self, name: &str, value: &V, unit: u32) -> P {
         P { name: self.s(name), value: self.out(value), unit }
     }
 
@@ -801,54 +902,124 @@ impl<'a> Reader<'a> {
         n
     }
 
-    /// reader.ts `metric`: a figure of a unit type in our unit, with it: converted by the unit its property states
-    /// (`own`), else the project's. A unit the model does not state is never guessed.
-    fn metric(&mut self, v: f64, ty: Option<UnitType>, own: Option<u32>) -> (f64, u8) {
-        let s = match own {
+    /// A unit's code in the output: 1-based into [`UNITS`], on from its end into the strings.
+    fn unit_code(&mut self, label: &str) -> u32 {
+        match UNITS.iter().position(|u| *u == label) {
+            Some(i) => i as u32 + 1,
+            None => self.s(label) + 1 + UNITS.len() as u32,
+        }
+    }
+
+    fn unit_label(&self, code: u32) -> &str {
+        let i = code as usize - 1;
+        UNITS.get(i).copied().unwrap_or_else(|| &self.strings[i - UNITS.len()])
+    }
+
+    /// reader.ts `metric`: a figure in SI units, with its unit: by the unit its property states (`own`), else for a
+    /// length, area, volume, mass or time by the project's. A unit the model does not state is never guessed.
+    /// `temperature`: the figure is an absolute temperature, not a difference.
+    fn metric(&mut self, v: f64, ty: Option<UnitType>, own: Option<u32>, temperature: bool) -> (f64, u32) {
+        let u = match own {
             // a property's own unit also says what a bare number is; a time's only where it is a time already
-            Some(u) => self.unit_scale(u, 0).filter(|s| match ty {
-                Some(t) => s.ty == t,
-                None => s.ty != UnitType::Time,
+            Some(id) => self.own_unit(id).filter(|u| match ty {
+                Some(t) => u.code == t.code(),
+                None => u.code != U_SECOND,
             }),
             None => ty.and_then(|t| self.units[t as usize]),
         };
-        match s {
-            Some(s) if s.ty != UnitType::Time || (s.factor == 1.0 && s.exp == 0) => {
-                // divided by 1000, not multiplied by 0.001: 102 mm is 0.102 m, not 0.10200000000000001
-                let x = v * s.factor;
-                (if s.exp < 0 { x / pow10(-s.exp) } else { x * pow10(s.exp) }, s.ty.si().1)
-            }
-            _ => (v, 0),
+        let Some(u) = u.filter(|u| u.code != U_SECOND || (u.num == 1.0 && u.den == 1.0 && u.exp == 0)) else {
+            return (v, 0);
+        };
+        let si = scaled(v * u.num / u.den, u.exp);
+        if temperature && u.code == self.unit_code("K") {
+            return (si - 273.15, self.unit_code("°C"));
         }
+        (si, u.code)
+    }
+
+    /// reader.ts `ownUnit`: the unit a property states, or None when there is no telling what its figures are in SI
+    /// units.
+    fn own_unit(&mut self, id: u32) -> Option<Unit> {
+        if let Some(u) = self.own_units.get(&id) {
+            return *u;
+        }
+        let u = self.read_own_unit(id);
+        self.own_units.insert(id, u);
+        u
+    }
+
+    fn read_own_unit(&mut self, id: u32) -> Option<Unit> {
+        let s = self.unit_scale(id, 0)?;
+        let label = if s.symbols.get("°C") == Some(&1) { "°C".to_string() } else { unit_label(&s.symbols) };
+        // no unit left (m/m), or a temperature scale whose zero is not stated (a degree Fahrenheit)
+        if label.is_empty() || (label == "K" && s.ty.is_empty()) {
+            return None;
+        }
+        if s.ty == TEMPERATURE && self.kw(id) != "IFCSIUNIT" {
+            return None;
+        }
+        if label != "rad" {
+            return Some(Unit { code: self.unit_code(&label), num: s.num, den: s.den, exp: s.exp });
+        }
+        // angles in degrees; a degree is one, however many digits of π / 180 the model gives it
+        let deg = 180.0 / std::f64::consts::PI;
+        let code = self.unit_code("°");
+        if (scaled(s.num / s.den * deg, s.exp) - 1.0).abs() < 1e-6 {
+            return Some(Unit { code, num: 1.0, den: 1.0, exp: 0 });
+        }
+        Some(Unit { code, num: s.num * deg, den: s.den, exp: s.exp })
     }
 
     /// reader.ts `unitScale`: what a unit entity is in SI units.
     fn unit_scale(&mut self, id: u32, depth: u32) -> Option<Scale> {
         let l = self.line(id)?;
-        let ty = UnitType::from_ifc(&text(l.get("UnitType")))?;
         if depth > 4 {
             return None;
         }
         let kind = self.kw(id);
-        if kind == "IFCSIUNIT" {
-            let (name, _, power, base) = ty.si();
-            if val(l.get("Name"), true) != V::Str(name.into()) {
-                return None;
-            }
-            let e = match val(l.get("Prefix"), true) {
-                V::Null => 0,
-                V::Str(p) if p.is_empty() => 0,
-                p => prefix_exp(&p.js_string())?,
-            };
-            return Some(Scale { ty, factor: 1.0, exp: e * power + base });
+        if kind == "IFCDERIVEDUNIT" {
+            return self.derived_scale(&refs(l.get("Elements")), depth);
         }
-        if !kind.starts_with("IFCCONVERSIONBASEDUNIT") {
+        let ty = text(l.get("UnitType"));
+        if kind == "IFCSIUNIT" {
+            let (si_type, symbol, power, base) = si_unit(&text(l.get("Name"))).filter(|u| u.0 == ty)?;
+            let prefix = text(l.get("Prefix"));
+            let e = if prefix.is_empty() { 0 } else { prefix_exp(&prefix)? };
+            let symbols = HashMap::from([(symbol, power)]);
+            return Some(Scale { ty: si_type, symbols, num: 1.0, den: 1.0, exp: e * power + base });
+        }
+        if kind != "IFCCONVERSIONBASEDUNIT" {
             return None;
         }
         let m = self.line(ref_(l.get("ConversionFactor"))?)?;
         let V::Num(factor) = val(m.get("ValueComponent"), true) else { return None };
-        let s = self.unit_scale(ref_(m.get("UnitComponent"))?, depth + 1).filter(|s| s.ty == ty)?;
-        Some(Scale { ty, factor: factor * s.factor, exp: s.exp })
+        let s = self.unit_scale(ref_(m.get("UnitComponent"))?, depth + 1)?;
+        (factor > 0.0 && s.ty == ty && !ty.is_empty()).then_some(Scale { num: factor * s.num, ..s })
+    }
+
+    fn derived_scale(&mut self, elements: &[u32], depth: u32) -> Option<Scale> {
+        let mut out = Scale { ty: "", symbols: HashMap::new(), num: 1.0, den: 1.0, exp: 0 };
+        for &e in elements {
+            let l = self.line(e)?;
+            let V::Num(n) = val(l.get("Exponent"), true) else { return None };
+            let s = self.unit_scale(ref_(l.get("Unit"))?, depth + 1).filter(|s| !s.ty.is_empty())?;
+            if n.fract() != 0.0 || n.abs() > 9.0 {
+                return None;
+            }
+            let n = n as i32;
+            for (symbol, p) in s.symbols {
+                // a degree of difference
+                *out.symbols.entry(if symbol == "°C" { "K" } else { symbol }).or_default() += p * n;
+            }
+            for _ in 0..n.abs() {
+                out.num *= if n > 0 { s.num } else { s.den };
+                out.den *= if n > 0 { s.den } else { s.num };
+            }
+            out.exp += s.exp * n;
+        }
+        // powers of ten and factors a float holds
+        let ok = out.exp.abs() <= 300 && [out.num, out.den].iter().all(|x| *x > 1e-300 && *x < 1e300);
+        (!elements.is_empty() && ok).then_some(out)
     }
 
     fn read(&mut self) -> Result<(Vec<u8>, IndexCounts), IndexError> {
@@ -891,7 +1062,7 @@ impl<'a> Reader<'a> {
             if cls == storey_cls {
                 let l = self.line(id);
                 if let V::Num(v) = val(get(l.as_ref(), "Elevation"), true) {
-                    elevations.push((id, self.metric(v, Some(UnitType::Len), None).0));
+                    elevations.push((id, self.metric(v, Some(UnitType::Len), None, false).0));
                 }
             }
         }
@@ -915,8 +1086,10 @@ impl<'a> Reader<'a> {
         let Some(ua) = ref_(get(pl.as_ref(), "UnitsInContext")) else { return };
         let ul = self.line(ua);
         for u in refs(get(ul.as_ref(), "Units")) {
-            if let Some(s) = self.unit_scale(u, 0) {
-                self.units[s.ty as usize] = Some(s);
+            if let Some(s) = self.unit_scale(u, 0)
+                && let Some(ty) = UnitType::from_ifc(s.ty)
+            {
+                self.units[ty as usize] = Some(Unit { code: ty.code(), num: s.num, den: s.den, exp: s.exp });
             }
         }
     }
@@ -1321,7 +1494,7 @@ impl<'a> Reader<'a> {
             }
             match (v, k.measure) {
                 (V::Num(n), Some(ty)) => {
-                    let (m, unit) = self.metric(n, Some(ty), None);
+                    let (m, unit) = self.metric(n, Some(ty), None, false);
                     out.push(self.prop(name, &V::Num(m), unit));
                 }
                 (v, _) => out.push(self.prop(name, &v, 0)),
@@ -1574,7 +1747,7 @@ impl<'a> Reader<'a> {
         let l = self.line(id);
         let kind = self.kw(id);
         let mut names: Vec<String> = Vec::new();
-        let mut props: Vec<(String, V, u8)> = Vec::new();
+        let mut props: Vec<(String, V, u32)> = Vec::new();
         let set = |r: &mut Self, a: Option<&AttributeValue>| r.line_of(ref_(a));
         match kind.as_str() {
             "IFCMATERIALLAYERSETUSAGE" => {
@@ -1619,7 +1792,7 @@ impl<'a> Reader<'a> {
         text(get(l.as_ref(), "Name"))
     }
 
-    fn layers(&mut self, ls: Option<&Line>, names: &mut Vec<String>, props: &mut Vec<(String, V, u8)>) {
+    fn layers(&mut self, ls: Option<&Line>, names: &mut Vec<String>, props: &mut Vec<(String, V, u32)>) {
         let items: Vec<Option<Line>> = refs(get(ls, "MaterialLayers")).into_iter().map(|x| self.line(x)).collect();
         *names = items
             .iter()
@@ -1628,11 +1801,11 @@ impl<'a> Reader<'a> {
                 if n.is_empty() { text(get(x.as_ref(), "Name")) } else { n }
             })
             .collect();
-        let thick: Vec<(f64, u8)> = items
+        let thick: Vec<(f64, u32)> = items
             .iter()
             .map(|x| {
                 let t = val(get(x.as_ref(), "LayerThickness"), true).to_number();
-                self.metric(t, Some(UnitType::Len), None)
+                self.metric(t, Some(UnitType::Len), None, false)
             })
             .collect();
         let set_name = val(get(ls, "LayerSetName"), true);
@@ -1693,14 +1866,16 @@ impl<'a> Reader<'a> {
 
     /// reader.ts `measure`: a value, a figure converted where the model states its unit (its property's own, else the
     /// project's for its measure type).
-    fn measure(&mut self, a: Option<&AttributeValue>, own: Option<u32>) -> (V, u8) {
-        let ty = match a {
-            Some(AttributeValue::Typed { name, .. }) => measure_type(name),
-            _ => None,
+    fn measure(&mut self, a: Option<&AttributeValue>, own: Option<u32>) -> (V, u32) {
+        let (ty, temperature) = match a {
+            Some(AttributeValue::Typed { name, .. }) => {
+                (measure_type(name), &**name == "IFCTHERMODYNAMICTEMPERATUREMEASURE")
+            }
+            _ => (None, false),
         };
         match val(a, true) {
             V::Num(n) => {
-                let (v, unit) = self.metric(n, ty, own);
+                let (v, unit) = self.metric(n, ty, own, temperature);
                 (V::Num(v), unit)
             }
             v => (v, 0),
@@ -1750,9 +1925,9 @@ impl<'a> Reader<'a> {
             let own = ref_(l.get("Unit"));
             let name = format!("{prefix}{}", text(l.get("Name")));
             let (value, unit) = match q {
-                Quantity::Measure(ty) => self.metric(v, Some(ty), own),
+                Quantity::Measure(ty) => self.metric(v, Some(ty), own, false),
                 Quantity::Count => (v, U_PCS),
-                Quantity::Number => (v, 0),
+                Quantity::Number => self.metric(v, None, own, false),
             };
             props.push(self.prop(&name, &V::Num(value), unit));
         }
@@ -1779,7 +1954,7 @@ impl<'a> Reader<'a> {
                 "IFCPROPERTYENUMERATEDVALUE" => V::Str(join_list(list(pl.get("EnumerationValues")))),
                 "IFCPROPERTYLISTVALUE" => V::Str(join_list(list(pl.get("ListValues")))),
                 "IFCPROPERTYBOUNDEDVALUE" => {
-                    // "min – max" (the set point if given)
+                    // the set point, else "min – max unit"
                     let own = ref_(pl.get("Unit"));
                     let (lo, u1) = self.measure(pl.get("LowerBoundValue"), own);
                     let (hi, u2) = self.measure(pl.get("UpperBoundValue"), own);
@@ -1788,8 +1963,13 @@ impl<'a> Reader<'a> {
                     if sp != V::Null {
                         sp
                     } else {
-                        let parts: Vec<V> = [lo, hi].into_iter().filter(|x| *x != V::Null).collect();
-                        V::Str(join(&parts, " – "))
+                        let parts: Vec<V> = [lo, hi].into_iter().filter(|x| *x != V::Null).map(clean).collect();
+                        let mut range = join(&parts, " – ");
+                        if unit != 0 {
+                            range = format!("{range} {}", self.unit_label(unit));
+                            unit = 0;
+                        }
+                        V::Str(range)
                     }
                 }
                 "IFCPROPERTYTABLEVALUE" => {
