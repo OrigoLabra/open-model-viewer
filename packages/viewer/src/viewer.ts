@@ -6,8 +6,14 @@
 // Meshes arrive in batches while a model is still being meshed. Every batch becomes merged meshes per transparency
 // (vertex colours, double-sided: IFC's triangle winding is unreliable), and each element knows its triangles' range
 // there, so a pick tests only the triangles of the elements whose box the ray meets. Selection recolours an element's
-// vertices; hiding collapses its triangles (the original indexes are kept aside only for meshes that have hidden
+// vertices; hiding leaves its triangles out of the indexes drawn (a copy of them, kept only for meshes that have hidden
 // elements). The scene is drawn only when something changed – an idle view costs no GPU time.
+//
+// See-through elements (`setSeeThrough`) are drawn faint and the ray passes them. Only a mesh that has some gets a
+// faint twin, so the normal view costs nothing: the twin shares the mesh's geometry – a merged mesh's indexes are put
+// solid ones first, then the faint ones, and each of the two draws its share; an instanced mesh's twin has matrices of
+// its own; a tile's twin finds its parts in the colour table. The faint ones are drawn first and leave no depth, so
+// however many of them are in front, the solid elements stay clear.
 //
 // Repeated geometry (IFClite gives a batch's repeated elements once, with each occurrence's place) is drawn instanced:
 // a template is uploaded once – found again by its contents when a later batch brings it too – and one instanced mesh
@@ -53,6 +59,7 @@ import {
   type HeldArrays,
   type ViewerVariant,
 } from "./debug.ts";
+import { drawn } from "./drawn.ts";
 import { decodeTile } from "./tile-format.ts";
 import { type CubeLabels, type Dir, ViewCube, viewDirection } from "./viewcube.ts";
 
@@ -115,8 +122,10 @@ export interface TileSource {
 export interface ViewerOptions {
   /** Colour of selected elements. */
   highlight?: THREE.ColorRepresentation;
-  /** IFC classes hidden when they arrive (spaces cover the rooms' contents). Upper or schema case. */
+  /** IFC classes set aside when they arrive (spaces cover the rooms' contents; see `setAside`). Upper or schema case. */
   hiddenClasses?: string[];
+  /** How opaque see-through elements are, 0–1. */
+  seeThroughOpacity?: number;
   /** WebGL 2 even where WebGPU is available. */
   forceWebGL?: boolean;
   /** How much of a geometry tile is drawn (cull.ts); what is not given keeps its default (`CULLING_DEFAULTS`). */
@@ -158,13 +167,17 @@ export interface ViewerDebugStats {
 }
 
 /**
- * A merged mesh: one batch of one model, one transparency. Its positions and indexes stay here (the ray needs them;
- * hiding rewrites the indexes); its normals and colours only until the GPU has them (see `release`).
+ * A merged mesh: one batch of one model, one transparency. Its positions and indexes stay here (the ray needs them);
+ * its normals and colours only until the GPU has them (see `release`).
  */
 interface Chunk {
   slot: number;
   mesh: THREE.Mesh;
-  /** Its geometry's index and position arrays (for the ray; hiding rewrites the index in place). */
+  /** Draws its see-through elements (null: it has none). */
+  ghost: THREE.Mesh | null;
+  material: THREE.Material;
+  /** Its indexes and positions (for the ray). The geometry draws these indexes, or a copy without the hidden elements
+   *  and with the see-through ones last (drawn.ts). */
   ind: Uint16Array | Uint32Array;
   pos: Float32Array;
   /** Its normals and colours while the GPU does not have them yet; null after. */
@@ -174,9 +187,6 @@ interface Chunk {
   parts: Part[];
   /** Triangle ranges by element, in triangle order. */
   ranges: { id: number; start: number; count: number }[];
-  /** The original indexes, kept once an element of this mesh was hidden. */
-  orig: Uint16Array | Uint32Array | null;
-  hidden: number;
 }
 
 /** Vertices a merged mesh takes at most where it can: its indexes then fit in 16 bits (half the bytes of 32). */
@@ -216,9 +226,10 @@ interface InstGroup {
   alpha: number;
   /** Null until its first write; made anew (larger) when its occurrences outgrow it. */
   mesh: THREE.InstancedMesh | null;
+  /** Draws its see-through occurrences (null: it has none). */
+  ghost: THREE.InstancedMesh | null;
   /** In instance order. */
   parts: InstPart[];
-  hidden: number;
   box: THREE.Box3;
 }
 
@@ -240,7 +251,9 @@ interface TileMesh {
   index: number;
   source: TileSource;
   meshes: THREE.Mesh[];
-  /** The parts' colours as drawn (sRGB bytes; alpha 255 shown, 0 hidden), TABLE_WIDTH parts a row. */
+  /** The same geometries drawing the see-through parts (empty: it has none). */
+  ghosts: THREE.Mesh[];
+  /** The parts' colours as drawn (sRGB bytes; alpha 255 shown, TEXEL_FAINT see-through, 0 hidden), TABLE_WIDTH a row. */
   table: THREE.DataTexture;
   texels: Uint8Array;
   /** Each part's element and own colour (sRGB bytes, 3 a part). */
@@ -248,6 +261,8 @@ interface TileMesh {
   rgb: Uint8Array;
   /** Its meshes' arrays are here (not yet on the GPU, or read again after the GPU dropped the view). */
   loaded: boolean;
+  /** Being read again: not drawn until it is here. */
+  waiting: boolean;
   /** Its meshes' elements by size (largest first), for leaving out what is too small to see (cull.ts). */
   orders: SizeOrder[];
   /** Its box in the view's frame. */
@@ -275,6 +290,15 @@ const U16 = 65535;
 /** A hidden occurrence: every point of it at one place, so it draws nothing. */
 const COLLAPSED = new Float32Array(16);
 COLLAPSED[15] = 1;
+
+/** Why the option's `hiddenClasses` are set aside (`setAside`). */
+const CLASS = "class";
+
+/** The see-through elements' material, in the place of a transparency. */
+const FAINT = -1;
+const FAINT_OPACITY = 0.1;
+/** A see-through part's alpha in its tile's colour table: the tiles' own material draws the ones above a half. */
+const TEXEL_FAINT = 64;
 
 /**
  * OrbitControls turning about a pivot instead of its target: after each update the turn it made is moved onto the
@@ -348,8 +372,19 @@ export class Viewer {
   readonly ready: Promise<void>;
   private elements = new Map<number, Element>();
   private chunks: Chunk[] = [];
+  /** Not drawn: the elements hidden, and those set aside, by why they are. */
   private hidden = new Set<number>();
+  private aside = new Map<string, Set<number>>();
+  /** Drawn faint, and not picked. */
+  private faint = new Set<number>();
+  private faintOpacity: number;
   private hiddenClasses: Set<string>;
+  /** The elements known to be of the option's `hiddenClasses`. */
+  readonly ofHiddenClasses = new Set<number>();
+  /** Whether elements of the option's `hiddenClasses` are set aside as they arrive. */
+  asideNew = true;
+  /** Whether elements are see-through as they arrive. */
+  seeThroughNew = false;
   private selected: number[] = [];
   private selectedSet = new Set<number>();
   /** One material per transparency, shared by the merged meshes; and one for the instanced meshes. */
@@ -391,6 +426,7 @@ export class Viewer {
   private ray = new THREE.Raycaster();
   private touched = new Set<Chunk>();
   private touchedGroups = new Set<InstGroup>();
+  private touchedTiles = new Set<TileMesh>();
   /** Every merged mesh's box together (the zoom's limits scale with it); null until there is a mesh. */
   private bounds: THREE.Box3 | null = null;
   private glide: Glide | null = null;
@@ -424,6 +460,7 @@ export class Viewer {
   ) {
     this.highlight = new THREE.Color(opts.highlight ?? 0x1f6bff);
     this.hiddenClasses = new Set((opts.hiddenClasses ?? []).map((c) => c.toUpperCase()));
+    this.faintOpacity = opts.seeThroughOpacity ?? FAINT_OPACITY;
     this.forceWebGL = opts.forceWebGL ?? false;
     this.debug = opts.debug;
     this.variant = opts.debug?.variant ?? DEFAULT_VARIANT;
@@ -643,12 +680,13 @@ export class Viewer {
     const col = new Uint8Array(verts * 4).fill(255);
     const ind = verts <= MESH_VERTICES ? new Uint16Array(idx) : new Uint32Array(idx);
     const geom = new THREE.BufferGeometry();
-    const mesh = new THREE.Mesh(geom, this.material(alpha));
+    const material = this.material(alpha);
+    const mesh = new THREE.Mesh(geom, material);
     // drawn (so uploaded) at once even where the camera does not look, so its normals and colours can go
     mesh.frustumCulled = false;
-    const chunk: Chunk = { slot, mesh, ind, pos, nor, col, parts: [], ranges: [], orig: null, hidden: 0 };
+    const chunk: Chunk = { slot, mesh, ghost: null, material, ind, pos, nor, col, parts: [], ranges: [] };
     const hl = this.highlightBytes();
-    const hideNow: number[] = [];
+    let hiddenNow = false;
     let v = 0;
     let k = 0;
     for (const m of list) {
@@ -659,8 +697,7 @@ export class Viewer {
       const dz = o[2] - this.base[2];
       const n = m.positions.length / 3;
       const id = slot * ID_STRIDE + m.expressId;
-      let el = this.elements.get(id);
-      if (!el) this.elements.set(id, (el = { parts: [], placed: [], tiles: [], box: new THREE.Box3() }));
+      const el = this.element(id);
       const b = el.box;
       const own: [number, number, number] = [srgb8(m.color[0]), srgb8(m.color[1]), srgb8(m.color[2])];
       // an element added in this batch may already be selected
@@ -694,7 +731,15 @@ export class Viewer {
       const last = chunk.ranges[chunk.ranges.length - 1];
       if (last && last.id === id && last.start + last.count === k / 3) last.count += m.indices.length / 3;
       else chunk.ranges.push({ id, start: k / 3, count: m.indices.length / 3 });
-      if (this.hidden.has(id) || (m.ifcType && this.hiddenClasses.has(m.ifcType.toUpperCase()))) hideNow.push(id);
+      if (m.ifcType && this.hiddenClasses.has(m.ifcType.toUpperCase())) {
+        this.ofHiddenClasses.add(id);
+        if (this.asideNew && !this.isAside(id, CLASS)) {
+          this.asideFor(CLASS).add(id);
+          this.touch(id); // it may have occurrences from an earlier batch
+        }
+      }
+      if (this.gone(id)) hiddenNow = true;
+      if (hiddenNow || this.faint.has(id)) this.touched.add(chunk);
       v += n;
       k += m.indices.length;
     }
@@ -709,16 +754,19 @@ export class Viewer {
     this.scene.add(mesh);
     if (geom.boundingBox) (this.bounds ??= new THREE.Box3()).union(geom.boundingBox);
     this.viewCube.el.hidden = false;
-    // an element added in this batch may already be hidden
-    if (hideNow.length) {
-      // an element hidden only now may have occurrences from an earlier batch
-      const fresh = new Set(hideNow.filter((id) => !this.hidden.has(id)));
-      for (const id of hideNow) this.hidden.add(id);
-      for (const id of new Set(hideNow)) this.applyVisible(id, false, chunk);
-      for (const id of fresh) this.placeVisible(id, false);
-      this.updateDrawn();
-      this.onVisibility();
+    // an element added in this batch may already be hidden or see-through
+    this.updateDrawn();
+    if (hiddenNow) this.onVisibility();
+  }
+
+  /** An element by its id, made when it is new. */
+  private element(id: number): Element {
+    let el = this.elements.get(id);
+    if (!el) {
+      this.elements.set(id, (el = { parts: [], placed: [], tiles: [], box: new THREE.Box3() }));
+      if (this.seeThroughNew) this.faint.add(id);
     }
+    return el;
   }
 
   /**
@@ -735,7 +783,7 @@ export class Viewer {
         const a = o.color[3] >= 1 ? 1 : Math.round(o.color[3] * 100) / 100;
         let g = t.groups.get(a);
         if (!g) {
-          t.groups.set(a, (g = { template: t, alpha: a, mesh: null, parts: [], hidden: 0, box: new THREE.Box3() }));
+          t.groups.set(a, (g = { template: t, alpha: a, mesh: null, ghost: null, parts: [], box: new THREE.Box3() }));
           this.groups.add(g);
         }
         const id = slot * ID_STRIDE + o.expressId;
@@ -750,14 +798,10 @@ export class Viewer {
         g.parts.push(p);
         const box = t.box.clone().applyMatrix4(new THREE.Matrix4().fromArray(p.matrix));
         g.box.union(box);
-        let el = this.elements.get(id);
-        if (!el) this.elements.set(id, (el = { parts: [], placed: [], tiles: [], box: new THREE.Box3() }));
+        const el = this.element(id);
         el.placed.push(p);
         el.box.union(box);
-        if (this.hidden.has(id)) {
-          g.hidden++;
-          hiddenNow = true;
-        }
+        if (this.gone(id)) hiddenNow = true;
         touched.add(g);
       }
     }
@@ -791,26 +835,27 @@ export class Viewer {
       index,
       source,
       meshes: [],
+      ghosts: [],
       table,
       texels,
       ids: new Array(n),
       rgb: new Uint8Array(n * 3),
       loaded: true,
+      waiting: false,
       orders: [],
       box: new THREE.Box3(),
     };
-    const hiddenNow = new Set<number>();
+    let hiddenNow = false;
     for (let k = 0; k < n; k++) {
       const p = t.parts[k];
       const id = slot * ID_STRIDE + p.expressId;
       tile.ids[k] = id;
       tile.rgb.set(p.colour.subarray(0, 3), k * 3);
-      let el = this.elements.get(id);
-      if (!el) this.elements.set(id, (el = { parts: [], placed: [], tiles: [], box: new THREE.Box3() }));
+      const el = this.element(id);
       el.tiles.push({ tile, part: k });
       const b = p.bbox;
       el.box.union(_box.set(_hit.set(b[0], b[1], b[2]).add(d), new THREE.Vector3(b[3], b[4], b[5]).add(d)));
-      if (this.hidden.has(id)) hiddenNow.add(id);
+      if (this.gone(id)) hiddenNow = true;
       this.writeTexel(tile, k);
     }
     // the meshes' frame: a vertex's u16 fraction × 65 535 × scale from the tile's origin, in the base's frame
@@ -846,24 +891,25 @@ export class Viewer {
     this.unreleasedTiles.add(tile);
     (this.bounds ??= new THREE.Box3()).union(tile.box);
     this.viewCube.el.hidden = false;
-    if (hiddenNow.size) this.onVisibility();
+    this.drawTile(tile);
+    if (hiddenNow) this.onVisibility();
     this.changed();
   }
 
-  /** A tile part's entry in its colour table: the highlight when selected, its own colour otherwise; alpha 0 hidden. */
+  /** A tile part's entry in its colour table: the highlight when selected, its own colour otherwise; its alpha says how. */
   private writeTexel(t: TileMesh, k: number): void {
     const id = t.ids[k];
     const q = k * 4;
     if (this.selectedSet.has(id)) t.texels.set(this.highlightBytes(), q);
     else t.texels.set(t.rgb.subarray(k * 3, k * 3 + 3), q);
-    t.texels[q + 3] = this.hidden.has(id) ? 0 : 255;
+    t.texels[q + 3] = this.gone(id) ? 0 : this.faint.has(id) ? TEXEL_FAINT : 255;
     t.table.needsUpdate = true;
   }
 
   /**
    * The material of a transparency for tiles: a vertex's position is its u16 fraction (the mesh's matrix scales and
    * places it), its colour its part's entry in the tile's table (each mesh's own texture); a part whose entry's alpha
-   * is 0 is hidden, its vertices all at one point.
+   * is not the material's (hidden, or the see-through and the others in each other's) has its vertices at one point.
    */
   private tileMaterial(alpha: number): THREE.NodeMaterial {
     const known = this.tileMaterials.get(alpha);
@@ -871,8 +917,7 @@ export class Viewer {
     // benchmark variants only (see debug.ts): the classic renderer has no node materials, so it draws no tiles
     if (this.variant.renderer === "classic")
       console.warn("open-model-viewer: the classic renderer (a benchmark variant) does not draw geometry tiles");
-    const transparent = alpha < 1;
-    const look = { transparent, opacity: alpha, side: THREE.DoubleSide, depthWrite: !transparent };
+    const look = this.look(alpha);
     const mat =
       this.variant.material === "lambert"
         ? new THREE.MeshLambertNodeMaterial(look)
@@ -884,7 +929,9 @@ export class Viewer {
     const entry = texture(placeholder).load(ivec2(slot.mod(TABLE_WIDTH), slot.div(TABLE_WIDTH)));
     // each tile's mesh draws with its own table
     entry.onObjectUpdate(({ object }) => object?.userData.table as THREE.DataTexture);
-    mat.positionNode = select(entry.a.greaterThan(0.5), p.xyz, vec3(0)) as unknown as THREE.Node<"vec3">;
+    const solid = entry.a.greaterThan(0.5);
+    const drawn = alpha === FAINT ? entry.a.greaterThan(0.1).and(solid.not()) : solid;
+    mat.positionNode = select(drawn, p.xyz, vec3(0)) as unknown as THREE.Node<"vec3">;
     const linear = varying(sRGBTransferEOTF(entry.rgb), "v_tileColour");
     mat.colorNode = linear as unknown as THREE.Node<"vec3">;
     this.tileMaterials.set(alpha, mat);
@@ -894,7 +941,8 @@ export class Viewer {
   /** The GPU dropped the view: a tile's arrays are read again (it is not drawn until they are back). */
   private reloadTile(t: TileMesh): void {
     if (t.loaded) return; // not released yet: the arrays are still here
-    for (const m of t.meshes) m.visible = false;
+    t.waiting = true;
+    this.drawTile(t);
     t.table.needsUpdate = true;
     t.source.load(t.index).then(
       (buffer) => {
@@ -914,10 +962,11 @@ export class Viewer {
           const index = geom.index as THREE.BufferAttribute;
           index.array = g.indices;
           index.needsUpdate = true;
-          m.frustumCulled = false;
-          m.visible = true;
         });
+        for (const m of [...t.meshes, ...t.ghosts]) m.frustumCulled = false;
         t.loaded = true;
+        t.waiting = false;
+        this.drawTile(t);
         this.unreleasedTiles.add(t);
         this.changed();
       },
@@ -991,24 +1040,26 @@ export class Viewer {
       const next = new THREE.InstancedMesh(g.template.geom, this.instMaterial(g.alpha), cap);
       next.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
       if (mesh) this.dropMesh(mesh);
+      this.dropGhost(g);
       this.scene.add(next);
       g.mesh = mesh = next;
     }
-    for (const p of g.parts) this.writeInstance(p);
-    mesh.count = n;
-    mesh.boundingBox = g.box.clone();
-    mesh.boundingSphere = g.box.getBoundingSphere(new THREE.Sphere());
-    mesh.visible = g.hidden < n;
+    this.drawGroup(g);
     (this.bounds ??= new THREE.Box3()).union(g.box);
   }
 
   /** An occurrence's matrix and colour as visibility and the selection say (the GPU's copy follows on the next frame). */
   private writeInstance(p: InstPart): void {
-    const mesh = p.group.mesh;
+    const { mesh, ghost } = p.group;
     if (!mesh) return;
-    const m = mesh.instanceMatrix.array as Float32Array;
-    m.set(this.hidden.has(p.id) ? COLLAPSED : p.matrix, p.index * 16);
+    const gone = this.gone(p.id);
+    const faint = this.faint.has(p.id);
+    (mesh.instanceMatrix.array as Float32Array).set(gone || faint ? COLLAPSED : p.matrix, p.index * 16);
     mesh.instanceMatrix.needsUpdate = true;
+    if (ghost) {
+      (ghost.instanceMatrix.array as Float32Array).set(gone || !faint ? COLLAPSED : p.matrix, p.index * 16);
+      ghost.instanceMatrix.needsUpdate = true;
+    }
     const c = mesh.instanceColor;
     if (!c) return;
     const h = this.highlight;
@@ -1028,12 +1079,33 @@ export class Viewer {
     mesh.dispose();
   }
 
+  /** Takes a group's see-through twin away (its colours are the group's own mesh's: they stay). */
+  private dropGhost(g: InstGroup): void {
+    if (!g.ghost) return;
+    g.ghost.instanceColor = null;
+    this.dropMesh(g.ghost);
+    g.ghost = null;
+  }
+
+  /** How a transparency is drawn; FAINT: blended, but among the opaque ones (a `renderOrder` puts it before them). */
+  private look(alpha: number) {
+    if (alpha === FAINT)
+      return {
+        opacity: this.faintOpacity,
+        blending: THREE.CustomBlending,
+        blendSrcAlpha: THREE.OneFactor,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      };
+    const transparent = alpha < 1;
+    return { transparent, opacity: alpha, side: THREE.DoubleSide, depthWrite: !transparent };
+  }
+
   /** The material of a transparency for instanced meshes: the occurrence's colour (linear) is the instance colour. */
   private instMaterial(alpha: number): THREE.Material {
     const known = this.instMaterials.get(alpha);
     if (known) return known;
-    const transparent = alpha < 1;
-    const look = { transparent, opacity: alpha, side: THREE.DoubleSide, depthWrite: !transparent };
+    const look = this.look(alpha);
     const standard = { ...look, roughness: 0.85, metalness: 0 };
     // benchmark variants only (see debug.ts): the classic renderer has no node materials
     const classic = this.variant.renderer === "classic";
@@ -1053,8 +1125,7 @@ export class Viewer {
   private material(alpha: number): THREE.Material {
     const known = this.materials.get(alpha);
     if (known) return known;
-    const transparent = alpha < 1;
-    const look = { transparent, opacity: alpha, side: THREE.DoubleSide, depthWrite: !transparent };
+    const look = this.look(alpha);
     const lambert = this.variant.material === "lambert";
     if (this.variant.renderer === "classic") {
       // benchmark only: the classic renderer has no node materials, so the colours are not decoded from sRGB here
@@ -1091,6 +1162,7 @@ export class Viewer {
       c.nor = null;
       c.col = null;
       c.mesh.frustumCulled = true;
+      if (c.ghost) c.ghost.frustumCulled = true;
       this.unreleased.delete(c);
     }
     for (const t of this.unreleasedTiles) {
@@ -1104,8 +1176,8 @@ export class Viewer {
         (m.geometry.getAttribute("position") as THREE.BufferAttribute).array = NO_U16;
         (m.geometry.getAttribute("normal") as THREE.BufferAttribute).array = NO_NORMALS;
         (m.geometry.index as THREE.BufferAttribute).array = NO_U16;
-        m.frustumCulled = true;
       }
+      for (const m of [...t.meshes, ...t.ghosts]) m.frustumCulled = true;
       t.loaded = false;
       this.unreleasedTiles.delete(t);
     }
@@ -1116,7 +1188,7 @@ export class Viewer {
     if (c.col) return; // not released yet: the arrays are still here
     const g = c.mesh.geometry;
     const verts = c.pos.length / 3;
-    c.nor = vertexNormals(c.pos, c.orig ?? c.ind, verts);
+    c.nor = vertexNormals(c.pos, c.ind, verts);
     c.col = new Uint8Array(verts * 4);
     c.col.set(this.colours(c, 0, verts));
     const nor = g.getAttribute("normal") as THREE.BufferAttribute;
@@ -1126,6 +1198,7 @@ export class Viewer {
     nor.needsUpdate = true;
     col.needsUpdate = true;
     c.mesh.frustumCulled = false;
+    if (c.ghost) c.ghost.frustumCulled = false;
     this.unreleased.add(c);
   }
 
@@ -1215,6 +1288,7 @@ export class Viewer {
         continue;
       }
       this.scene.remove(c.mesh);
+      if (c.ghost) this.scene.remove(c.ghost);
       c.mesh.geometry.dispose();
       this.unreleased.delete(c);
     }
@@ -1225,6 +1299,7 @@ export class Viewer {
         this.scene.remove(m);
         m.geometry.dispose();
       }
+      for (const m of t.ghosts) this.scene.remove(m);
       t.table.dispose();
       this.unreleasedTiles.delete(t);
       return false;
@@ -1236,6 +1311,7 @@ export class Viewer {
         if (t.slot !== slot) continue;
         for (const g of t.groups.values()) {
           if (g.mesh) this.dropMesh(g.mesh);
+          this.dropGhost(g);
           this.groups.delete(g);
         }
         t.geom.dispose();
@@ -1258,7 +1334,8 @@ export class Viewer {
     this.controls.pivot = null;
     const inSlot = (id: number) => Math.floor(id / ID_STRIDE) === slot;
     for (const id of [...this.elements.keys()]) if (inSlot(id)) this.elements.delete(id);
-    for (const id of [...this.hidden]) if (inSlot(id)) this.hidden.delete(id);
+    for (const set of [this.hidden, ...this.aside.values(), this.faint, this.ofHiddenClasses])
+      for (const id of [...set]) if (inSlot(id)) set.delete(id);
     if (this.selected.some(inSlot)) {
       this.selected = this.selected.filter((id) => !inSlot(id));
       this.selectedSet = new Set(this.selected);
@@ -1276,7 +1353,7 @@ export class Viewer {
     for (const t of this.tiles) slots.add(t.slot);
     for (const slot of slots) this.removeModel(slot);
     this.elements.clear();
-    this.hidden.clear();
+    for (const set of [this.hidden, ...this.aside.values(), this.faint, this.ofHiddenClasses]) set.clear();
     this.selected = [];
     this.selectedSet.clear();
     this.base = null;
@@ -1364,7 +1441,7 @@ export class Viewer {
         if (e) box.union(e.box);
       }
     } else {
-      for (const [id, e] of this.elements) if (!this.hidden.has(id)) box.union(e.box);
+      for (const [id, e] of this.elements) if (!this.gone(id)) box.union(e.box);
     }
     if (box.isEmpty()) return null;
     const center = box.getCenter(new THREE.Vector3());
@@ -1493,76 +1570,188 @@ export class Viewer {
   }
 
   isVisible(id: number): boolean {
-    return !this.hidden.has(id);
+    return !this.gone(id);
+  }
+
+  /** Not drawn: hidden or set aside. */
+  private gone(id: number): boolean {
+    return this.hidden.has(id) || this.isAside(id);
   }
 
   /** How many elements with geometry are visible (of every model in the view). */
   get visibleCount(): number {
-    return this.elements.size - this.hidden.size;
+    return this.elements.size - this.asideIds().size - this.hiddenCount;
   }
 
-  /** How many elements with geometry are hidden. */
+  /** How many elements with geometry are hidden; those set aside do not count. */
   get hiddenCount(): number {
-    return this.hidden.size;
+    let n = 0;
+    for (const id of this.hidden) if (!this.isAside(id)) n++;
+    return n;
   }
 
   async setVisible(ids: Iterable<number>, on: boolean): Promise<void> {
+    this.mark(this.hidden, ids, !on);
+  }
+
+  /**
+   * Sets elements aside, or takes them back: not drawn, yet not among the hidden (`hiddenCount`), and `setVisible` does
+   * not bring them back. What hides them otherwise stays as it was: `why` keeps apart what sets elements aside, and an
+   * element is back when nothing does. "class": the option's `hiddenClasses`.
+   */
+  setAside(ids: Iterable<number>, on: boolean, why: string = CLASS): void {
+    this.mark(this.asideFor(why), ids, on);
+  }
+
+  /** Whether an element is set aside: for this reason, or for any. */
+  isAside(id: number, why?: string): boolean {
+    if (why != null) return !!this.aside.get(why)?.has(id);
+    for (const set of this.aside.values()) if (set.has(id)) return true;
+    return false;
+  }
+
+  private asideFor(why: string): Set<number> {
+    let set = this.aside.get(why);
+    if (!set) this.aside.set(why, (set = new Set()));
+    return set;
+  }
+
+  /** Every element set aside. */
+  private asideIds(): ReadonlySet<number> {
+    const sets = [...this.aside.values()].filter((s) => s.size);
+    return sets.length === 1 ? sets[0] : new Set(sets.flatMap((s) => [...s]));
+  }
+
+  /** Draws elements faint, or solid again. The ray passes faint ones: they are not picked, turned about or zoomed to. */
+  setSeeThrough(ids: Iterable<number>, on: boolean): void {
+    this.mark(this.faint, ids, on);
+  }
+
+  isSeeThrough(id: number): boolean {
+    return this.faint.has(id);
+  }
+
+  /** Puts elements in a set or takes them out, and draws what changed. */
+  private mark(set: Set<number>, ids: Iterable<number>, on: boolean): void {
     let changed = false;
     for (const id of ids) {
-      if (!this.elements.has(id) || this.hidden.has(id) !== on) continue;
+      if (!this.elements.has(id) || set.has(id) === on) continue;
       changed = true;
-      if (on) this.hidden.delete(id);
-      else this.hidden.add(id);
-      this.applyVisible(id, on);
+      if (on) set.add(id);
+      else set.delete(id);
+      this.touch(id);
     }
     if (!changed) return;
     this.updateDrawn();
-    this.onVisibility();
+    if (set !== this.faint) this.onVisibility();
     this.changed();
   }
 
-  /** Collapses an element's triangles (hidden) or puts them back. */
-  private applyVisible(id: number, on: boolean, only?: Chunk): void {
+  /** How an element is drawn changed: its meshes are drawn anew by `updateDrawn`. */
+  private touch(id: number): void {
     const e = this.elements.get(id);
-    if (!e) return;
-    if (!only) this.placeVisible(id, on);
-    for (const p of e.parts) {
-      const c = p.chunk;
-      if (only && c !== only) continue;
-      const attr = c.mesh.geometry.index as THREE.BufferAttribute;
-      const a = attr.array as Uint16Array | Uint32Array;
-      if (on) {
-        if (!c.orig) continue;
-        a.set(c.orig.subarray(p.i0, p.i0 + p.in), p.i0);
-        c.hidden--;
-        if (!c.hidden) c.orig = null; // nothing hidden here any more: the copy is dropped
-      } else {
-        c.orig ??= a.slice();
-        a.fill(p.v0, p.i0, p.i0 + p.in);
-        c.hidden++;
-      }
-      attr.needsUpdate = true;
-      this.touched.add(c);
+    for (const p of e?.parts ?? []) this.touched.add(p.chunk);
+    for (const p of e?.placed ?? []) this.touchedGroups.add(p.group);
+    for (const r of e?.tiles ?? []) {
+      this.writeTexel(r.tile, r.part);
+      this.touchedTiles.add(r.tile);
     }
   }
 
-  /** Collapses an element's occurrences and tile parts (hidden) or puts them back. */
-  private placeVisible(id: number, on: boolean): void {
-    const e = this.elements.get(id);
-    for (const p of e?.placed ?? []) {
-      p.group.hidden += on ? -1 : 1;
-      this.writeInstance(p);
-      this.touchedGroups.add(p.group);
-    }
-    for (const r of e?.tiles ?? []) this.writeTexel(r.tile, r.part);
-  }
-
-  /** A merged mesh whose every element is hidden is not drawn (nor picked) at all. */
   private updateDrawn(): void {
-    for (const c of this.touched) c.mesh.visible = !c.hidden || c.ranges.some((r) => !this.hidden.has(r.id));
+    for (const c of this.touched) this.drawChunk(c);
     this.touched.clear();
-    for (const g of this.touchedGroups) if (g.mesh) g.mesh.visible = g.hidden < g.parts.length;
+    for (const g of this.touchedGroups) this.drawGroup(g);
     this.touchedGroups.clear();
+    for (const t of this.touchedTiles) this.drawTile(t);
+    this.touchedTiles.clear();
+  }
+
+  /** What a merged mesh draws, and its twin of the see-through elements (drawn.ts); one with nothing to draw is left out. */
+  private drawChunk(c: Chunk): void {
+    const geom = c.mesh.geometry;
+    const attr = geom.index as THREE.BufferAttribute;
+    const copy = attr.array === c.ind ? null : (attr.array as Chunk["ind"]);
+    const how = (id: number) => (this.gone(id) ? null : this.faint.has(id) ? "faint" : "solid");
+    const { index, solid, faint } = drawn(c.ind, c.parts, how, copy);
+    if (copy || index !== c.ind) attr.needsUpdate = true;
+    attr.array = index;
+    geom.setDrawRange(0, solid + faint);
+    const mixed = solid > 0 && faint > 0;
+    if (faint && !c.ghost) {
+      c.ghost = new THREE.Mesh(geom, this.material(FAINT));
+      c.ghost.renderOrder = -1;
+      c.ghost.frustumCulled = c.mesh.frustumCulled;
+      this.scene.add(c.ghost);
+    } else if (!faint && c.ghost) {
+      this.scene.remove(c.ghost);
+      c.ghost = null;
+    }
+    // mixed: the geometry has two groups, and each of the two meshes a material for its own only (three skips the other)
+    geom.clearGroups();
+    if (mixed) {
+      geom.addGroup(0, solid, 0);
+      geom.addGroup(solid, faint, 1);
+    }
+    c.mesh.material = mixed ? [c.material] : c.material;
+    if (c.ghost)
+      c.ghost.material = mixed ? ([undefined, this.material(FAINT)] as THREE.Material[]) : this.material(FAINT);
+    c.mesh.visible = solid > 0;
+  }
+
+  /** What an instanced mesh draws, and its twin of the see-through occurrences; one with nothing to draw is left out. */
+  private drawGroup(g: InstGroup): void {
+    const mesh = g.mesh;
+    if (!mesh) return;
+    let solid = 0;
+    let faint = 0;
+    for (const p of g.parts) {
+      if (this.gone(p.id)) continue;
+      if (this.faint.has(p.id)) faint++;
+      else solid++;
+    }
+    if (!faint) this.dropGhost(g);
+    else if (!g.ghost) {
+      g.ghost = new THREE.InstancedMesh(g.template.geom, this.instMaterial(FAINT), mesh.instanceMatrix.count);
+      g.ghost.instanceColor = mesh.instanceColor;
+      g.ghost.renderOrder = -1;
+      this.scene.add(g.ghost);
+    }
+    for (const p of g.parts) this.writeInstance(p);
+    for (const m of [mesh, g.ghost]) {
+      if (!m) continue;
+      m.count = g.parts.length;
+      m.boundingBox = g.box.clone();
+      m.boundingSphere = g.box.getBoundingSphere(new THREE.Sphere());
+    }
+    mesh.visible = solid > 0;
+  }
+
+  /** Which of a tile's meshes are drawn: its colour table tells the parts of each (`writeTexel`). */
+  private drawTile(t: TileMesh): void {
+    let solid = false;
+    let faint = false;
+    for (const id of t.ids) {
+      if (this.gone(id)) continue;
+      if (this.faint.has(id)) faint = true;
+      else solid = true;
+    }
+    if (!faint) {
+      for (const m of t.ghosts) this.scene.remove(m);
+      t.ghosts = [];
+    } else if (!t.ghosts.length)
+      t.ghosts = t.meshes.map((m) => {
+        const ghost = new THREE.Mesh(m.geometry, this.tileMaterial(FAINT));
+        ghost.position.copy(m.position);
+        ghost.scale.copy(m.scale);
+        ghost.userData.table = t.table;
+        ghost.frustumCulled = m.frustumCulled;
+        ghost.renderOrder = -1;
+        this.scene.add(ghost);
+        return ghost;
+      });
+    for (const m of t.meshes) m.visible = !t.waiting && (solid || !faint);
+    for (const m of t.ghosts) m.visible = !t.waiting;
   }
 
   // ---------- picking ----------
@@ -1625,10 +1814,15 @@ export class Viewer {
     return true;
   }
 
+  /** What the ray passes: elements not drawn, and see-through ones. */
+  private passed(id: number): boolean {
+    return this.gone(id) || this.faint.has(id);
+  }
+
   /** The visible element under a point of the page of the merged and instanced meshes (tiles left out); null for none. */
   private hitNow(clientX: number, clientY: number): RayHit | null {
     if (!this.elements.size || !this.castRay(clientX, clientY)) return null;
-    return raycastElements(this.ray.ray, this.elements, (id) => this.hidden.has(id), this.camera.near);
+    return raycastElements(this.ray.ray, this.elements, (id) => this.passed(id), this.camera.near);
   }
 
   /**
@@ -1643,7 +1837,7 @@ export class Viewer {
     const near = this.camera.near;
     const bySlot = new Map<number, { d: number; id: number; parts: [number, number][] }[]>();
     for (const [id, e] of this.elements) {
-      if (!e.tiles.length || this.hidden.has(id) || !ray.intersectBox(e.box, _hit)) continue;
+      if (!e.tiles.length || this.passed(id) || !ray.intersectBox(e.box, _hit)) continue;
       const d = _hit.distanceTo(ray.origin);
       if (best && d > best.distance) continue;
       const slot = Math.floor(id / ID_STRIDE);
@@ -1672,7 +1866,7 @@ export class Viewer {
     );
     for (const a of answers) {
       // a model removed or an element hidden meanwhile is not hit
-      if (!a || !this.elements.has(a.id) || this.hidden.has(a.id)) continue;
+      if (!a || !this.elements.has(a.id) || this.passed(a.id)) continue;
       if (!best || a.distance < best.distance)
         best = { id: a.id, distance: a.distance, point: ray.at(a.distance, new THREE.Vector3()) };
     }
@@ -1778,7 +1972,7 @@ export class Viewer {
       normals: c.nor,
       colors: c.col,
       indices: c.ind,
-      hidden: c.orig,
+      hidden: c.mesh.geometry.index?.array, // the same array as `ind` while all of the mesh is drawn
     }));
     for (const list of this.templates.values())
       for (const t of list)
@@ -1798,7 +1992,7 @@ export class Viewer {
       held.push({ colors: t.texels });
     }
     for (const g of this.groups) {
-      held.push({ instances: g.mesh?.instanceMatrix.array as Float32Array | undefined });
+      for (const m of [g.mesh, g.ghost]) held.push({ instances: m?.instanceMatrix.array as Float32Array | undefined });
       held.push({ instances: g.mesh?.instanceColor?.array as Float32Array | undefined });
     }
     const jsBytes = chunkBytes(held);

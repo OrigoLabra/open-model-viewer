@@ -34,6 +34,17 @@
     "addHint": "Avaa IFC-tiedostot avoimien mallien rinnalle (yhdistelmämalli); pudotetut tiedostot lisätään myös",
     "close": "Sulje {{name}}"
   },
+  "tools": {
+    "label": "Työkalut",
+    "structure": "Rakenne",
+    "structureHint": "Mallin osat puuna",
+    "visibility": "Näkyvyys",
+    "visibilityHint": "Tilat, läpinäkyvyys, näytä kaikki",
+    "storeys": "Kerrokset",
+    "storeysHint": "Näytä yksi tai useampi kerros",
+    "noModel": "Avaa ensin malli",
+    "noStoreys": "Mallissa ei ole kerroksia"
+  },
   "file": {
     "dropTitle": "Pudota IFC-tiedosto tähän",
     "dropText": "Malli luetaan vain tässä selaimessa – mitään ei lähetetä. Näet 3D-mallin, osien tiedot ja määrätaulukot.",
@@ -71,7 +82,9 @@
       "type": "Tyypeittäin",
       "typeHint": "luokka › tyyppi",
       "system": "Järjestelmätyypeittäin",
-      "systemHint": "järjestelmätyyppi › luokka"
+      "systemHint": "järjestelmätyyppi › luokka",
+      "model": "Malleittain",
+      "modelHint": "malli › luokka"
     },
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",
@@ -90,6 +103,11 @@
     "isolate": "Näytä vain nämä (I)",
     "showAll": "Näytä kaikki",
     "showAllHint": "Näytä kaikki (Shift+H)",
+    "spaces": "Tilat",
+    "selectionSeeThrough": "Valinta läpinäkyväksi",
+    "othersSeeThrough": "Muut läpinäkyviksi",
+    "seeThroughHint": "valitse ensin osia",
+    "allStoreys": "Kaikki kerrokset",
     "clear": "Poista valinta (Esc)",
     "allVisible": "Kaikki näkyvät",
     "cube": {
@@ -252,7 +270,6 @@
     "mouseHelp": "Vasen kiertää · oikea tai keskipainike siirtää · rulla zoomaa · klikkaus valitsee (Ctrl lisää, Shift välin) · kaksoisklikkaus kohdistaa · [ ] \\ paneelit"
   },
   "panels": {
-    "left": "Rakennepaneeli ([)",
     "right": "Ominaisuuspaneeli (])",
     "data": "Data-alue (\\)"
   },

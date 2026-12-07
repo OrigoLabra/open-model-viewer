@@ -16,7 +16,8 @@ or with other models open, open it **next to them** or **replace them**, or canc
 **Settings → Large models → Warn above … MB**. The desktop app opens large models faster.
 
 The language switches with **FI | EN** in the top bar. Until you choose, the browser's language decides. The status
-bar and the table's total row show how many elements are visible in all open models.
+bar always tells how many elements are selected and how many are visible in all open models; the visible ones are also
+in the table's total row.
 
 ## Navigate
 
@@ -28,7 +29,7 @@ bar and the table's total row show how many elements are visible in all open mod
   keeps moving forward.
 - Fit the whole model or the selection to the view.
 
-Hidden elements are ignored: you turn about and zoom toward what you see.
+Hidden and see-through elements are ignored: you turn about and zoom toward what is solid.
 
 ### View cube
 
@@ -70,12 +71,42 @@ When one element is selected, the top of the panel helps you find what you need:
 Favourites and open and closed sets are remembered on your device. The panel works from the keyboard too: Tab also
 reaches the stars.
 
-## Spatial tree and visibility
+## Structure tree and visibility
 
-The tree lists project → site → building → storey → elements. Hide or isolate a storey, a class or the selection.
+The icon bar at the left edge is always there, its icons in the same order: the **Structure** panel (also with `[`), the
+**Visibility** menu and the **Storeys** menu. Pointing at an icon tells what it does.
+
+The menu above the tree chooses how it is grouped: by location (site → building → storey), by storey, by type, by
+system type or by model. By model, each open file is a row with its classes and elements under it, so a whole model is
+shown or hidden with one eye. Hide or isolate a storey, a class, a model or the selection.
 
 The eye of a row shows or hides that row. If the row is one of several selected, its eye shows or hides everything
 selected. In the class list Shift + click on a box also switches the classes between it and the one clicked before.
+
+### The Visibility menu
+
+- **Spaces** shows and hides the rooms' volumes. They are off when the app starts, because they cover what is in the
+  rooms. The Spaces box of the class list is the same switch.
+- **Selection see-through** makes what is selected faint, a roof or a wall for example, to see behind it. A click,
+  turning and zooming go through faint elements to the solid ones. More elements can be made faint one after another.
+  Faint elements are selected in the tree or a table; the same entry then makes them solid again.
+- **Others see-through** is the other way round: everything but the selection is faint. While it is on, what you select
+  in the tree or a table becomes the solid part; a click in the 3D view and clearing the selection leave it as it is.
+  The same entry turns it off.
+- **Show all** (Shift + H) is the way back to normal: everything hidden is shown, all storeys too, and everything is
+  solid. Spaces stay as their switch says.
+
+Both see-through entries need something selected. One of them is on at a time: choosing the other ends the first.
+
+### The Storeys menu
+
+The menu lists the storeys of the open models from the top down; storeys of the same name are one. A click shows that
+storey alone, and the menu stays open for the next one. Ctrl + click (Cmd on a Mac) adds or removes a storey, Shift +
+click shows a range. The storeys shown are marked, and **All storeys** brings the rest back.
+
+Elements that are on no storey, such as the ground, have their own row at the end of the list, **(no storey)**. They are
+shown when it is picked or when all storeys are. Elements you have hidden and spaces that are switched off stay out of
+view when the storey changes.
 
 ## Next
 

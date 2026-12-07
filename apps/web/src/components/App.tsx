@@ -1,6 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The page: top bar; structure, 3D view and properties side by side; the data area under them; the status bar.
+// The page: top bar; icon bar, structure, 3D view and properties side by side; the data area under them; the status bar.
 import { useEffect } from "react";
 import { startDesktop } from "../desktop.ts";
 import { session } from "../session.ts";
@@ -13,6 +13,7 @@ import { DropOverlay, ProgressOverlay, Toast, TooLargeDialog } from "./Overlays.
 import { SidePanel } from "./SidePanel.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { StructurePanel } from "./StructurePanel.tsx";
+import { ToolBar } from "./ToolBar.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { Viewport } from "./Viewport.tsx";
 
@@ -51,6 +52,7 @@ export function App() {
     <div className="app" style={{ "--data-h": `${dataOpen ? dataH : 0}px` } as React.CSSProperties}>
       <TopBar />
       <div className="workspace">
+        <ToolBar />
         <SidePanel side="left">
           <StructurePanel />
         </SidePanel>

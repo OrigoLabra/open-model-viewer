@@ -42,8 +42,13 @@ await viewer.fit();
   `@open-model-viewer/core`), slot 0 keeps the express ids. `removeModel(slot)` takes one model out, `clear()` all.
   Vertices are stored relative to the first mesh's origin, so float32 stays precise far from IFC's origin.
 - **Picking** maps the hit triangle to its element through a table of triangle ranges; **selection** recolours the
-  element's vertices; **hiding** collapses its triangles (the original indexes are kept aside only while something in
-  that mesh is hidden). The scene is drawn only when something changed.
+  element's vertices; **hiding** leaves its triangles out of the indexes drawn (a copy of them, kept only while something
+  in that mesh is hidden). The scene is drawn only when something changed.
+- **Set aside:** `setAside(ids, on, why?)` takes out of the view what is switched off rather than hidden (spaces, other
+  storeys): not drawn and not counted in `hiddenCount`, and `setVisible` does not bring it back. Each reason (`why`) is
+  kept apart: an element is back when none is left. `hiddenClasses` are set aside as they arrive (`why`: `"class"`).
+- **See-through:** `setSeeThrough(ids, on)` draws elements faint (`seeThroughOpacity`, 0.1), and picking, turning and
+  zooming pass them. Only meshes with such elements get a second draw; when none are see-through it costs nothing.
 - **Camera:** drag turns about the point under the pointer, the wheel zooms toward the point under the cursor (its step
   a share of the distance: it stops in front of a surface, never through it, and never stalls in empty space). The
   point is found by one ray per press and per wheel gesture: the elements' boxes cull, then only those elements'
@@ -54,8 +59,8 @@ await viewer.fit();
   `.viewcube-zone`, `.lit`).
 
 Main methods: `addMeshes(slot, meshes)`, `addInstanced(slot, templates)`, `addTile(slot, index, buffer, source)`, `removeModel(slot)`, `clear()`, `fit(ids?)`, `select(ids)`,
-`setVisible(ids, on)`, `isVisible(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
-`setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `forceWebGL`, `culling`.
+`setVisible(ids, on)`, `isVisible(id)`, `setAside(ids, on, why?)`, `isAside(id, why?)`, `setSeeThrough(ids, on)`, `isSeeThrough(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
+`setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `seeThroughOpacity`, `forceWebGL`, `culling`.
 
 ## License
 
