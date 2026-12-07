@@ -31,5 +31,13 @@ export default defineConfig({
   worker: { format: "es" },
   server: { port: 5190, headers: ISOLATION },
   preview: { port: 5191, headers: ISOLATION },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, sourcemap: true },
+  build: {
+    target: "es2022",
+    chunkSizeWarningLimit: 4000,
+    sourcemap: true,
+    // of IFClite's renderer only what measuring uses: its shaders and GPU library stay out
+    rolldownOptions: {
+      treeshake: { moduleSideEffects: [{ test: /[\\/]@(ifc-lite[\\/]renderer|luma\.gl)[\\/]/, sideEffects: false }] },
+    },
+  },
 });

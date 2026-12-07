@@ -16,6 +16,20 @@ hiottavaa: tarkista luvut mallista ennen kuin luotat niihin.
 
 Sarakkeet, joilla ei ole mallissa arvoja, jätetään pois: talotekniikkamallissa ei ole aloja eikä arkkitehtimallissa järjestelmiä.
 
+## Kaikki, näkyvät tai valitut
+
+Data-alueen yläreunan kytkin valitsee, mistä osista taulukot tehdään:
+
+- **Kaikki** (aluksi): avointen mallien kaikki osat riippumatta siitä, mitä 3D-näkymässä näkyy.
+- **Näkyvät**: 3D-näkymässä näkyvät osat, eli ei piilotettuja ja vain näytettävät kerrokset. Läpinäkyvä osa on näkyvä.
+  Osa, jolla ei ole omaa muotoa, esimerkiksi syöksyistä koostuva porras, on taulukossa, kun jokin sen osista näkyy. Tilat ovat
+  taulukossa, kun ne on laitettu näkyviin.
+- **Valitut**: 3D-näkymässä tai rakennepuussa valitut osat. Taulukon rivin klikkaus valitsee rivin, mutta muut rivit
+  pysyvät taulukossa; klikkaa **Valitut** uudelleen, kun haluat jättää vain sen, mikä on nyt valittuna.
+
+Ryhmät, määrät, summat, suodattimet ja viennit koskevat silloin näitä osia. Taulukko päivittyy, kun piilotat, näytät ja
+valitset osia. Leikkaus ei vaikuta siihen. Valintaa ei tallenneta: sovellus alkaa aina kaikista.
+
 ## Sarakkeet mallin ominaisuuksista
 
 Lisää sarakkeeksi mikä tahansa valittujen osien ominaisuus tai määrä (Pset_WallCommon, Qto_…, materiaali,

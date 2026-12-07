@@ -14,6 +14,7 @@ export {
   type ViewerVariant,
   variantLabel,
 } from "./debug.ts";
+export type { Distances } from "./measure.ts";
 export {
   type CameraView,
   planResidency,

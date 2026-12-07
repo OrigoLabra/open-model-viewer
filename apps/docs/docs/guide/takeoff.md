@@ -16,6 +16,20 @@ The data area under the 3D view turns the model into tables, in the spirit of qu
 
 Columns with no value in the model are left out: an MEP model has no areas, an architectural one no systems.
 
+## All, visible or selected
+
+The switch at the top of the data area chooses which elements the tables are made of:
+
+- **All** (at first): every element of the open models, whatever the 3D view shows.
+- **Visible**: the elements the 3D view shows, so nothing hidden and only the storeys shown. See-through elements are
+  visible. An element without a shape of its own, such as a stair made of flights, is in the table while one of its
+  parts is visible. Rooms are there when spaces are shown.
+- **Selected**: the elements selected in the 3D view or in the structure tree. A click on a table row selects it and
+  leaves the other rows in the table; click **Selected** again to keep only what is selected now.
+
+Groups, counts, sums, filters and exports are then of these elements. The table follows as you hide, show and select.
+A section cut does not change it. The choice is not saved: the app starts with All.
+
 ## Columns from the model's properties
 
 Add any property or quantity the selected elements have as a column (Pset_WallCommon, Qto_…, material,

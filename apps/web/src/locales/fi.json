@@ -44,6 +44,8 @@
     "storeysHint": "Näytä yksi tai useampi kerros",
     "section": "Leikkaus",
     "sectionHint": "Leikkaa malli auki",
+    "measure": "Mittaus",
+    "measureHint": "Kahden pisteen etäisyys",
     "noModel": "Avaa ensin malli",
     "noStoreys": "Mallissa ei ole kerroksia"
   },
@@ -146,6 +148,14 @@
     "remove": "Poista",
     "removeAll": "Poista kaikki",
     "done": "Valmis: leikkaus jää voimaan (Esc)"
+  },
+  "measure": {
+    "first": "Klikkaa ensimmäistä pistettä",
+    "second": "Klikkaa toista pistettä",
+    "horizontal": "vaaka {{value}}",
+    "vertical": "pysty {{value}}",
+    "remove": "Poista",
+    "done": "Valmis (Esc)"
   },
   "inspector": {
     "title": "Ominaisuudet",
@@ -256,7 +266,23 @@
     "colMenu": "{{name}}: sarakkeen valikko",
     "headerHint": "Klikkaa: lajittele · valikko tai oikea painike: ryhmittele, piilota · vedä: siirrä tai Ryhmittely-painikkeeseen",
     "keepOneCol": "Vähintään yksi sarake on näkyvissä",
-    "noRows": "Ei rivejä.",
+    "empty": {
+      "none": "Ei rivejä.",
+      "filters": "Mikään rivi ei läpäise suodattimia.",
+      "spaces": "Tilat eivät näy 3D-näkymässä (Näkyvyys › Tilat).",
+      "visible": "Mikään tämän taulukon osa ei näy 3D-näkymässä.",
+      "selection": "Mitään ei ole valittu.",
+      "selected": "Mikään valittu osa ei ole tässä taulukossa."
+    },
+    "scope": {
+      "label": "Taulukon osat",
+      "all": "Kaikki",
+      "allHint": "Kaikki osat",
+      "visible": "Näkyvät",
+      "visibleHint": "Vain 3D-näkymässä näkyvät osat",
+      "selected": "Valitut",
+      "selectedHint": "Vain valitut osat"
+    },
     "value": "Arvo",
     "sum": "Summa",
     "valueHint": "Näytä arvo; ryhmä tai yhteensä-rivi näyttää sen, jos kaikilla sen riveillä on sama arvo (voi ryhmitellä)",

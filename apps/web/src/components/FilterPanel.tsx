@@ -37,8 +37,9 @@ export function FilterPanel({ d, col, back }: { d: Dataset; col: string; back: (
   const kind = c ? filterKind(c) : "values";
   // the other columns' filters: the list changes with them, not with this column's own choices
   const others = JSON.stringify(Object.entries(all ?? {}).filter(([k]) => k !== col));
-  // biome-ignore lint/correctness/useExhaustiveDependencies: recounted when the other filters or the columns change
-  const rows = useMemo(() => session.rowsForFilter(d, col), [d, col, others, d.cols.length]);
+  const from = session.rowsOf(d);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recounted when the rows, the other filters or the columns change
+  const rows = useMemo(() => session.rowsForFilter(d, col), [d, col, from, others, d.cols.length]);
   const list = useMemo(() => (kind === "values" ? valueCounts(rows, col) : null), [rows, col, kind]);
   const range = useMemo(() => (kind === "range" ? numberRange(rows, col) : null), [rows, col, kind]);
   const empty = list?.empty ?? range?.empty ?? 0;
