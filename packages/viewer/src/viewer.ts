@@ -532,6 +532,7 @@ export class Viewer {
       camera: this.camera,
       parts: (id) => this.triangles(id),
       planes: () => this.section.planes,
+      hit: (x, y) => this.hitAt(x, y),
     });
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);

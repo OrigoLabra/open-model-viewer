@@ -4,19 +4,27 @@
 // model's edges from the triangles, and the outline of a section cut); here it gets the element's triangles from the
 // view. Loaded with the first point measured.
 import { SnapDetector } from "@ifc-lite/renderer/core";
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import type { RayHit } from "./camera.ts";
 import type { MeasureView, Spot } from "./measure.ts";
-import type { CutMesh } from "./section-math.ts";
+import { beyond, type CutMesh } from "./section-math.ts";
 
 /** An edge catches a point a triple of this away (IFClite's own multiple), in pixels. */
 const SNAP_PX = 4;
-/** A corner catches a point on its edge this many pixels away. */
+/** A corner catches a point this many pixels away. */
 const CORNER_PX = 12;
+/** Whose corners are looked at: what is seen this many pixels from the pointer. */
+const AROUND_PX = 16;
+const AROUND = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
 /** Elements whose edges are kept. */
 const KEEP = 64;
 /** A frame's share for finding a large element's edges. */
 const BUDGET_MS = 8;
+
+/** Corners tried for being in sight. */
+const TRIES = 4;
+
+const _p = new Vector3();
 
 type Mesh = Parameters<SnapDetector["getGeometryCache"]>[0];
 
@@ -32,7 +40,13 @@ export class Snapper {
     this.detector.clearCache();
   }
 
-  async snap({ id, point, normal, distance }: RayHit): Promise<Spot> {
+  async snap(hit: RayHit): Promise<Spot> {
+    const own = await this.under(hit);
+    return own.on === "corner" ? own : ((await this.beside(hit)) ?? own);
+  }
+
+  /** What is caught of the element under the pointer. */
+  private async under({ id, point, normal, distance }: RayHit): Promise<Spot> {
     const face: Spot = { id, point, on: "face" };
     const mesh = await this.mesh(id);
     const { camera, host } = this.view;
@@ -68,6 +82,47 @@ export class Snapper {
     const [end] = (found.metadata?.vertices ?? []).map(at).sort((a, b) => a.distanceTo(point) - b.distanceTo(point));
     if (end?.distanceTo(point) < CORNER_PX * perPixel) return { id, point: end, on: "corner" };
     return { id, point: at(found.position), on: "edge" };
+  }
+
+  /** The corner nearest the pointer on the screen, also of another element: the pointer is just past its edge. */
+  private async beside({ id, point, normal, distance }: RayHit): Promise<Spot | null> {
+    const { camera, host } = this.view;
+    const { left, top, width, height } = host.getBoundingClientRect();
+    const toScreen = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const page = (p: { x: number; y: number; z: number }) => {
+      const { x, y, z } = _p.set(p.x, p.y, p.z).applyMatrix4(toScreen);
+      return { x: left + ((1 + x) / 2) * width, y: top + ((1 - y) / 2) * height, z };
+    };
+    const at = page(point);
+    const seen = await Promise.all(AROUND.map(([x, y]) => this.view.hit(at.x + x * AROUND_PX, at.y + y * AROUND_PX)));
+    const slack = 0.005 + 0.001 * distance;
+    const planes = this.view.planes();
+    const corners: { spot: Spot; px: number; x: number; y: number; far: number }[] = [];
+    for (const other of new Set([id, ...seen.flatMap((s) => s?.id ?? [])]))
+      for (const e of this.detector.getGeometryCache(await this.mesh(other)).edges)
+        for (const { point: c, valence } of [
+          { point: e.v0, valence: e.v0Valence },
+          { point: e.v1, valence: e.v1Valence },
+          ...e.junctions,
+        ]) {
+          if (valence < 2) continue; // a place along a straight edge
+          const { x, y, z } = page(c);
+          const px = Math.hypot(x - at.x, y - at.y);
+          if (!(px <= CORNER_PX) || z > 1) continue;
+          const corner = new Vector3(c.x, c.y, c.z);
+          // behind what the pointer is on, or cut away
+          if (normal.dot(_p.subVectors(corner, point)) < -slack || planes.some((p) => beyond(p, corner) > slack))
+            continue;
+          const far = corner.distanceTo(camera.position);
+          corners.push({ spot: { id: other, point: corner, on: "corner" }, px, x, y, far });
+        }
+    // of those in one place on the screen, the one in front
+    corners.sort((a, b) => Math.round(a.px) - Math.round(b.px) || a.far - b.far);
+    for (const { spot, x, y, far } of corners.slice(0, TRIES)) {
+      const hit = await this.view.hit(x, y);
+      if (!hit || hit.distance > far - slack) return spot;
+    }
+    return null;
   }
 
   /** An element's triangles, its edges found. */

@@ -856,6 +856,14 @@ button.twisty:hover {
   background: var(--accent);
   box-shadow: 0 0 0 1.5px var(--accent);
 }
+/* a dot can be dragged; the canvas under it has the pointer */
+.viewport-canvas[data-grab="grab"] canvas {
+  cursor: grab !important;
+}
+.viewport-canvas[data-grab="grabbing"],
+.viewport-canvas[data-grab="grabbing"] canvas {
+  cursor: grabbing !important;
+}
 /* where a click would go: a square on a corner, a ring on an edge, a small dot on a surface */
 .measure-preview {
   border-color: var(--accent);
