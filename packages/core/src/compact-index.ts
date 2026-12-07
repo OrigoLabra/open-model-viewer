@@ -6,6 +6,7 @@
 // one shared string and equal prop lists one shared array.
 import {
   type ElementData,
+  type FileHeader,
   type ModelIndexData,
   type Prop,
   type PropSet,
@@ -66,6 +67,7 @@ export interface CompactIndex {
   elevations: [number, number][];
   /** [element, relation (index into VIAS), host]. */
   hosts?: [number, number, number][];
+  header?: FileHeader;
   groups?: CompactGroup[];
 }
 
@@ -123,6 +125,15 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
   for (const [id, z] of c.elevations) elevations[id] = z;
   const hosts: ModelIndexData["hosts"] = (c.hosts ?? []).map(([e, v, h]) => [e, VIAS[v], h]);
   const groups = c.groups?.map(([name, code, type, up]) => ({ name: S[name], code: S[code], type: S[type], in: up }));
-  const out: ModelIndexData = { version: 1, schema: c.schema, tree: node(c.tree), sets, elements, elevations, hosts };
-  return groups ? { ...out, groups } : out;
+  return {
+    version: 1,
+    schema: c.schema,
+    tree: node(c.tree),
+    sets,
+    elements,
+    elevations,
+    hosts,
+    ...(c.header ? { header: c.header } : {}),
+    ...(groups ? { groups } : {}),
+  };
 }

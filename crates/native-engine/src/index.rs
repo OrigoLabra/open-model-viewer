@@ -26,6 +26,7 @@
 //!                 [attr props..], [sets..], [psets..], [systems..], [systemTypes..]], ..],
 //!   "elevations": [[storey, metres], ..],
 //!   "hosts": [[element, relation, host], ..],
+//!   "header": { "author", "organization", "application", "time" },
 //!   "groups": [[name, code, type, [groups it is in..]], ..] }
 //! ```
 //! A prop is three slots: name (string index), value (string index, `[number]`, true/false or null) and unit
@@ -36,6 +37,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use ifc_lite_core::parser::header::{
+    MAX_HEADER_BYTES, Then, decode_opt_string, decode_string_list, extract_record_args, find_keyword_then,
+    split_top_level,
+};
 use ifc_lite_core::{
     AttrKind, AttributeValue, EntityDecoder, EntityIndex, IfcType, SchemaFamily, SchemaVersion,
     attribute_names_for_schema,
@@ -52,6 +57,7 @@ use crate::model::Model;
 /// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
 ///    not guessed; masses in kg.
 /// 6: units: any SI or derived unit a property or quantity states as its own (flow, power, pressure …).
+/// 7: what the file's header says (`header`).
 /// 10: the systems and groups by themselves, with those they are in (`groups`).
 pub const INDEX_FORMAT_VERSION: u32 = 10;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
@@ -2119,7 +2125,9 @@ impl<'a> Reader<'a> {
             }
             let _ = write!(out, "[{e},{v},{h}]");
         }
-        out.extend_from_slice(b"],\"groups\":[");
+        out.extend_from_slice(b"],\"header\":");
+        let _ = serde_json::to_writer(&mut out, &FileHeader::read(self.bytes));
+        out.extend_from_slice(b",\"groups\":[");
         for (i, g) in groups.iter().enumerate() {
             if i > 0 {
                 out.push(b',');
@@ -2130,6 +2138,36 @@ impl<'a> Reader<'a> {
         }
         out.extend_from_slice(b"]}");
         out
+    }
+}
+
+/// `FileHeader` of packages/core: who made the file, with what and when, as its header states it.
+#[derive(Default, serde::Serialize)]
+struct FileHeader {
+    author: String,
+    organization: String,
+    application: String,
+    time: String,
+}
+
+impl FileHeader {
+    /// `FILE_NAME(name, time_stamp, (author), (organization), preprocessor_version, originating_system, ..)`, with
+    /// IFClite's header reader (reader.ts: its twin, `parseSourceHeader`).
+    fn read(bytes: &[u8]) -> Self {
+        let window = &bytes[..bytes.len().min(MAX_HEADER_BYTES)];
+        let end = find_keyword_then(window, b"ENDSEC", Then::Semicolon).map_or(window.len(), |hit| hit.start);
+        let Some(record) = extract_record_args(&String::from_utf8_lossy(&window[..end]), "FILE_NAME") else {
+            return Self::default();
+        };
+        let args = split_top_level(&record);
+        let arg = |i: usize| args.get(i).map_or("", String::as_str);
+        let names = |i| decode_string_list(arg(i)).into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", ");
+        Self {
+            author: names(2),
+            organization: names(3),
+            application: decode_opt_string(arg(5)).unwrap_or_default(),
+            time: decode_opt_string(arg(1)).unwrap_or_default(),
+        }
     }
 }
 

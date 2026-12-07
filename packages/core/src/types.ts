@@ -110,6 +110,18 @@ export interface ModelIndexData {
   /** The elements' hosts as references only: [element, relation, host], by element, relation and host. What a host
    *  says is looked up when needed (ModelIndex.inherited), not copied to the element. */
   hosts?: [number, Via, number][];
+  /** What the file's header says; an index cached before it was read has none. */
+  header?: FileHeader;
   /** The systems and groups elements are in, and those these are in, each once (PropSet.groups). */
   groups?: GroupData[];
+}
+
+/** Who made the file, with what and when, as the IFC file's header states it ("" where it states nothing). */
+export interface FileHeader {
+  author: string;
+  organization: string;
+  /** The application that wrote the file (originating_system). */
+  application: string;
+  /** time_stamp: ISO 8601 when well formed. */
+  time: string;
 }

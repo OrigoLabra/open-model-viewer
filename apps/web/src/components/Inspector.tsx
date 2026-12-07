@@ -25,6 +25,7 @@ import {
 } from "../properties.ts";
 import { session } from "../session.ts";
 import { setUi, useUi } from "../store.ts";
+import { ModelInfo } from "./ModelInfo.tsx";
 
 export function Inspector() {
   const { t } = useT();
@@ -39,7 +40,7 @@ export function Inspector() {
     body = <ElementView id={sel.ids[0]} alike={sel.ids.length} />;
     one = true;
   } else if (sel.ids.length) body = <ManyView ids={sel.ids} title={sel.title ?? t("common.selection")} />;
-  else body = <p className="hint">{t("inspector.empty")}</p>;
+  else body = <ModelInfo />;
   return (
     <div className="panel">
       {/* one element's view has its search in the head */}
