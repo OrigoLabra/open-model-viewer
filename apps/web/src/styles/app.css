@@ -1577,6 +1577,24 @@ button.twisty:hover {
   white-space: nowrap;
   overflow: hidden;
 }
+.statusbar > * {
+  flex: none;
+}
+.statusbar .selected-count {
+  min-width: 11ch;
+  font-variant-numeric: tabular-nums;
+}
+/* in a narrow window the mouse help gives way first, then the model's figures */
+.statusbar .status,
+.statusbar .help {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusbar .help {
+  flex-shrink: 10000;
+}
 .statusbar .indexing {
   display: flex;
   align-items: center;

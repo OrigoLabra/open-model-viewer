@@ -16,7 +16,8 @@ or with other models open, open it **next to them** or **replace them**, or canc
 **Settings → Large models → Warn above … MB**. The desktop app opens large models faster.
 
 The language switches with **FI | EN** in the top bar. Until you choose, the browser's language decides. The status
-bar and the table's total row show how many elements are visible in all open models.
+bar always tells how many elements are selected and how many are visible in all open models; the visible ones are also
+in the table's total row.
 
 ## Navigate
 

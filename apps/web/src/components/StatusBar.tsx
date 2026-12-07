@@ -28,6 +28,18 @@ export function VisibleCount({ testid, ids }: { testid: string; ids?: readonly n
   );
 }
 
+/** "N selected", wherever it was selected; re-rendered alone when that changes. */
+function SelectedCount() {
+  const { t } = useT();
+  const count = useUi((s) => s.selection.ids.length);
+  return (
+    <span className="selected-count" data-testid="selected-count">
+      {t("view.selected", { count })}
+    </span>
+  );
+}
+
+/** The counts are at its start, where nothing moves them or cuts them off; what does not fit gives way after them. */
 export function StatusBar() {
   const { t } = useT();
   const model = useUi((s) => s.model);
@@ -35,6 +47,14 @@ export function StatusBar() {
   const seconds = model ? formatNumber(model.seconds, { maximumFractionDigits: 1 }) : "";
   return (
     <footer className="statusbar">
+      {model && (
+        <>
+          <SelectedCount />
+          <span className="sep" />
+          <VisibleCount testid="visible-count" />
+          <span className="sep" />
+        </>
+      )}
       {indexing && (
         <span className="indexing" role="status" aria-live="polite" data-testid="indexing">
           <span className="spinner" aria-hidden="true" />
@@ -49,7 +69,7 @@ export function StatusBar() {
           )}
         </span>
       )}
-      <span data-testid="status">
+      <span className="status" data-testid="status">
         {model
           ? [
               t("status.elements", { count: model.elements }),
@@ -58,14 +78,8 @@ export function StatusBar() {
             ].join(" · ")
           : t("status.ready")}
       </span>
-      {model && (
-        <>
-          <span className="sep" />
-          <VisibleCount testid="visible-count" />
-        </>
-      )}
       <span className="sep" />
-      <span className="muted hide-narrow">{t("status.mouseHelp")}</span>
+      <span className="muted help hide-narrow">{t("status.mouseHelp")}</span>
       <span className="grow" />
       <span className="muted">{t("about.by")}</span>
     </footer>

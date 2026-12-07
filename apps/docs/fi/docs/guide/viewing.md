@@ -15,8 +15,9 @@ voi olla hidasta ja viedä paljon muistia – yhteiskoko ja, jos järjestelmä s
 päätät: avaa, tai kun muita malleja on auki, **avaa rinnalle** tai **korvaa avoimet**, tai peruuta. Raja on asetus:
 **Asetukset → Suuret mallit → Varoita yli … Mt**. Työpöytäsovellus avaa suuret mallit nopeammin.
 
-Kieli vaihtuu yläpalkin **FI | EN** -valitsimesta. Ennen kuin valitset, kieli tulee selaimesta. Tilarivi ja taulukon
-yhteensä-rivi kertovat, montako rakennusosaa kaikista avoimista malleista on näkyvissä.
+Kieli vaihtuu yläpalkin **FI | EN** -valitsimesta. Ennen kuin valitset, kieli tulee selaimesta. Tilarivi
+kertoo aina, montako osaa on valittuna ja montako on näkyvissä kaikista avoimista malleista; näkyvien määrä on myös
+taulukon yhteensä-rivillä.
 
 ## Liikkuminen
 

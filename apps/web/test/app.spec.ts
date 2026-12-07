@@ -646,6 +646,48 @@ test("the tree: Ctrl adds and removes a row, Shift selects a range, and an eye s
   await visible(1);
 });
 
+for (const lang of ["en", "fi"] as const) {
+  test(`[${lang}] the status bar always tells how many are selected, wherever they were`, async ({ page }) => {
+    await page.goto("/");
+    const count = page.getByTestId("selected-count");
+    await expect(count).toHaveCount(0); // no model
+    await openSample(page, lang);
+    const selected = (n: number) => expect(count).toHaveText(s(lang, "view.selected", { count: n }));
+    const place = await count.boundingBox();
+    const tree = page.getByTestId("tree");
+    await selected(0);
+    // a group of the tree
+    await tree.locator('[data-key="n:50:IfcWall"] .tree-label').click();
+    await selected(2);
+    await page.keyboard.press("Escape");
+    await selected(0);
+    // in 3D, and all that is visible
+    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await settled(page);
+    await page.getByTestId("viewer").click();
+    await selected(1);
+    await page.keyboard.press("ControlOrMeta+a");
+    await selected(3);
+    // a group row of the table, and another row with it
+    await page.getByTestId("tab-elements").click();
+    const groups = page.getByTestId("table").locator(".tr.grp"); // class › type of the pipe, then of the walls
+    await groups.nth(2).click();
+    await selected(2);
+    await groups.nth(0).click({ modifiers: ["ControlOrMeta"] });
+    await selected(3);
+    // it has not moved, and a narrow window leaves both counts whole
+    expect(await count.boundingBox()).toEqual(place);
+    for (const width of [900, 420]) {
+      await page.setViewportSize({ width, height: 720 });
+      for (const id of ["selected-count", "visible-count"]) {
+        const box = await page.getByTestId(id).boundingBox();
+        expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+      }
+    }
+  });
+}
+
 /** Picks an entry of the visibility menu. */
 async function visibility(page: Page, entry: "spaces" | "selection" | "others" | "show-all") {
   await page.getByTestId("tool-visibility").click();
