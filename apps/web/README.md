@@ -98,7 +98,7 @@ the English keys, no empty values and the same placeholders. The end-to-end test
 |---|---|
 | `src/session.ts` | The open models outside React: viewer, merged model index, tables, selection, visibility, opening (size guard → index worker + geometry stream), closing |
 | `src/store.ts` | Small UI state (zustand): settings remembered in localStorage, version counters, the selection |
-| `src/tree.ts` | The structure tree's nodes, built lazily per mode |
+| `src/tree.ts` | The structure tree's nodes, built lazily per mode, and its search |
 | `src/i18n/index.ts` | The only module that touches i18next: `useT()`, `t`, `setLang`, `formatNumber`, `setName` |
 | `src/locales/*.json` | The interface's words per language (i18next JSON, nested keys) |
 | `src/components/` | Top bar, side panels, tree, inspector, data area (virtualized table, menus), dialogs |

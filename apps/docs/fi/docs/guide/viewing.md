@@ -59,18 +59,34 @@ m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
 näppäimellä `[`), **Näkyvyys**-valikko ja **Kerrokset**-valikko. Kun viet osoittimen kuvakkeen päälle, näet, mitä se tekee.
 
-Puun yläpuolen valikosta valitaan ryhmittely: sijainti (tontti → rakennus → kerros), kerroksittain, tyypeittäin,
-järjestelmätyypeittäin tai malleittain. Malleittain jokainen avoin tiedosto on oma rivinsä, jonka alla ovat sen luokat
-ja osat, joten koko mallin voi näyttää tai piilottaa yhdellä silmällä. Piilota tai eristä kerros, luokka, malli tai
-valinta.
+Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
+malleissa ei ole ryhmittelyyn mitään, kuvake on himmeä ja kertoo syyn.
+
+- **Sijainti**: tontti → rakennus → kerros.
+- **Kerroksittain**: samannimiset kerrokset ovat yksi rivi, myös eri malleista.
+- **Luokittain ja tyypeittäin**: yksi silmä näyttää tai piilottaa koko luokan, esimerkiksi kaikki ovet, ja myös tilat.
+- **Materiaaleittain**: osa, jolla on useita materiaaleja, on jokaisen alla; ilman materiaalia olevat ovat viimeisenä.
+- **Järjestelmätyypeittäin**: usean järjestelmän osa on jokaisen alla; ilman järjestelmää olevat ovat viimeisenä.
+- **Malleittain**: jokainen avoin tiedosto on oma rivinsä, joten yksi silmä näyttää tai piilottaa koko mallin.
+
+Sijainnin mukaan ja kerroksittain kerroksen korkeusasema näkyy nimen perässä. Jos samannimisten kerrosten korkeusasemat
+eroavat, niiden yhteisellä rivillä korkeusasemaa ei ole.
 
 Rivin silmä näyttää tai piilottaa rivin. Jos rivi on yksi useista valituista, silmä näyttää tai piilottaa kaikki valitut.
-Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja tämän väliset luokat.
+
+### Haku puusta
+
+Kirjoita puun yläpuolella olevaan kenttään: puuhun jäävät vain rivit, joiden nimi, tyyppi tai luokka vastaa hakua, sekä
+niiden yläpuoliset rivit. Haku toimii kaikissa ryhmittelyissä. Esc kentässä tai kentän rasti palauttaa koko puun.
+
+Haun aikana rivi tarkoittaa sitä, mitä sen alla näkyy: klikkaus kerrokseen valitsee vain kerroksen löydetyt osat, ja
+kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali tai järjestelmä tulee mukaan kokonaan. Jos
+yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
 
 ### Näkyvyys-valikko
 
 - **Tilat** näyttää ja piilottaa huonetilojen kappaleet. Sovelluksen käynnistyessä ne ovat piilossa, koska ne peittävät
-  huoneiden sisällön. Luokkaluettelon Tilat-ruutu on sama kytkin.
+  huoneiden sisällön. Luokittain ja tyypeittäin ryhmitellyssä puussa Tilat-rivin silmä on sama kytkin.
 - **Valinta läpinäkyväksi** himmentää valitut osat, esimerkiksi katon tai seinän, jotta näet niiden taakse. Klikkaus,
   kierto ja zoomaus menevät himmeiden osien läpi muihin osiin. Osia voi himmentää lisää yksi kerrallaan. Himmeä osa
   valitaan puusta tai taulukosta, ja sama kohta palauttaa sen ennalleen.

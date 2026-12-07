@@ -26,3 +26,9 @@ export function valueText(v: Value, L: Labels, unit?: string): string {
   if (typeof v === "number") return `${figure(v, L)}${unit ? ` ${unitLabel(L, unit)}` : ""}`;
   return String(v);
 }
+
+/** A storey's elevation as on drawings: +3,00 m, ±0,00 m, −2,50 m. */
+export function elevationText(v: number, L: Labels): string {
+  const cm = Math.round(v * 100) / 100;
+  return `${cm === 0 ? "±" : cm > 0 ? "+" : "−"}${fixed(Math.abs(cm), 2, L)}\u00a0m`;
+}

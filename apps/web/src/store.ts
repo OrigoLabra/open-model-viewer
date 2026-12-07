@@ -9,7 +9,7 @@ import { create } from "zustand";
 import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
-export type TreeMode = "spatial" | "storey" | "type" | "system" | "model";
+export type TreeMode = "spatial" | "storey" | "type" | "material" | "system" | "model";
 /** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
 export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
 export type SortState = { key: string | null; dir: 1 | -1 };
@@ -77,7 +77,6 @@ interface Remembered {
   tab: string;
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
-  classesOpen: boolean;
   /** Warn before opening when the models open together would be above this many MB (settings menu). */
   noticeMB: number;
   /** Desktop: open models of `nativeMB` and more with the native engine (settings menu). */
@@ -146,7 +145,6 @@ const DEFAULTS: Remembered = {
   tab: "rooms",
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
-  classesOpen: true,
   ...OPEN_DEFAULTS,
   culling: CULLING_DEFAULTS,
 };

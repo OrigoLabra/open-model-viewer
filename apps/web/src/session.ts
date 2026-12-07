@@ -38,7 +38,7 @@ import {
 } from "@open-model-viewer/takeoff";
 import type { TileSource, Viewer } from "@open-model-viewer/viewer";
 import { t } from "./i18n/index.ts";
-import { eyeIds, type Keys, type PickRow, pickRow } from "./selection.ts";
+import { eyeIds, type Keys, marker, type PickRow, pickRow } from "./selection.ts";
 import { type ColPrefs, openSettings, type Selection, type Stage, setUi, toast, ui, useUi } from "./store.ts";
 import { byStorey, type Storey, treeElements } from "./tree.ts";
 
@@ -693,9 +693,22 @@ class Session {
     return vis === geo ? "on" : vis === 0 ? "off" : "mixed";
   }
 
-  /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. */
+  /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. A row of all the
+   *  spaces and nothing else is their switch. */
   toggleRow(list: string, row: PickRow): void {
-    this.show(eyeIds(list, row, ui().selection), this.visState(row.ids()) === "off");
+    const sel = ui().selection;
+    const on = this.visState(row.ids()) === "off";
+    const ids = eyeIds(list, row, sel);
+    const rows = marker(list, sel)(row) && sel.pick ? [row.ids(), ...sel.pick.rows.values()] : [row.ids()];
+    const spaces = rows.some((x) => this.isSpaces(x));
+    if (spaces) this.showClasses([SPACE], on);
+    this.show(spaces ? ids.filter((id) => this.index?.cls(id) !== SPACE) : ids, on);
+  }
+
+  /** These are all the models' spaces and nothing else. */
+  private isSpaces(ids: readonly number[]): boolean {
+    const n = this.byClass.get(SPACE)?.length ?? 0;
+    return n > 0 && ids.length === n && ids.every((id) => this.index?.cls(id) === SPACE);
   }
 
   // ---------- tables ----------
