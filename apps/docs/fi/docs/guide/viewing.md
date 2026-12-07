@@ -92,7 +92,7 @@ Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa C
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
-näppäimellä `[`), **Näkyvyys**-valikko, **Kerrokset**-valikko sekä **Leikkaus**- ja **Mittaus**-työkalut. Kun viet osoittimen kuvakkeen
+näppäimellä `[`), **Läpinäkyvyys**-paneeli, **Kerrokset**-valikko sekä **Leikkaus**- ja **Mittaus**-työkalut. Kun viet osoittimen kuvakkeen
 päälle, näet, mitä se tekee.
 
 Puun yläpuolen kuvakkeista valitaan ryhmittely. Kun viet osoittimen kuvakkeen päälle, näet sen nimen. Jos avoimissa
@@ -122,20 +122,31 @@ Haun aikana rivi tarkoittaa sitä, mitä sen alla näkyy: klikkaus kerrokseen va
 kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali, järjestelmä tai taso tulee mukaan
 kokonaan. Jos yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
 
-### Näkyvyys-valikko
+### Tilat ja kaiken näyttäminen
 
-- **Tilat** näyttää ja piilottaa huonetilojen kappaleet. Sovelluksen käynnistyessä ne ovat piilossa, koska ne peittävät
-  huoneiden sisällön. Luokittain ja tyypeittäin ryhmitellyssä puussa Tilat-rivin silmä on sama kytkin.
-- **Valinta läpinäkyväksi** himmentää valitut osat, esimerkiksi katon tai seinän, jotta näet niiden taakse. Klikkaus,
-  kierto ja zoomaus menevät himmeiden osien läpi muihin osiin. Osia voi himmentää lisää yksi kerrallaan. Himmeä osa
-  valitaan puusta tai taulukosta, ja sama kohta palauttaa sen ennalleen.
-- **Muut läpinäkyviksi** toimii toisin päin: kaikki muu kuin valinta himmenee. Kun toiminto on päällä, puusta tai
-  taulukosta valitut osat jäävät näkyviin ja muut himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä.
-  Sama kohta ottaa toiminnon pois päältä.
-- **Näytä kaikki** (Shift + H) palauttaa näkymän ennalleen: kaikki piilotettu ja kaikki kerrokset tulevat näkyviin, eikä
-  mikään ole läpinäkyvää tai leikattu. Tilat jäävät niin kuin niiden kytkin on.
+Tilat eli huonetilojen kappaleet ovat piilossa, kun sovellus käynnistyy, koska ne peittävät huoneiden sisällön.
+Luokittain ja tyypeittäin ryhmitellyssä puussa Tilat-rivin silmä näyttää ja piilottaa ne.
 
-Kumpikin läpinäkyvyys vaatii, että jotain on valittuna. Vain toinen on päällä kerrallaan: toisen valinta lopettaa toisen.
+**Näytä kaikki** (Shift + H tai painike piilotettujen osien määrän vieressä) palauttaa näkymän ennalleen: kaikki piilotettu
+ja kaikki kerrokset tulevat näkyviin, eikä mikään ole läpinäkyvää tai leikattu. Tilat jäävät niin kuin ne ovat.
+
+### Läpinäkyvyys
+
+**Läpinäkyvyys**-kuvake avaa saman puun, mutta siinä osia tehdään läpinäkyviksi, esimerkiksi katto tai seinä, jotta näet
+niiden taakse. Ryhmittely, haku ja valinta ovat samat kuin rakennepuussa, mutta rivin painike on toinen:
+
+- Täysi pallo: tavallinen. Klikkaus tekee rivin läpinäkyväksi.
+- Katkoviivarengas: läpinäkyvä. Klikkaus palauttaa rivin ennalleen.
+- Puolikas pallo: osittain läpinäkyvä. Klikkaus tekee koko rivin läpinäkyväksi.
+
+Jos rivi on yksi useista valituista, painike vaihtaa kaikki valitut. Ylimmän rivin painike vaihtaa kaiken: jos haluat
+jättää vain jotkin osat tavallisiksi, tee ensin kaikki läpinäkyväksi ja palauta sitten ne rivit.
+
+Puun yläpuolen liukusäädin määrää, kuinka läpinäkyviä osat ovat; se on kaikille sama. Asetus muistetaan laitteellasi.
+
+Valitut osat, myös 3D-näkymässä valitut, saa läpinäkyviksi tai takaisin ennalleen painikkeesta, joka on valittujen osien
+määrän vieressä. Klikkaus, kierto ja zoomaus menevät läpinäkyvien osien läpi muihin osiin; valitse läpinäkyvä osa puusta
+tai taulukosta.
 
 ### Kerrokset-valikko
 

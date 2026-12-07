@@ -226,7 +226,7 @@ describe("visibility", () => {
       session.othersSeeThrough(true);
       session.showAll();
       expect([ui().seeThrough, faint(), v.seeThroughNew]).toEqual(["none", [], false]);
-      session.selectionSeeThrough(true);
+      session.toggleSelectionSeeThrough();
       session.showAll();
       expect([ui().seeThrough, faint()]).toEqual(["none", []]);
     });
@@ -293,39 +293,88 @@ describe("visibility", () => {
     });
   });
 
-  describe("the selection see-through", () => {
-    it("goes on and off, one element after another", () => {
-      expect([session.selectionSeeThrough(true), ui().seeThrough]).toEqual([false, "none"]);
-      session.select({ ids: [wall1] });
-      expect([session.selectionSeeThrough(true), session.isSelectionSeeThrough()]).toEqual([true, true]);
-      session.select({ ids: [wall2] });
-      expect(session.isSelectionSeeThrough()).toBe(false);
-      session.selectionSeeThrough(true);
-      expect([ui().seeThrough, faint(), v.seeThroughNew]).toEqual(["some", [wall1, wall2], false]);
-      // the tree selects them again, and a selection of both kinds is not see-through
-      session.select({ ids: [wall1, pipe] });
-      expect(session.isSelectionSeeThrough()).toBe(false);
-      session.select({ ids: [wall1, wall2] });
-      session.selectionSeeThrough(false);
-      expect([ui().seeThrough, faint()]).toEqual(["none", []]);
+  describe("a row's see-through button", () => {
+    const row = (ids: number[], key = "r") => ({ key, depth: 0, open: false, own: [], ids: () => ids });
+    const press = (ids: number[]) => session.toggleRowSeeThrough("tree", row(ids));
+
+    it("makes the row see-through and solid again, one row after another", () => {
+      expect(session.solidState([wall1, wall2])).toBe("on");
+      press([wall1]);
+      expect([faint(), ui().seeThrough, session.solidState([wall1])]).toEqual([[wall1], "some", "off"]);
+      press([pipe]);
+      press([wall1]);
+      expect([faint(), session.solidState([wall1])]).toEqual([[pipe], "on"]);
+      press([pipe]);
+      expect([faint(), ui().seeThrough]).toEqual([[], "none"]);
     });
 
-    it("and the others: the one chosen last", () => {
-      session.select({ ids: [wall1] });
-      session.selectionSeeThrough(true);
-      session.othersSeeThrough(true);
-      expect([ui().seeThrough, faint()]).toEqual(["others", [space, wall2, pipe]]);
-      session.selectionSeeThrough(true);
-      expect([ui().seeThrough, faint(), v.seeThroughNew]).toEqual(["some", [wall1], false]);
-      // now a selection no longer becomes the solid part
+    it("of a row that is partly see-through makes all of it so; the top row switches everything", () => {
+      press([wall1]);
+      expect(session.solidState([wall1, wall2])).toBe("mixed");
+      press([wall1, wall2]);
+      expect(faint()).toEqual([wall1, wall2]);
+      for (const all of [geometry, []]) {
+        press(geometry);
+        expect(faint()).toEqual(all);
+      }
+    });
+
+    it("switches the whole selection when the row is one of the selected, as the eye does", () => {
+      const rows = [row([wall1], "a"), row([wall2], "b"), row([pipe], "c")];
+      const keys = { ctrlKey: true, metaKey: false, shiftKey: false };
+      session.pickRow("tree", rows, 0, { ...keys, ctrlKey: false });
+      session.pickRow("tree", rows, 1, keys);
+      session.toggleRowSeeThrough("tree", rows[2]);
+      expect(faint()).toEqual([pipe]);
+      session.toggleRowSeeThrough("tree", rows[1]);
+      expect(faint()).toEqual([wall1, wall2, pipe]);
+      session.toggleRowSeeThrough("tree", rows[0]);
+      expect(faint()).toEqual([pipe]);
+    });
+
+    it("hides nothing, and what has no geometry has no state", () => {
+      const before = visible();
+      press(geometry);
+      expect([visible(), session.solidState([UP]), session.solidState([])]).toEqual([before, "none", "none"]);
+    });
+
+    it("leaves a model opened later solid", async () => {
+      press(geometry);
+      await open("b.ifc", true);
+      expect(faint()).toEqual(geometry);
+    });
+
+    it("while the others are see-through changes only the row, and ends following the selection", async () => {
       session.select({ ids: [pipe] });
-      expect(faint()).toEqual([wall1]);
+      session.othersSeeThrough(true);
+      press([wall1]);
+      expect([faint(), ui().seeThrough]).toEqual([[space, wall2], "some"]);
+      session.select({ ids: [wall2] });
+      await open("b.ifc", true);
+      expect(faint()).toEqual([space, wall2]);
+      // a row without geometry changes nothing
+      session.othersSeeThrough(true);
+      session.seeThrough([UP], true);
+      expect(ui().seeThrough).toBe("others");
+    });
+  });
+
+  describe("the selection's see-through button", () => {
+    it("makes it see-through, and solid again when all of it is see-through", () => {
+      session.select({ ids: [wall1] });
+      session.toggleSelectionSeeThrough();
+      expect([ui().seeThrough, faint()]).toEqual(["some", [wall1]]);
+      session.select({ ids: [wall1, wall2] });
+      session.toggleSelectionSeeThrough();
+      expect(faint()).toEqual([wall1, wall2]);
+      session.toggleSelectionSeeThrough();
+      expect([ui().seeThrough, faint()]).toEqual(["none", []]);
     });
 
     it("ends when the last such element's model is closed", async () => {
       await open("b.ifc", true);
       session.select({ ids: [inSlot(1, wall1)] });
-      session.selectionSeeThrough(true);
+      session.toggleSelectionSeeThrough();
       session.closeModel(0);
       expect(ui().seeThrough).toBe("some");
       await open("c.ifc", true);

@@ -47,8 +47,8 @@ await viewer.fit();
 - **Set aside:** `setAside(ids, on, why?)` takes out of the view what is switched off rather than hidden (spaces, other
   storeys): not drawn and not counted in `hiddenCount`, and `setVisible` does not bring it back. Each reason (`why`) is
   kept apart: an element is back when none is left. `hiddenClasses` are set aside as they arrive (`why`: `"class"`).
-- **See-through:** `setSeeThrough(ids, on)` draws elements faint (`seeThroughOpacity`, 0.1), and picking, turning and
-  zooming pass them. Only meshes with such elements get a second draw; when none are see-through it costs nothing.
+- **See-through:** `setSeeThrough(ids, on)` draws elements faint, and picking, turning and zooming pass them. How faint:
+  the option `seeThroughOpacity` (0.1) and `setSeeThroughOpacity(opacity)`. Only meshes with such elements get a second draw; when none are see-through it costs nothing.
 - **Section:** `viewer.section` cuts everything with planes: `cutFace(hit)` along a face, `viewer.cutAbove(height)` above
   a height (metres from IFC's zero), then `move`, `flip`, `remove`, `clear`. The GPU clips (`ClippingGroup`), so moving
   a plane costs no more than drawing a frame, and with no plane there is no cost. Cut-away parts are not picked,
@@ -74,7 +74,7 @@ await viewer.fit();
   `.viewcube-zone`, `.lit`).
 
 Main methods: `addMeshes(slot, meshes)`, `addInstanced(slot, templates)`, `addTile(slot, index, buffer, source)`, `removeModel(slot)`, `clear()`, `fit(ids?)`, `select(ids)`,
-`setVisible(ids, on)`, `isVisible(id)`, `setAside(ids, on, why?)`, `isAside(id, why?)`, `setSeeThrough(ids, on)`, `isSeeThrough(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `cutAbove(height)`, `setTool(tool)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
+`setVisible(ids, on)`, `isVisible(id)`, `setAside(ids, on, why?)`, `isAside(id, why?)`, `setSeeThrough(ids, on)`, `setSeeThroughOpacity(opacity)`, `isSeeThrough(id)`, `has(id)`, `ids()`, `pickAt(x, y)`, `cutAbove(height)`, `setTool(tool)`, `viewFrom(dir)`, `setViewCubeLabels(labels)`,
 `keepInView(point)`, `setHighlight(color)`, `setCulling(culling)`, `stats()`, `dispose()`. Callbacks: `onPick`, `onSelect`, `onVisibility`. Options: `highlight`, `hiddenClasses`, `seeThroughOpacity`, `forceWebGL`, `culling`.
 
 ## License

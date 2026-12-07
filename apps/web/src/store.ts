@@ -11,6 +11,8 @@ import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
 export type TreeMode = "spatial" | "storey" | "type" | "material" | "system" | "layer" | "model";
+/** What the left panel's tree is for: choosing and hiding the model's parts, or making them see-through. */
+export type LeftPanel = "structure" | "transparency";
 /** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
 export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
 /** Which elements the tables are made of: all of them, those visible in the 3D view, or the selected ones. */
@@ -83,6 +85,8 @@ interface Remembered {
   rightW: number;
   dataH: number;
   treeMode: TreeMode;
+  /** How see-through the see-through elements are, in per cent. */
+  transparency: number;
   tab: string;
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
@@ -138,9 +142,11 @@ export interface UiState extends Remembered {
   tool: Tool | null;
   /** How many planes the model is cut by. */
   cuts: number;
+  /** The left panel that is open, or opens next (not kept on the device). */
+  leftPanel: LeftPanel;
   /** The points measured between (0–2), and the distance once there are two. */
   measure: { points: number; result: Distances | null };
-  /** Bumped when the model's visibility changed. */
+  /** Bumped when what is visible, or see-through, changed. */
   visVersion: number;
   /** Bumped when the tables were rebuilt (new model, language, property columns). */
   dataVersion: number;
@@ -168,6 +174,7 @@ const DEFAULTS: Remembered = {
   rightW: 340,
   dataH: 300,
   treeMode: "spatial",
+  transparency: 90,
   tab: "rooms",
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
@@ -244,6 +251,7 @@ export const useUi = create<UiState>((set) => ({
   sort: { key: null, dir: 1 },
   toast: null,
   treeSearch: "",
+  leftPanel: "structure",
   propSearch: "",
   about: false,
   tooLarge: null,
@@ -298,6 +306,9 @@ export function openSettings(): OpenSettings {
 }
 export const setUi = (p: Partial<UiState>) => useUi.getState().set(p);
 
+/** How see-through elements can be made, in per cent: so that they neither disappear nor look solid. */
+export const TRANSPARENCY = { min: 50, max: 90, step: 5 };
+
 /** How narrow and how wide a side panel can be dragged. */
 export const PANEL_W = { min: 220, max: 640 };
 
@@ -308,6 +319,12 @@ export function togglePanel(side: "left" | "right"): void {
   if (side === "left") setUi({ left: !s.left });
   else if (s.right) setUi({ right: false, rightAuto: s.rightAuto && !s.selection.ids.length });
   else setUi({ right: true, rightAuto: true });
+}
+
+/** An icon of the left panel: opens it, or closes it when it is the one open. */
+export function toggleLeft(panel: LeftPanel): void {
+  const s = ui();
+  setUi({ left: !s.left || s.leftPanel !== panel, leftPanel: panel });
 }
 
 let toastN = 0;

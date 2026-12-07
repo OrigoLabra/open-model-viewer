@@ -71,6 +71,9 @@ test("the two sides are alike: the icon bars, the panels and their tops", async 
   await page.getByTestId("tree").getByRole("button", { name: "Wall 1" }).click();
   await expect(page.getByTestId("prop-search")).toBeEnabled();
   await tops(); // one
+  await page.getByTestId("tool-transparency").click();
+  await tops(); // the left one for see-through
+  await icons[0].click();
 
   // the icons and the keys open and close them; a search is there when its panel comes back
   await page.getByTestId("tree-search").fill("wall");

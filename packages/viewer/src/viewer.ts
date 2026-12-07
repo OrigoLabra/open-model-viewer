@@ -1765,6 +1765,16 @@ export class Viewer {
     this.mark(this.faint, ids, on);
   }
 
+  /** How opaque the see-through elements are, 0–1: of their materials only, so it costs a frame. */
+  setSeeThroughOpacity(opacity: number): void {
+    this.faintOpacity = opacity;
+    for (const of of [this.materials, this.instMaterials, this.tileMaterials]) {
+      const mat = of.get(FAINT);
+      if (mat) mat.opacity = opacity;
+    }
+    this.changed();
+  }
+
   isSeeThrough(id: number): boolean {
     return this.faint.has(id);
   }

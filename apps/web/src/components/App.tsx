@@ -78,7 +78,7 @@ export function App() {
  *  isolates, Shift+H shows all, Ctrl+A selects all, F fits. */
 function onKey(e: KeyboardEvent): void {
   const t = e.target as HTMLElement;
-  if (t.closest("input, textarea, select, [contenteditable]")) return;
+  if (t.closest("input:not([type=range]), textarea, select, [contenteditable]")) return;
   const s = ui();
   if (s.model && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
     e.preventDefault();

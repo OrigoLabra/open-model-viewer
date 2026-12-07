@@ -93,7 +93,7 @@ To copy a value or a name, select it with the mouse and press Ctrl + C (Cmd + C 
 ## Structure tree and visibility
 
 The icon bar at the left edge is always there, its icons in the same order: the **Structure** panel (also with `[`), the
-**Visibility** menu, the **Storeys** menu, the **Section** tool and the **Measure** tool. Pointing at an icon tells what it does.
+**Transparency** panel, the **Storeys** menu, the **Section** tool and the **Measure** tool. Pointing at an icon tells what it does.
 
 The icons above the tree choose how it is grouped. Pointing at one tells its name. A grouping the open models have
 nothing for is dimmed, and its icon tells why.
@@ -123,20 +123,31 @@ While you search, a row stands for what is shown under it: a click on a storey s
 eye hides only them. A class, type, material, system or layer that matches comes whole. If more than 1,000 elements
 match one by one, their groups stay folded, with the number of matches after the name.
 
-### The Visibility menu
+### Spaces and show all
 
-- **Spaces** shows and hides the rooms' volumes. They are off when the app starts, because they cover what is in the
-  rooms. In the tree by class and type, the eye of the spaces' row is the same switch.
-- **Selection see-through** makes what is selected faint, a roof or a wall for example, to see behind it. A click,
-  turning and zooming go through faint elements to the solid ones. More elements can be made faint one after another.
-  Faint elements are selected in the tree or a table; the same entry then makes them solid again.
-- **Others see-through** is the other way round: everything but the selection is faint. While it is on, what you select
-  in the tree or a table becomes the solid part; a click in the 3D view and clearing the selection leave it as it is.
-  The same entry turns it off.
-- **Show all** (Shift + H) is the way back to normal: everything hidden is shown, all storeys too, and everything is
-  solid and uncut. Spaces stay as their switch says.
+Spaces, the rooms' volumes, are off when the app starts, because they cover what is in the rooms. The eye of their row in
+the tree by class and type shows and hides them.
 
-Both see-through entries need something selected. One of them is on at a time: choosing the other ends the first.
+**Show all** (Shift + H, or the button next to the number of hidden elements) is the way back to normal: everything hidden
+is shown, all storeys too, and everything is solid and uncut. Spaces stay as they are.
+
+### Transparency
+
+The **Transparency** icon opens the same tree for making parts see-through, a roof or a wall for example, to see behind
+them. The grouping, the search and the selection are the same as in the structure tree, but a row's button is another:
+
+- a filled dot: solid. Click it to make the row see-through.
+- a dashed ring: see-through. Click it to make the row solid again.
+- a half dot: partly see-through. A click makes all of it so.
+
+If the row is one of several selected, its button switches everything selected. The top row's button switches
+everything: to leave only some parts solid, make everything see-through with it, then those rows solid.
+
+The slider above the tree sets how see-through they are, all alike. It is remembered on your device.
+
+What is selected, in the 3D view too, can be made see-through or solid with the button next to the number of selected
+elements. A click, turning and zooming go through see-through parts to the solid ones; select a see-through part in the
+tree or a table.
 
 ### The Storeys menu
 

@@ -5,7 +5,7 @@
 // never talks to another origin.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 const SAMPLE = fileURLToPath(new URL("../../../test-models/omv-sample.ifc", import.meta.url));
@@ -692,13 +692,6 @@ for (const lang of ["en", "fi"] as const) {
   });
 }
 
-/** Picks an entry of the visibility menu. */
-async function visibility(page: Page, entry: "spaces" | "selection" | "others" | "show-all") {
-  await page.getByTestId("tool-visibility").click();
-  await page.getByTestId(`vis-${entry}`).click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
-}
-
 for (const lang of ["en", "fi"] as const) {
   test(`[${lang}] the icon bar: names and shortcuts, the structure panel, all by keyboard`, async ({ page }) => {
     await page.goto("/");
@@ -706,7 +699,7 @@ for (const lang of ["en", "fi"] as const) {
     await page.reload();
     const bar = page.getByRole("toolbar", { name: s(lang, "tools.label") });
     const structure = bar.getByRole("button", { name: s(lang, "tools.structure"), exact: true });
-    const eye = bar.getByRole("button", { name: s(lang, "tools.visibility"), exact: true });
+    const seeThrough = bar.getByRole("button", { name: s(lang, "tools.transparency"), exact: true });
     const storeys = bar.getByRole("button", { name: s(lang, "tools.storeys"), exact: true });
     const panel = page.locator(".side-left");
     /** The bar is at the window's left edge, its icons in their order. */
@@ -715,13 +708,13 @@ for (const lang of ["en", "fi"] as const) {
       expect(box?.x).toBe(0);
       expect(box?.width).toBeLessThanOrEqual(48);
       expect(await bar.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(
-        ["structure", "visibility", "storeys", "section", "measure"].map((id) => s(lang, `tools.${id}`)),
+        ["structure", "transparency", "storeys", "section", "measure"].map((id) => s(lang, `tools.${id}`)),
       );
     };
     await fixed();
-    // without a model there is nothing to show or hide: the icons stay, dimmed, and tell so
-    await expect(structure).toBeEnabled();
-    for (const icon of [eye, storeys]) {
+    // without a model there is nothing to choose or cut: the icons stay, dimmed, and tell so
+    for (const icon of [structure, seeThrough]) await expect(icon).toBeEnabled();
+    for (const icon of [storeys, bar.getByTestId("tool-section")]) {
       await expect(icon).toBeDisabled();
       await icon.hover();
       await expect(icon.locator(".tip")).toBeVisible();
@@ -729,18 +722,14 @@ for (const lang of ["en", "fi"] as const) {
       await page.mouse.move(700, 300);
       await expect(icon.locator(".tip")).toBeHidden();
     }
-    await structure.focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(eye).toBeFocused();
-    await expect(eye.locator(".tip")).toBeVisible();
+    await storeys.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await page.setViewportSize({ width: 420, height: 720 });
     await fixed();
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.locator('[data-testid="file-input"]').setInputFiles(SAMPLE);
-    await expect(eye).toBeEnabled({ timeout: 30_000 });
-    await expect(storeys).toBeEnabled();
+    await expect(storeys).toBeEnabled({ timeout: 30_000 });
     await fixed();
 
     // the panel: the icon and [ open and fold it, nothing is left of it folded
@@ -757,32 +746,89 @@ for (const lang of ["en", "fi"] as const) {
     await expect(panel).toBeVisible();
     await expect(structure).toHaveAttribute("aria-pressed", "true");
 
-    // by keyboard: the tip with the focus, the arrows, the menu and back
+    // by keyboard: the tip with the focus, the arrows; the panel is there for one of the two icons at a time
     await page.mouse.move(700, 300);
     await structure.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(eye).toBeFocused();
-    await expect(eye.locator(".tip")).toBeVisible();
+    await expect(seeThrough).toBeFocused();
+    await expect(seeThrough.locator(".tip")).toContainText(s(lang, "tools.transparencyHint"));
+    const lit = async (which: typeof structure | null, slider = which === seeThrough) => {
+      await expect(panel).toHaveCount(which ? 1 : 0);
+      for (const icon of [structure, seeThrough])
+        await expect(icon).toHaveAttribute("aria-pressed", String(icon === which));
+      await expect(page.getByRole("slider", { name: s(lang, "tools.transparency") })).toHaveCount(slider ? 1 : 0);
+    };
+    await lit(structure);
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("menu", { name: s(lang, "tools.visibility") });
-    const spaces = menu.getByRole("menuitemcheckbox", { name: s(lang, "view.spaces") });
-    await expect(spaces).toBeFocused();
-    // nothing selected: nothing can be made see-through, the arrow skips those entries
-    await expect(menu.getByTestId("vis-selection")).toBeDisabled();
-    await expect(menu.getByTestId("vis-selection")).toContainText(s(lang, "view.selectionSeeThrough"));
-    await expect(menu.getByTestId("vis-others")).toBeDisabled();
-    await expect(menu.getByTestId("vis-others")).toContainText(s(lang, "view.othersSeeThrough"));
-    await page.keyboard.press("ArrowDown");
-    await expect(menu.getByTestId("vis-show-all")).toBeFocused();
+    await lit(seeThrough);
+    await expect(panel).toHaveAccessibleName(s(lang, "tools.transparency"));
+    await page.keyboard.press("[");
+    await lit(null);
+    await page.keyboard.press("[");
+    await lit(seeThrough);
+    await structure.click();
+    await lit(structure);
+    await seeThrough.click();
+    await seeThrough.click();
+    await lit(null);
+
+    // a menu, and back
+    await storeys.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu", { name: s(lang, "tools.storeys") });
+    await expect(menu.getByTestId("storeys-all")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
-    await expect(eye).toBeFocused();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Space");
-    await expect(menu).toHaveCount(0);
-    await expect(page.getByTestId("visible-count")).toHaveText(s(lang, "status.visible", { count: 4 }));
+    await expect(storeys).toBeFocused();
   });
 }
+
+test("the see-through panel is the structure tree: its grouping, search, folds and selection, and a button of its own", async ({
+  page,
+}) => {
+  await openSample(page);
+  const tree = page.getByTestId("tree");
+  const structure = page.getByTestId("tool-structure");
+  const seeThrough = page.getByTestId("tool-transparency");
+  const button = (key: string) => tree.locator(`[data-key="${key}"] .eye`);
+  await tree.locator('[data-key="n:50:IfcWall"] .twisty').click();
+  await tree.getByTitle("Wall 1", { exact: true }).click();
+  await seeThrough.click();
+  await expect(tree.locator('[data-key="e:100"]')).toHaveAttribute("aria-selected", "true");
+  // a row by itself: the rows above it are partly see-through, nothing is hidden
+  await expect(button("e:100")).toHaveAccessibleName(s("en", "view.seeThrough"));
+  await button("e:100").click();
+  await expect(button("e:100")).toHaveClass(/eye-off/);
+  await expect(button("e:100")).toHaveAccessibleName(s("en", "view.solid"));
+  await expect(button("n:50:IfcWall")).toHaveClass(/eye-mixed/);
+  await expect(page.getByTestId("hidden-badge")).toHaveCount(0);
+  // the badge of the selection does the same
+  const badge = page.getByTestId("sel-badge");
+  await badge.getByRole("button", { name: s("en", "view.solid") }).click();
+  await expect(button("e:100")).toHaveClass(/eye-on/);
+  await badge.getByRole("button", { name: s("en", "view.seeThrough") }).click();
+  await expect(button("e:100")).toHaveClass(/eye-off/);
+  // one of several selected: all of them
+  await tree.getByTitle("Wall 2", { exact: true }).click({ modifiers: ["ControlOrMeta"] });
+  await button("e:400").click();
+  await expect(button("n:50:IfcWall")).toHaveClass(/eye-off/);
+  // the top row: everything, and everything back
+  await button("n:1").click();
+  for (const key of ["n:1", "e:100", "n:50:IfcPipeSegment"]) await expect(button(key)).toHaveClass(/eye-off/);
+  await button("n:1").click();
+  await expect(button("n:1")).toHaveClass(/eye-on/);
+  // show all: solid
+  await button("e:400").click();
+  await page.keyboard.press("Shift+H");
+  await expect(button("n:1")).toHaveClass(/eye-on/);
+  // in the structure tree the same rows have their eyes; a grouping and a search chosen in one are in the other
+  await page.getByTestId("mode-type").click();
+  await page.getByTestId("tree-search").fill("wall");
+  await structure.click();
+  await expect(page.getByTestId("mode-type")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("tree-search")).toHaveValue("wall");
+  await expect(tree.locator(".eye").first()).toHaveAccessibleName(s("en", "tree.showHide"));
+});
 
 test("spaces go on and off, what is hidden stays hidden, and show all leaves them as their switch says", async ({
   page,
@@ -791,35 +837,32 @@ test("spaces go on and off, what is hidden stays hidden, and show all leaves the
   const hidden = page.getByTestId("hidden-badge");
   const visible = (count: number) =>
     expect(page.getByTestId("visible-count")).toHaveText(s("en", "status.visible", { count }));
+  /** Their row in the tree by class and type is their switch. */
+  const spaces = async () => {
+    await page.getByTestId("mode-type").click();
+    await page.getByTestId("tree").locator('[aria-level="2"]', { hasText: "Spaces" }).locator(".eye").click();
+    await page.getByTestId("mode-spatial").click();
+  };
   await expect(hidden).toHaveCount(0);
   await visible(3);
   // a wall hidden: spaces on and off do not show it
   await page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .eye').click();
   await visible(1);
-  await visibility(page, "spaces");
+  await spaces();
   await visible(2);
-  await visibility(page, "spaces");
+  await spaces();
   await visible(1);
   await expect(hidden).toContainText("2 hidden");
   // show all with the spaces off, and on
-  await visibility(page, "show-all");
+  await hidden.getByRole("button", { name: s("en", "view.showAll") }).click();
   await visible(3);
   await expect(hidden).toHaveCount(0);
-  await visibility(page, "spaces");
+  await spaces();
   await page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .eye').click();
   await page.keyboard.press("Shift+H");
   await visible(4);
-  // in the tree by class and type the eye of their class is the same switch
-  await page.getByTestId("mode-type").click();
-  const spaces = page.getByTestId("tree").locator('[aria-level="2"]', { hasText: "Spaces" }).locator(".eye");
-  for (const on of [false, true, false]) {
-    await spaces.click();
-    await visible(on ? 4 : 3);
-    await page.getByTestId("tool-visibility").click();
-    await expect(page.getByTestId("vis-spaces")).toHaveAttribute("aria-checked", `${on}`);
-    await page.keyboard.press("Escape");
-  }
-  await page.getByTestId("mode-spatial").click();
+  await spaces();
+  await visible(3);
   // the eye of a storey hides and shows it without bringing the space along
   const eye = page.getByTestId("tree").locator('[data-key="n:50"] .eye');
   await eye.click();
@@ -829,7 +872,9 @@ test("spaces go on and off, what is hidden stays hidden, and show all leaves the
 });
 
 for (const backend of ["default", "webgl"] as const) {
-  test(`the others see-through: drawn faint, and a click goes through them (${backend})`, async ({ page }) => {
+  test(`see-through elements are drawn faint, as the slider says, and a click goes through them (${backend})`, async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
@@ -841,9 +886,17 @@ for (const backend of ["default", "webgl"] as const) {
     const box = await page.getByTestId("viewer").boundingBox();
     if (!box) throw new Error("no 3D view");
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const walls = page.getByTestId("tree").locator('[data-key="n:50:IfcWall"] .twisty');
-    await walls.click();
-    const wall = (n: number) => page.getByTestId("tree").getByTitle(`Wall ${n}`, { exact: true });
+    const tree = page.getByTestId("tree");
+    await tree.locator('[data-key="n:50:IfcWall"] .twisty').click();
+    const wall = (n: number) => tree.getByTitle(`Wall ${n}`, { exact: true });
+    /** A row's button: see-through, or solid again. */
+    const press = async (row: Locator) => {
+      await page.getByTestId("tool-transparency").click();
+      await row.locator(".eye").click();
+      await page.getByTestId("tool-structure").click();
+    };
+    const top = tree.locator('[aria-level="1"]').first();
+    const wallRow = (n: number) => tree.locator(".tree-row", { has: page.getByTitle(`Wall ${n}`, { exact: true }) });
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(/Wall [12]/);
     const front = (await insp.innerText()).includes("Wall 1") ? 1 : 2;
@@ -852,75 +905,71 @@ for (const backend of ["default", "webgl"] as const) {
     await page.mouse.move(0, 0);
     await steadySnap(page, "normal");
 
-    // the wall behind solid: the one in front is faint, and the click meets the one behind
-    await wall(back).click();
-    await page.mouse.move(0, 0);
-    await steadySnap(page, "selected");
-    await visibility(page, "others");
+    // everything see-through but the wall behind: the click meets that one
+    await press(top);
+    await press(wallRow(back));
     await page.mouse.move(0, 0);
     await steadySnap(page, "faint");
-    expect((await pixelDiff(page, "selected", "faint")).off).toBeGreaterThan(0.05);
-    await clearSelection(page); // an emptied selection leaves the others see-through
-    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    expect((await pixelDiff(page, "normal", "faint")).off).toBeGreaterThan(0.05);
+    // the slider: the view follows it, and as it was it is as it was
+    await page.getByTestId("tool-transparency").click();
+    const slider = page.getByTestId("transparency");
+    await expect(slider).toHaveValue("90");
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await steadySnap(page, "less");
+    expect((await pixelDiff(page, "faint", "less")).off).toBeGreaterThan(0.05);
+    expect((await pixelDiff(page, "normal", "less")).off).toBeGreaterThan(0.05);
+    await slider.fill("90");
+    await steadySnap(page, "same");
+    expect((await pixelDiff(page, "faint", "same")).max).toBe(0);
+    await page.getByTestId("tool-structure").click();
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${back}`);
     await page.mouse.move(0, 0);
     await steadySnap(page, "clicked");
-    expect((await pixelDiff(page, "faint", "clicked")).max).toBe(0);
     // the GPU drops the view: drawn again the same way
     await loseGpu(page);
     await expect
       .poll(async () => {
         await snap(page, "restored");
-        return (await pixelDiff(page, "faint", "restored")).off;
+        return (await pixelDiff(page, "clicked", "restored")).off;
       })
       .toBeLessThan(0.002);
 
-    // what is selected in the tree becomes the solid part
+    // a selection changes nothing; the other wall solid instead
     await wall(front).click();
     await page.mouse.click(at.x, at.y);
-    await expect(insp).toContainText(`Wall ${front}`);
-    // a model added meanwhile is see-through too: with the one solid element hidden, the click meets nothing
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);
-    await chooser.setFiles(SAMPLE);
-    await expect(page.getByTestId("model-chip")).toHaveCount(2);
-    await expect(page.getByTestId("progress")).toBeHidden();
-    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
-    await expect.poll(() => faceOn(page, "front")).toBe(true);
-    await settled(page);
+    await expect(insp).toContainText(`Wall ${back}`);
+    await press(top); // partly see-through: all of it
+    await press(wallRow(front));
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${front}`);
-    await page.keyboard.press("h");
-    await expect(page.getByTestId("hidden-badge")).toContainText("1 hidden");
-    await page.mouse.click(at.x, at.y);
-    await settled(page);
-    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
-    await page.keyboard.press("Shift+H");
-
     // show all: as it was
-    await page.getByTestId("model-close").last().click();
-    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
-    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await page.keyboard.press("Shift+H");
+    await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "off");
     expect((await pixelDiff(page, "normal", "off")).off).toBeLessThan(0.002);
+
+    // the selection's own button: the click goes through it, and done again it is solid
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${front}`);
-
-    // the selection see-through: the click goes through it, and done again in the tree it is solid
-    await visibility(page, "selection");
+    await page
+      .getByTestId("sel-badge")
+      .getByRole("button", { name: s("en", "view.seeThrough") })
+      .click();
     await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "one");
     expect((await pixelDiff(page, "off", "one")).off).toBeGreaterThan(0.05);
     await page.mouse.click(at.x, at.y);
     await expect(insp).toContainText(`Wall ${back}`);
-    await walls.click(); // folded when the other model was closed
     await wall(front).click();
-    await page.getByTestId("tool-visibility").click();
-    await expect(page.getByTestId("vis-selection")).toHaveAttribute("aria-checked", "true");
-    await page.getByTestId("vis-selection").click();
-    await expect(page.getByTestId("tool-visibility")).not.toHaveClass(/ on/);
+    await page
+      .getByTestId("sel-badge")
+      .getByRole("button", { name: s("en", "view.solid") })
+      .click();
     await clearSelection(page);
     await page.mouse.move(0, 0);
     await steadySnap(page, "solid");
@@ -928,6 +977,22 @@ for (const backend of ["default", "webgl"] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test("how see-through is remembered", async ({ page }) => {
+  await openSample(page);
+  await page.getByTestId("tool-transparency").click();
+  const slider = page.getByTestId("transparency");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("85");
+  await expect(page.locator(".panel-slider output")).toHaveText("85%");
+  // the app's keys work with the slider in focus
+  await page.keyboard.press("[");
+  await expect(slider).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId("tool-transparency").click();
+  await expect(slider).toHaveValue("85");
+});
 
 test("storeys: one, several or all of them shown, from their own menu", async ({ page }) => {
   // the sample with its pipe upstairs and a wall on no storey

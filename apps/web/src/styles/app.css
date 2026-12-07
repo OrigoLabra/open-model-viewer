@@ -581,6 +581,26 @@ h2 {
   right: 4px;
   top: 4px;
 }
+/* under the search */
+.panel-slider {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-slider input {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.panel-slider output {
+  flex: none;
+  min-width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- tree ---------- */
 .tree {
@@ -651,6 +671,13 @@ button.twisty:hover {
 .eye-none {
   opacity: 0.35;
   cursor: default;
+}
+/* solid: a filled dot; see-through: a dashed ring */
+.eye.solid.eye-on svg {
+  fill: currentColor;
+}
+.eye.solid.eye-off {
+  color: var(--accent);
 }
 .tree-label {
   flex: 1 1 auto;

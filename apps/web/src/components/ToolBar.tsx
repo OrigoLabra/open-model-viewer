@@ -3,16 +3,16 @@
 // The icon bars at the two edges, always there: one entry of TOOLS is one icon, and its place never changes. A tool that
 // cannot be used yet is dimmed. What it is, its shortcut and why it is dimmed are shown next to it while the pointer is
 // on it or it has the keyboard's focus.
-import { Check, Eye, Layers, LayoutList, ListTree, type LucideIcon, Ruler, Scissors } from "lucide-react";
+import { Blend, Check, Layers, LayoutList, ListTree, type LucideIcon, Ruler, Scissors } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useT } from "../i18n/index.ts";
 import { session } from "../session.ts";
-import { togglePanel, type UiState, ui, useUi } from "../store.ts";
+import { toggleLeft, togglePanel, type UiState, ui, useUi } from "../store.ts";
 import { Menu, useMenu } from "./Menu.tsx";
 
 interface Tool {
   /** Its locale keys: its name `tools.<id>`, what it does `tools.<id>Hint`. */
-  id: "structure" | "visibility" | "storeys" | "section" | "measure" | "properties";
+  id: "structure" | "transparency" | "storeys" | "section" | "measure" | "properties";
   Icon: LucideIcon;
   /** The key that does the same (App's onKey), as shown. */
   shortcut?: string;
@@ -28,13 +28,19 @@ interface Tool {
 /** The tools in the order shown, which is fixed, in groups with a divider between. */
 const TOOLS: Tool[][] = [
   [
-    { id: "structure", Icon: ListTree, shortcut: "[", on: (s) => s.left, act: () => togglePanel("left") },
+    // the left panel, for one thing or the other: the one it is open for is lit
     {
-      id: "visibility",
-      Icon: Eye,
-      on: (s) => s.seeThrough !== "none",
-      off: (s) => (s.model ? null : "tools.noModel"),
-      menu: (close) => <VisibilityMenu close={close} />,
+      id: "structure",
+      Icon: ListTree,
+      shortcut: "[",
+      on: (s) => s.left && s.leftPanel === "structure",
+      act: () => toggleLeft("structure"),
+    },
+    {
+      id: "transparency",
+      Icon: Blend,
+      on: (s) => s.left && s.leftPanel === "transparency",
+      act: () => toggleLeft("transparency"),
     },
     {
       id: "storeys",
@@ -141,67 +147,6 @@ function ToolButton({ tool }: { tool: Tool }) {
           {tool.menu(menu.close)}
         </Menu>
       )}
-    </>
-  );
-}
-
-/** Spaces, see-through, show all. */
-function VisibilityMenu({ close }: { close: () => void }) {
-  const { t } = useT();
-  const spaces = useUi((s) => s.spaces);
-  const others = useUi((s) => s.seeThrough === "others");
-  const selection = session.isSelectionSeeThrough();
-  const selected = useUi((s) => s.selection.ids.length > 0);
-  const check = (on: boolean, label: string, act: () => void, testid: string, hint?: string) => (
-    <button
-      type="button"
-      role="menuitemcheckbox"
-      aria-checked={on}
-      className="option"
-      disabled={hint != null}
-      onClick={() => {
-        close();
-        act();
-      }}
-      data-testid={testid}
-    >
-      <span className="check-ic">{on && <Check size={14} />}</span>
-      {label}
-      {hint && <small>{hint}</small>}
-    </button>
-  );
-  return (
-    <>
-      {check(spaces, t("view.spaces"), () => session.setSpaces(!spaces), "vis-spaces")}
-      {check(
-        selection,
-        t("view.selectionSeeThrough"),
-        () => session.selectionSeeThrough(!selection),
-        "vis-selection",
-        selected ? undefined : t("view.seeThroughHint"),
-      )}
-      {check(
-        others,
-        t("view.othersSeeThrough"),
-        () => session.othersSeeThrough(!others),
-        "vis-others",
-        others || selected ? undefined : t("view.seeThroughHint"),
-      )}
-      <div className="menu-sep" />
-      <button
-        type="button"
-        role="menuitem"
-        className="option"
-        onClick={() => {
-          close();
-          session.showAll();
-        }}
-        data-testid="vis-show-all"
-      >
-        <span className="check-ic" />
-        {t("view.showAll")}
-        <small>Shift+H</small>
-      </button>
     </>
   );
 }

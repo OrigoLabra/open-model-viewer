@@ -2,7 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The 3D view's host: the Viewer is made once and handed to the session; React never re-renders the canvas.
 import { Viewer } from "@open-model-viewer/viewer";
-import { EyeOff, Focus, ScanSearch, X } from "lucide-react";
+import { Blend, EyeOff, Focus, ScanSearch, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { viewerDebug } from "../debug.ts";
 import { useT } from "../i18n/index.ts";
@@ -15,6 +15,9 @@ import { SectionBar } from "./SectionBar.tsx";
 /** The theme's colour of selected elements in 3D (--highlight-3d in @open-model-viewer/theme). */
 const highlight3d = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--highlight-3d").trim() || "#1f6bff";
+
+/** How opaque elements of a transparency in per cent are. */
+const opacity = (transparency: number) => (100 - transparency) / 100;
 
 /** Two presses are a double click: at most this far apart in time and place. */
 const DOUBLE_MS = 500;
@@ -37,16 +40,20 @@ export function Viewport() {
     if (!el) return;
     // ?webgl forces WebGL 2 (the fallback where WebGPU is missing) for comparison and tests
     const forceWebGL = new URLSearchParams(location.search).has("webgl");
-    // spaces set aside at first: they cover the rooms' contents (the visibility menu and the tree show them)
+    // spaces set aside at first: they cover the rooms' contents (the tree shows them)
     const v = new Viewer(el, {
       highlight: highlight3d(),
       hiddenClasses: [SPACE],
       forceWebGL,
       debug: viewerDebug.current, // ?omvBench only
       culling: useUi.getState().culling,
+      seeThroughOpacity: opacity(useUi.getState().transparency),
     });
     session.attach(v);
-    const unCulling = useUi.subscribe((s, prev) => s.culling !== prev.culling && v.setCulling(s.culling));
+    const unsubscribe = useUi.subscribe((s, prev) => {
+      if (s.culling !== prev.culling) v.setCulling(s.culling);
+      if (s.transparency !== prev.transparency) v.setSeeThroughOpacity(opacity(s.transparency));
+    });
     // the click before, if it opened the right panel: the element under the pointer may be another now, or the panel
     const before = (e: MouseEvent) => {
       const o = session.opener;
@@ -84,7 +91,7 @@ export function Viewport() {
     return () => {
       for (const type of presses) window.removeEventListener(type, onPanel, true);
       el.removeEventListener("dblclick", dbl);
-      unCulling();
+      unsubscribe();
       if (session.viewer === v) session.viewer = null;
       v.dispose();
     };
@@ -115,7 +122,8 @@ export function Viewport() {
 /** The selection's and the hidden elements' counts, with what can be done to them (also by keyboard). */
 function ViewBadges() {
   const { t } = useT();
-  const sel = useUi((s) => s.selection.ids.length);
+  const ids = useUi((s) => s.selection.ids);
+  const sel = ids.length;
   useUi((s) => s.visVersion);
   const hidden = session.viewer?.hiddenCount ?? 0;
   if (!sel && !hidden) return null;
@@ -129,8 +137,13 @@ function ViewBadges() {
       {sel > 0 && (
         <div className="badge" data-testid="sel-badge">
           <span className="badge-text">{t("view.selected", { count: sel })}</span>
-          {icon(t("view.focus"), () => session.fit(useUi.getState().selection.ids), ScanSearch)}
+          {icon(t("view.focus"), () => session.fit(ids), ScanSearch)}
           {icon(t("view.hide"), () => session.hideSelected(), EyeOff)}
+          {icon(
+            t(session.solidState(ids) === "off" ? "view.solid" : "view.seeThrough"),
+            () => session.toggleSelectionSeeThrough(),
+            Blend,
+          )}
           {icon(t("view.isolate"), () => void session.isolate(), Focus)}
           {icon(t("view.clear"), () => session.select({ ids: [] }), X)}
         </div>
