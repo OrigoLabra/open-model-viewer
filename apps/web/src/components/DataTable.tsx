@@ -119,7 +119,7 @@ export function DataTable({
   }, [selection, lineOf, virt]);
 
   const [menu, setMenu] = useState<{ anchor: Anchor; col: string; sort: string; filter?: boolean } | null>(null);
-  // filtered: the total of all rows beside the filtered one's, the visible count of the filtered rows
+  // filtered, or made of some elements only: the total of all rows beside the shown ones', the visible count of these
   const filtered = v.rows !== d.rows;
   const filteredIds = useMemo(() => (filtered ? v.rows.map((r) => r.id) : undefined), [filtered, v]);
   const isFiltered = (k: string) => !!filters?.[k] && d.cols.some((c) => c.key === k);
@@ -242,8 +242,12 @@ export function DataTable({
             );
           })}
         </div>
-        <div className="tbody" style={{ height: virt.getTotalSize() }} onMouseDown={noTextRange}>
-          {lines.length === 0 && <div className="empty-row">{t("table.noRows")}</div>}
+        <div
+          className="tbody"
+          style={{ height: lines.length ? virt.getTotalSize() : undefined }}
+          onMouseDown={noTextRange}
+        >
+          {lines.length === 0 && <div className="empty-row">{t(`table.empty.${session.whyEmpty(d)}`)}</div>}
           {virt.getVirtualItems().map((vi) => {
             const l = lines[vi.index];
             if (l.group) {
