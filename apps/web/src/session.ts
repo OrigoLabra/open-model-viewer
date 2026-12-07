@@ -38,8 +38,19 @@ import {
 } from "@open-model-viewer/takeoff";
 import type { TileSource, Viewer } from "@open-model-viewer/viewer";
 import { t } from "./i18n/index.ts";
+import { type Level, storeyLevels } from "./levels.ts";
 import { eyeIds, type Keys, type PickRow, pickRow } from "./selection.ts";
-import { type ColPrefs, openSettings, type Selection, type Stage, setUi, toast, ui, useUi } from "./store.ts";
+import {
+  type ColPrefs,
+  openSettings,
+  type Selection,
+  type Stage,
+  setUi,
+  type Tool,
+  toast,
+  ui,
+  useUi,
+} from "./store.ts";
 import { byStorey, type Storey, treeElements } from "./tree.ts";
 
 /** An open model: its slot (its elements' ids are slot × ID_STRIDE + express id) and its index, ids in its slot. */
@@ -116,6 +127,7 @@ class Session {
       const cur = ui().selection.ids;
       pick(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
     };
+    v.section.onChange = () => setUi({ cuts: v.section.planes.length });
     this.attached();
   }
 
@@ -449,6 +461,8 @@ class Session {
       this.byClass = new Map();
       this.storeys = [];
       this.fileName = "";
+      this.setTool(null);
+      this.viewer?.section.clear();
       setUi({ storeys: null, model: null, models: [], dataVersion: ui().dataVersion + 1 });
       return;
     }
@@ -537,10 +551,11 @@ class Session {
     this.show([...keep], true);
   }
 
-  /** The way back to normal: everything shown, on all storeys and solid; the spaces as their switch says. */
+  /** The way back to normal: everything shown, uncut, on all storeys and solid; the spaces as their switch says. */
   showAll(): void {
     const v = this.viewer;
     if (!v) return;
+    v.section.clear();
     this.allSolid();
     this.showStoreys(null);
     void v.setVisible(v.ids(), true);
@@ -696,6 +711,36 @@ class Session {
   /** A click on a row's eye: the row, or when it is one of the selected ones, the whole selection. */
   toggleRow(list: string, row: PickRow): void {
     this.show(eyeIds(list, row, ui().selection), this.visState(row.ids()) === "off");
+  }
+
+  // ---------- tools ----------
+  /** The tool that has the 3D view's clicks, or (null) none: they select again. A tool's work stays when it is left. */
+  setTool(tool: Tool | null): void {
+    setUi({ tool });
+    const v = this.viewer;
+    if (!v) return;
+    const { section } = v;
+    section.editing = tool === "section";
+    v.setTool(
+      tool === "section" ? { click: (hit) => hit && section.cutFace(hit), hover: (hit) => section.hover(hit) } : null,
+    );
+  }
+
+  /** The storeys the model can be cut at, from the top down, with the heights they are cut at. */
+  levels(): Level[] {
+    const m = this.index;
+    const v = this.viewer;
+    if (!m || !v) return [];
+    const elevation = (id: number) => {
+      const storey = m.storeyOf(id);
+      return storey == null ? null : m.elevation(storey);
+    };
+    return storeyLevels(this.storeys, elevation, (id) => v.heights(id));
+  }
+
+  /** Cuts away what is above a height, in metres from IFC's zero. */
+  cutAbove(height: number): void {
+    this.viewer?.cutAbove(height);
   }
 
   // ---------- tables ----------

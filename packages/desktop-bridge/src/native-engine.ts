@@ -86,6 +86,8 @@ export interface PickHit {
   /** Its index in the candidates. */
   candidate: number;
   distance: number;
+  /** The triangle's (unit; as it is wound, so either way). */
+  normal: [number, number, number];
 }
 
 export interface StreamOptions {

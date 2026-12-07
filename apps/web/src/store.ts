@@ -36,6 +36,9 @@ export interface ShownStoreys {
   anchor: string;
 }
 
+/** The tools that take the 3D view's clicks, one at a time. */
+export type Tool = "section";
+
 /** The steps of opening a model (their words are in the locale files under progress.*). */
 export type Stage = "read" | "geometry" | "properties";
 
@@ -123,6 +126,10 @@ export interface UiState extends Remembered {
   seeThrough: "none" | "some" | "others";
   /** The storeys shown (null: all of them). */
   storeys: ShownStoreys | null;
+  /** The tool that has the 3D view's clicks (null: they select). */
+  tool: Tool | null;
+  /** How many planes the model is cut by. */
+  cuts: number;
   /** Bumped when the model's visibility changed. */
   visVersion: number;
   /** Bumped when the tables were rebuilt (new model, language, property columns). */
@@ -216,6 +223,8 @@ export const useUi = create<UiState>((set) => ({
   spaces: false,
   seeThrough: "none",
   storeys: null,
+  tool: null,
+  cuts: 0,
   visVersion: 0,
   dataVersion: 0,
   sort: { key: null, dir: 1 },

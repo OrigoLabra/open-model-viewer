@@ -705,6 +705,95 @@ button.twisty:hover {
   margin-right: 4px;
 }
 
+/* a tool's bar, at the bottom of the 3D view */
+.viewbar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 20px);
+  padding: 4px 4px 4px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.viewbar-hint {
+  margin-right: 8px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.viewport-canvas[data-tool] canvas {
+  cursor: crosshair !important; /* the camera controls set their own on the canvas */
+}
+
+/* the section's handles (packages/viewer places them) */
+.section-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.section-overlay [hidden],
+.section-overlay[hidden] {
+  display: none;
+}
+.section-handle,
+.section-preview {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.section-face {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.section-handle {
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.section-handle.dragging {
+  cursor: grabbing;
+}
+.section-handle .section-face {
+  left: 50%;
+  top: 50%;
+}
+.section-handle svg {
+  position: absolute;
+  inset: 0;
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+.section-handle:hover svg,
+.section-handle.dragging svg {
+  scale: 1.15;
+}
+.section-handle:not(.active) {
+  opacity: 0.55;
+}
+.section-handle:not(.active):hover {
+  opacity: 1;
+}
+
 /* the view cube (packages/viewer lays it out in 3D; the colours are here) */
 .viewcube {
   position: absolute;

@@ -72,7 +72,8 @@ export function App() {
   );
 }
 
-/** Keyboard: [ ] \ panels, Esc clears, H hides, I isolates, Shift+H shows all, Ctrl+A selects all, F fits. */
+/** Keyboard: [ ] \ panels, Esc leaves the tool or else clears the selection, H hides, I isolates, Shift+H shows all,
+ *  Ctrl+A selects all, F fits. */
 function onKey(e: KeyboardEvent): void {
   const t = e.target as HTMLElement;
   if (t.closest("input, textarea, select, [contenteditable]")) return;
@@ -96,6 +97,7 @@ function onKey(e: KeyboardEvent): void {
       return;
     case "Escape":
       if (s.about) setUi({ about: false });
+      else if (s.tool) session.setTool(null);
       else session.select({ ids: [] });
       return;
   }

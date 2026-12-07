@@ -12,6 +12,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ifc-lite/drawing-2d": "5.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
