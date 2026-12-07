@@ -431,7 +431,6 @@ async function show(a: Args, shell: Shell): Promise<string> {
   const what = [...describe(d, rows), count(d, rows.length)].join(", ");
   switch (a.action) {
     case "only":
-      session.showStoreys(null);
       session.select({ ids: seen });
       await session.isolate();
       session.select({ ids: [] }, false);

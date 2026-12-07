@@ -28,7 +28,7 @@ const geometry = index.elements.filter((e) => !SPATIAL.has(e.cls) || e.cls === "
 
 function fakeViewer() {
   const all = new Set<number>();
-  const off: Record<string, Set<number>> = { hidden: new Set(), class: new Set(), storey: new Set() };
+  const off = { hidden: new Set<number>(), aside: new Set<number>() };
   const faint = new Set<number>();
   const mark = (set: Set<number>, ids: Iterable<number>, on: boolean) => {
     for (const id of ids) if (all.has(id)) on ? set.add(id) : set.delete(id);
@@ -52,9 +52,9 @@ function fakeViewer() {
     fit: async () => {},
     select: async () => {},
     setVisible: async (ids: Iterable<number>, on: boolean) => mark(off.hidden, ids, !on),
-    setAside: (ids: Iterable<number>, on: boolean, why = "class") => mark(off[why], ids, on),
+    setAside: (ids: Iterable<number>, on: boolean) => mark(off.aside, ids, on),
     setSeeThrough: (ids: Iterable<number>, on: boolean) => mark(faint, ids, on),
-    isAside: (id: number, why?: string) => (why ? off[why].has(id) : off.class.has(id) || off.storey.has(id)),
+    isAside: (id: number) => off.aside.has(id),
     isSeeThrough: (id: number) => faint.has(id),
     isVisible: (id: number) => !Object.values(off).some((set) => set.has(id)),
     ids: () => [...all],
@@ -192,10 +192,14 @@ describe("quantities are the table's", () => {
       () => void session.show(of("IfcWall"), false),
     ],
     [
-      "what is shown, the storeys of the menu",
+      "what is shown, one storey alone",
       { group_by: ["class"] },
       { keys: ["cls"], scope: "visible" },
-      () => session.showStoreys(["2. krs"]),
+      () => {
+        session.select({ ids: of(undefined, "2. krs") });
+        void session.isolate();
+        session.select({ ids: [] });
+      },
     ],
     [
       "the whole model, although some is hidden",
