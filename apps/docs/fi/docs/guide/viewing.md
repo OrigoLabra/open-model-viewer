@@ -15,8 +15,9 @@ voi olla hidasta ja viedä paljon muistia – yhteiskoko ja, jos järjestelmä s
 päätät: avaa, tai kun muita malleja on auki, **avaa rinnalle** tai **korvaa avoimet**, tai peruuta. Raja on asetus:
 **Asetukset → Suuret mallit → Varoita yli … Mt**. Työpöytäsovellus avaa suuret mallit nopeammin.
 
-Kieli vaihtuu yläpalkin **FI | EN** -valitsimesta. Ennen kuin valitset, kieli tulee selaimesta. Tilarivi ja taulukon
-yhteensä-rivi kertovat, montako rakennusosaa kaikista avoimista malleista on näkyvissä.
+Kieli vaihtuu yläpalkin **FI | EN** -valitsimesta. Ennen kuin valitset, kieli tulee selaimesta. Tilarivi
+kertoo aina, montako osaa on valittuna ja montako on näkyvissä kaikista avoimista malleista; näkyvien määrä on myös
+taulukon yhteensä-rivillä.
 
 ## Liikkuminen
 
@@ -28,7 +29,7 @@ yhteensä-rivi kertovat, montako rakennusosaa kaikista avoimista malleista on n�
   eteenpäin.
 - Sovita koko malli tai valinta näkymään.
 
-Piilotettuja osia ei huomioida: kierto ja zoomaus kohdistuvat siihen, mitä näet.
+Piilotettuja ja läpinäkyviä osia ei huomioida: kierto ja zoomaus kohdistuvat osiin, jotka eivät ole läpinäkyviä.
 
 ### Näkymäkuutio
 
@@ -55,10 +56,41 @@ m²:nä ja m³:nä mallin omista yksiköistä riippumatta.
 
 ## Rakennepuu ja näkyvyys
 
-Puu näyttää projekti → tontti → rakennus → kerros → osat. Piilota tai eristä kerros, luokka tai valinta.
+Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös
+näppäimellä `[`), **Näkyvyys**-valikko ja **Kerrokset**-valikko. Kun viet osoittimen kuvakkeen päälle, näet, mitä se tekee.
+
+Puun yläpuolen valikosta valitaan ryhmittely: sijainti (tontti → rakennus → kerros), kerroksittain, tyypeittäin,
+järjestelmätyypeittäin tai malleittain. Malleittain jokainen avoin tiedosto on oma rivinsä, jonka alla ovat sen luokat
+ja osat, joten koko mallin voi näyttää tai piilottaa yhdellä silmällä. Piilota tai eristä kerros, luokka, malli tai
+valinta.
 
 Rivin silmä näyttää tai piilottaa rivin. Jos rivi on yksi useista valituista, silmä näyttää tai piilottaa kaikki valitut.
 Luokkaluettelossa Shift + klikkaus ruutuun vaihtaa myös edellisen klikatun ja tämän väliset luokat.
+
+### Näkyvyys-valikko
+
+- **Tilat** näyttää ja piilottaa huonetilojen kappaleet. Sovelluksen käynnistyessä ne ovat piilossa, koska ne peittävät
+  huoneiden sisällön. Luokkaluettelon Tilat-ruutu on sama kytkin.
+- **Valinta läpinäkyväksi** himmentää valitut osat, esimerkiksi katon tai seinän, jotta näet niiden taakse. Klikkaus,
+  kierto ja zoomaus menevät himmeiden osien läpi muihin osiin. Osia voi himmentää lisää yksi kerrallaan. Himmeä osa
+  valitaan puusta tai taulukosta, ja sama kohta palauttaa sen ennalleen.
+- **Muut läpinäkyviksi** toimii toisin päin: kaikki muu kuin valinta himmenee. Kun toiminto on päällä, puusta tai
+  taulukosta valitut osat jäävät näkyviin ja muut himmenevät; klikkaus 3D-näkymässä tai valinnan poisto ei muuta sitä.
+  Sama kohta ottaa toiminnon pois päältä.
+- **Näytä kaikki** (Shift + H) palauttaa näkymän ennalleen: kaikki piilotettu ja kaikki kerrokset tulevat näkyviin, eikä
+  mikään ole läpinäkyvää. Tilat jäävät niin kuin niiden kytkin on.
+
+Kumpikin läpinäkyvyys vaatii, että jotain on valittuna. Vain toinen on päällä kerrallaan: toisen valinta lopettaa toisen.
+
+### Kerrokset-valikko
+
+Valikossa ovat avoimien mallien kerrokset ylhäältä alas; samannimiset kerrokset ovat yksi rivi. Klikkaus näyttää vain sen
+kerroksen, ja valikko jää auki seuraavaa varten. Ctrl + klikkaus (Macissa Cmd) lisää kerroksen tai poistaa sen, Shift +
+klikkaus näyttää kerrokset väliltä. Näkyvät kerrokset on merkitty, ja **Kaikki kerrokset** tuo loput takaisin.
+
+Osat, jotka eivät ole missään kerroksessa (esimerkiksi maanpinta), ovat luettelon lopussa omalla rivillään **(ei
+kerrosta)**. Ne näkyvät, kun se rivi tai kaikki kerrokset on valittu. Piilottamasi osat ja pois päältä olevat tilat pysyvät
+piilossa, kun kerros vaihtuu.
 
 ## Seuraavaksi
 

@@ -34,6 +34,17 @@
     "addHint": "Open IFC files next to the open models (federation); dropped files are added too",
     "close": "Close {{name}}"
   },
+  "tools": {
+    "label": "Tools",
+    "structure": "Structure",
+    "structureHint": "The model's parts as a tree",
+    "visibility": "Visibility",
+    "visibilityHint": "Spaces, see-through, show all",
+    "storeys": "Storeys",
+    "storeysHint": "Show one storey or several",
+    "noModel": "Open a model first",
+    "noStoreys": "The model has no storeys"
+  },
   "file": {
     "dropTitle": "Drop an IFC file here",
     "dropText": "The model is read in this browser only – nothing is uploaded. You get the 3D model, every element's data and quantity tables.",
@@ -71,7 +82,9 @@
       "type": "By type",
       "typeHint": "class › type",
       "system": "By system type",
-      "systemHint": "system type › class"
+      "systemHint": "system type › class",
+      "model": "By model",
+      "modelHint": "model › class"
     },
     "noStorey": "(no storey)",
     "noType": "(no type)",
@@ -90,6 +103,11 @@
     "isolate": "Show only these (I)",
     "showAll": "Show all",
     "showAllHint": "Show all (Shift+H)",
+    "spaces": "Spaces",
+    "selectionSeeThrough": "Selection see-through",
+    "othersSeeThrough": "Others see-through",
+    "seeThroughHint": "select something first",
+    "allStoreys": "All storeys",
     "clear": "Clear the selection (Esc)",
     "allVisible": "All visible",
     "cube": {
@@ -243,7 +261,6 @@
     "mouseHelp": "Left drag orbits · right or middle drag pans · wheel zooms · click selects (Ctrl adds, Shift a range) · double-click focuses · [ ] \\ panels"
   },
   "panels": {
-    "left": "Structure panel ([)",
     "right": "Properties panel (])",
     "data": "Data area (\\)"
   },

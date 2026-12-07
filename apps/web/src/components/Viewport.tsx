@@ -6,7 +6,7 @@ import { EyeOff, Focus, ScanSearch, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { viewerDebug } from "../debug.ts";
 import { useT } from "../i18n/index.ts";
-import { session } from "../session.ts";
+import { SPACE, session } from "../session.ts";
 import { useUi } from "../store.ts";
 import { EmptyState } from "./EmptyState.tsx";
 
@@ -31,10 +31,10 @@ export function Viewport() {
     if (!el) return;
     // ?webgl forces WebGL 2 (the fallback where WebGPU is missing) for comparison and tests
     const forceWebGL = new URLSearchParams(location.search).has("webgl");
-    // spaces hidden at first: they cover the rooms' contents (the class list shows them again)
+    // spaces set aside at first: they cover the rooms' contents (the visibility menu and the class list show them)
     const v = new Viewer(el, {
       highlight: highlight3d(),
-      hiddenClasses: ["IfcSpace"],
+      hiddenClasses: [SPACE],
       forceWebGL,
       debug: viewerDebug.current, // ?omvBench only
       culling: useUi.getState().culling,
