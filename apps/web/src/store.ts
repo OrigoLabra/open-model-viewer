@@ -10,7 +10,7 @@ import type { OpenSets, View } from "./properties.ts";
 import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
-export type TreeMode = "spatial" | "storey" | "type" | "system" | "model";
+export type TreeMode = "spatial" | "storey" | "type" | "material" | "system" | "model";
 /** Per table: the columns' order, the hidden ones and the columns added from the model's properties. */
 export type ColPrefs = { order: string[]; hidden: string[]; props: string[] };
 export type SortState = { key: string | null; dir: 1 | -1 };
@@ -81,7 +81,6 @@ interface Remembered {
   tab: string;
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
-  classesOpen: boolean;
   /** The properties panel: its view, and the sets opened and closed. */
   propView: View;
   setsOpen: OpenSets;
@@ -159,7 +158,6 @@ const DEFAULTS: Remembered = {
   tab: "rooms",
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
-  classesOpen: true,
   propView: "info",
   setsOpen: {},
   ...OPEN_DEFAULTS,

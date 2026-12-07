@@ -71,7 +71,7 @@ export interface DesktopHost {
   openRecent(path: string): Promise<void>;
   clearRecentFiles(): Promise<void>;
   nativeEngine(): Promise<NativeEngineStatus>;
-  /** The native engine: opens a model by path, streams its geometry from Rust, reads properties on demand. */
+  /** The native engine: opens a model by path, streams its geometry and reads its data from Rust. */
   native: NativeEngine;
 }
 

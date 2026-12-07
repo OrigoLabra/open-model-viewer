@@ -2,7 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Reads an IFC model's properties with IFClite's parser into a ModelIndexData: attributes, type, material,
 // classification, systems and groups, coverings, property and quantity sets (own and from the type), the spatial tree.
-// Quantities and measures are converted to m, m², m³ and kg where the model states their unit. Every set is stored once.
+// Figures are converted to SI units where the model states their unit. Every set is stored once.
 //
 // IFClite's columnar store indexes every entity by id and type and decodes an entity's attributes on demand
 // (EntityExtractor); attribute names come from IFClite's schema tables. Entity references are plain numbers, typed
@@ -82,20 +82,78 @@ const PREFIX: Record<string, number> = {
   FEMTO: -15,
   ATTO: -18,
 };
-/** The unit types converted (time only labelled): the SI unit's name in IFC, our unit, the power its prefix is raised
- *  to and the SI unit's own power of ten (a gram is 10⁻³ kg). */
-const UNIT_TYPES: Record<string, { si: string; unit: string; power: number; base: number }> = {
-  LENGTHUNIT: { si: "METRE", unit: "m", power: 1, base: 0 },
-  AREAUNIT: { si: "SQUARE_METRE", unit: "m²", power: 2, base: 0 },
-  VOLUMEUNIT: { si: "CUBIC_METRE", unit: "m³", power: 3, base: 0 },
-  MASSUNIT: { si: "GRAM", unit: "kg", power: 1, base: -3 },
-  TIMEUNIT: { si: "SECOND", unit: "s", power: 1, base: 0 },
+/** IFC's SI units by name: the unit type it is of, the symbol, the symbol's power (a prefix is raised to it: a mm² is
+ *  10⁻⁶ m²) and what is left of the power of ten (a gram is 10⁻³ kg). */
+const SI_UNITS: Record<string, readonly [type: string, symbol: string, power?: number, base?: number]> = {
+  METRE: ["LENGTHUNIT", "m"],
+  SQUARE_METRE: ["AREAUNIT", "m", 2],
+  CUBIC_METRE: ["VOLUMEUNIT", "m", 3],
+  GRAM: ["MASSUNIT", "kg", 1, -3],
+  SECOND: ["TIMEUNIT", "s"],
+  AMPERE: ["ELECTRICCURRENTUNIT", "A"],
+  KELVIN: ["THERMODYNAMICTEMPERATUREUNIT", "K"],
+  DEGREE_CELSIUS: ["THERMODYNAMICTEMPERATUREUNIT", "°C"],
+  MOLE: ["AMOUNTOFSUBSTANCEUNIT", "mol"],
+  CANDELA: ["LUMINOUSINTENSITYUNIT", "cd"],
+  RADIAN: ["PLANEANGLEUNIT", "rad"],
+  STERADIAN: ["SOLIDANGLEUNIT", "sr"],
+  HERTZ: ["FREQUENCYUNIT", "Hz"],
+  NEWTON: ["FORCEUNIT", "N"],
+  PASCAL: ["PRESSUREUNIT", "Pa"],
+  JOULE: ["ENERGYUNIT", "J"],
+  WATT: ["POWERUNIT", "W"],
+  COULOMB: ["ELECTRICCHARGEUNIT", "C"],
+  VOLT: ["ELECTRICVOLTAGEUNIT", "V"],
+  FARAD: ["ELECTRICCAPACITANCEUNIT", "F"],
+  OHM: ["ELECTRICRESISTANCEUNIT", "Ω"],
+  SIEMENS: ["ELECTRICCONDUCTANCEUNIT", "S"],
+  WEBER: ["MAGNETICFLUXUNIT", "Wb"],
+  TESLA: ["MAGNETICFLUXDENSITYUNIT", "T"],
+  HENRY: ["INDUCTANCEUNIT", "H"],
+  LUMEN: ["LUMINOUSFLUXUNIT", "lm"],
+  LUX: ["ILLUMINANCEUNIT", "lx"],
+  BECQUEREL: ["RADIOACTIVITYUNIT", "Bq"],
+  GRAY: ["ABSORBEDDOSEUNIT", "Gy"],
+  SIEVERT: ["DOSEEQUIVALENTUNIT", "Sv"],
 };
-/** A unit the model states: one of it is `factor` × 10^`exp` of `unit`. */
+/** The order of the symbols in a derived unit's label, whatever the order of its elements in the model. */
+const SYMBOLS = "W J N Pa kg mol A V C F Ω S Wb T H cd lm lx Hz Bq Gy Sv m s K rad sr".split(" ");
+/** The unit types whose project unit counts, and their unit. Every other figure needs a unit of its own. */
+const UNIT_TYPES: Record<string, string> = {
+  LENGTHUNIT: "m",
+  AREAUNIT: "m²",
+  VOLUMEUNIT: "m³",
+  MASSUNIT: "kg",
+  TIMEUNIT: "s",
+};
+/** A unit the model states: one of it is `num` / `den` × 10^`exp` of the product of `symbols` to their powers. */
 interface Scale {
+  /** IFC's unit type; of a derived unit "". */
   type: string;
-  factor: number;
+  symbols: ReadonlyMap<string, number>;
+  num: number;
+  den: number;
   exp: number;
+}
+/** The unit of a figure and how to get there. */
+interface Unit {
+  label: string;
+  num: number;
+  den: number;
+  exp: number;
+}
+
+/** The label of symbols to their powers: m³/s, W/(m²·K), 1/s. */
+function unitLabel(symbols: ReadonlyMap<string, number>): string {
+  const part = (sign: number) =>
+    SYMBOLS.flatMap((s) => {
+      const p = (symbols.get(s) ?? 0) * sign;
+      return p > 0 ? [s + (p > 1 ? String(p).replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]) : "")] : [];
+    });
+  const up = part(1);
+  const down = part(-1);
+  if (!down.length) return up.join("·");
+  return `${up.join("·") || "1"}/${down.length > 1 ? `(${down.join("·")})` : down[0]}`;
 }
 /** A quantity's value attribute → its unit type ("" for a count in pcs, null for a bare number). */
 const QTO_TYPE: Record<string, string | null> = {
@@ -128,7 +186,8 @@ const TYPE_SKIP: ReadonlySet<string> = new Set(["GlobalId", "Name"]);
 /** Builds the index of a parsed IFClite store. */
 export class IfcLiteReader {
   /** The project's units by type; a type it does not state (or states as something unknown) is not here. */
-  private units = new Map<string, Scale>();
+  private units = new Map<string, Unit>();
+  private ownUnits = new Map<number, Unit | null>();
   private extractor: EntityExtractor;
   private schema: string;
   private names = new Map<string, string[]>();
@@ -232,44 +291,94 @@ export class IfcLiteReader {
     return text(this.line(id)?.Name);
   }
 
-  /** A figure of a unit type in our unit, with it: converted by the unit its property states (`own`), else the
-   *  project's. A unit the model does not state is never guessed: the figure as it is, without a unit. */
-  private metric(v: number, type: string | null, own?: Raw): [number, string | undefined] {
-    let s: Scale | null | undefined;
-    const u = ref(own);
-    if (u != null) {
-      s = this.unitScale(u);
+  /** A figure in SI units, with its unit: by the unit its property states (`own`), else for a length, area, volume,
+   *  mass or time (`type`) by the project's. A unit the model does not state is never guessed: the figure as it is,
+   *  without a unit. `temperature`: the figure is an absolute temperature, not a difference. */
+  private metric(v: number, type: string | null, own?: Raw, temperature = false): [number, string | undefined] {
+    const id = ref(own);
+    let u: Unit | null | undefined;
+    if (id != null) {
+      u = this.ownUnit(id);
       // a property's own unit also says what a bare number is; a time's only where it is a time already
-      if (s && (type ? s.type !== type : s.type === "TIMEUNIT")) s = null;
-    } else s = type ? this.units.get(type) : null;
-    if (!s || (s.type === "TIMEUNIT" && (s.factor !== 1 || s.exp !== 0))) return [v, undefined];
+      if (u && (type ? u.label !== UNIT_TYPES[type] : u.label === "s")) u = null;
+    } else u = type ? this.units.get(type) : null;
+    if (!u || (u.label === "s" && (u.num !== 1 || u.den !== 1 || u.exp !== 0))) return [v, undefined];
     // divided by 1000, not multiplied by 0.001: 102 mm is 0.102 m, not 0.10200000000000001
-    const x = v * s.factor;
-    return [s.exp < 0 ? x / Number(`1e${-s.exp}`) : x * Number(`1e${s.exp}`), UNIT_TYPES[s.type].unit];
+    const x = (v * u.num) / u.den;
+    const si = u.exp < 0 ? x / Number(`1e${-u.exp}`) : x * Number(`1e${u.exp}`);
+    return temperature && u.label === "K" ? [si - 273.15, "°C"] : [si, u.label];
   }
 
-  /** What a unit entity is in SI units: an IfcSIUnit with its prefix, an IfcConversionBasedUnit (feet, inches …) by
-   *  its conversion factor; null for any other. */
+  /** The unit a property states, or null when there is no telling what its figures are in SI units. */
+  private ownUnit(id: number): Unit | null {
+    let u = this.ownUnits.get(id);
+    if (u === undefined) this.ownUnits.set(id, (u = this.readOwnUnit(id)));
+    return u;
+  }
+
+  private readOwnUnit(id: number): Unit | null {
+    const s = this.unitScale(id);
+    if (!s) return null;
+    const label = s.symbols.get("°C") === 1 ? "°C" : unitLabel(s.symbols);
+    // no unit left (m/m), or a temperature scale whose zero is not stated (a degree Fahrenheit)
+    if (!label || (label === "K" && s.type === "")) return null;
+    if (s.type === "THERMODYNAMICTEMPERATUREUNIT" && this.typeOfEntity(id) !== "IFCSIUNIT") return null;
+    if (label !== "rad") return { label, num: s.num, den: s.den, exp: s.exp };
+    // angles in degrees; a degree is one, however many digits of π / 180 the model gives it
+    const deg = 180 / Math.PI;
+    const one = (s.num / s.den) * deg * (s.exp < 0 ? 1 / Number(`1e${-s.exp}`) : Number(`1e${s.exp}`));
+    if (Math.abs(one - 1) < 1e-6) return { label: "°", num: 1, den: 1, exp: 0 };
+    return { label: "°", num: s.num * deg, den: s.den, exp: s.exp };
+  }
+
+  /** What a unit entity is in SI units: an IfcSIUnit with its prefix, an IfcConversionBasedUnit (feet, hours …) by its
+   *  conversion factor, an IfcDerivedUnit (m³/s …) by its elements; null for any other, and for one whose parts do not
+   *  agree. */
   private unitScale(id: number, depth = 0): Scale | null {
     const l = this.line(id);
-    const type = text(l?.UnitType);
-    const t = UNIT_TYPES[type];
-    if (!l || !t || depth > 4) return null;
+    if (!l || depth > 4) return null;
     const kind = this.typeOfEntity(id);
+    if (kind === "IFCDERIVEDUNIT") return this.derivedScale(refs(l.Elements), depth);
+    const type = text(l.UnitType);
     if (kind === "IFCSIUNIT") {
-      if (val(l.Name) !== t.si) return null;
-      const prefix = val(l.Prefix);
-      const e = prefix == null || prefix === "" ? 0 : PREFIX[String(prefix)];
-      return e == null ? null : { type, factor: 1, exp: e * t.power + t.base };
+      const si = SI_UNITS[text(l.Name)];
+      if (si?.[0] !== type) return null;
+      const [, symbol, power = 1, base = 0] = si;
+      const prefix = text(l.Prefix);
+      const e = prefix === "" ? 0 : PREFIX[prefix];
+      return e == null ? null : { type, symbols: new Map([[symbol, power]]), num: 1, den: 1, exp: e * power + base };
     }
-    if (!kind.startsWith("IFCCONVERSIONBASEDUNIT")) return null;
+    if (kind !== "IFCCONVERSIONBASEDUNIT") return null;
     const m = ref(l.ConversionFactor);
     const ml = m != null ? this.line(m) : null;
     const factor = val(ml?.ValueComponent);
     const base = ref(ml?.UnitComponent);
     const s = base != null ? this.unitScale(base, depth + 1) : null;
-    if (typeof factor !== "number" || s?.type !== type) return null;
-    return { type, factor: factor * s.factor, exp: s.exp };
+    if (typeof factor !== "number" || !(factor > 0) || !s?.type || s.type !== type) return null;
+    return { ...s, num: factor * s.num };
+  }
+
+  private derivedScale(elements: number[], depth: number): Scale | null {
+    const out = { type: "", symbols: new Map<string, number>(), num: 1, den: 1, exp: 0 };
+    for (const e of elements) {
+      const l = this.line(e);
+      const u = ref(l?.Unit);
+      const n = val(l?.Exponent);
+      const s = u != null ? this.unitScale(u, depth + 1) : null;
+      if (!s?.type || typeof n !== "number" || !Number.isInteger(n) || Math.abs(n) > 9) return null;
+      for (const [symbol, p] of s.symbols) {
+        const k = symbol === "°C" ? "K" : symbol; // a degree of difference
+        out.symbols.set(k, (out.symbols.get(k) ?? 0) + p * n);
+      }
+      for (let i = Math.abs(n); i > 0; i--) {
+        out.num *= n > 0 ? s.num : s.den;
+        out.den *= n > 0 ? s.den : s.num;
+      }
+      out.exp += s.exp * n;
+    }
+    // powers of ten and factors a float holds
+    const ok = Math.abs(out.exp) <= 300 && [out.num, out.den].every((x) => x > 1e-300 && x < 1e300);
+    return elements.length && ok ? out : null;
   }
 
   private readUnits(): void {
@@ -278,7 +387,8 @@ export class IfcLiteReader {
     if (ua == null) return;
     for (const u of refs(this.line(ua)?.Units)) {
       const s = this.unitScale(u);
-      if (s) this.units.set(s.type, s);
+      const label = s && UNIT_TYPES[s.type];
+      if (label) this.units.set(s.type, { label, num: s.num, den: s.den, exp: s.exp });
     }
   }
 
@@ -782,7 +892,8 @@ export class IfcLiteReader {
   private measure(x: Raw, own: Raw): [Value, string | undefined] {
     const v = val(x);
     if (typeof v !== "number") return [v, undefined];
-    return this.metric(v, (isTyped(x) && MEASURE[x[0]]) || null, own);
+    const type = isTyped(x) ? x[0] : "";
+    return this.metric(v, MEASURE[type] ?? null, own, type === "IFCTHERMODYNAMICTEMPERATUREMEASURE");
   }
 
   private readSet(id: number): PropSet | null {
@@ -803,7 +914,7 @@ export class IfcLiteReader {
           if (!key || !ql) continue;
           const type = QTO_TYPE[key];
           const v = Number(val(ql[key]));
-          const [value, unit] = type ? this.metric(v, type, ql.Unit) : [v, type === "" ? "pcs" : undefined];
+          const [value, unit] = type === "" ? [v, "pcs"] : this.metric(v, type, ql.Unit);
           props.push({ name: prefix + text(ql.Name), value, ...(unit ? { unit } : {}) });
         }
       };
@@ -827,12 +938,18 @@ export class IfcLiteReader {
           else if (kind === "IFCPROPERTYENUMERATEDVALUE") v = list(pl.EnumerationValues).map(val).join(", ");
           else if (kind === "IFCPROPERTYLISTVALUE") v = list(pl.ListValues).map(val).join(", ");
           else if (kind === "IFCPROPERTYBOUNDEDVALUE") {
-            // "min – max" (the set point if given)
+            // the set point, else "min – max unit"
             const [lo, u1] = this.measure(pl.LowerBoundValue, pl.Unit);
             const [hi, u2] = this.measure(pl.UpperBoundValue, pl.Unit);
             const [sp, u3] = this.measure(pl.SetPointValue, pl.Unit);
             unit = u1 ?? u2 ?? u3;
-            v = sp ?? [lo, hi].filter((x) => x != null).join(" – ");
+            v = sp;
+            if (v == null) {
+              const ends = [lo, hi].filter((x) => x != null);
+              v = ends.map((x) => (typeof x === "number" ? Number(x.toPrecision(12)) : x)).join(" – ");
+              if (unit) v += ` ${unit}`;
+              unit = undefined;
+            }
           } else if (kind === "IFCPROPERTYTABLEVALUE") {
             const defined = list(pl.DefinedValues);
             v = list(pl.DefiningValues)

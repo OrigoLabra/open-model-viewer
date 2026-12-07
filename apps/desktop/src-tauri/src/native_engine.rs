@@ -30,8 +30,8 @@
 //! Our own commands: `native_model_open` / `native_model_close` (mmap the file, compute its cache key),
 //! `native_model_index` (the full model index the tables need, raw bytes of the compact format of
 //! crates/native-engine/src/index.rs, cached next to the geometry) with `native_index_status` (its progress),
-//! `native_properties`, `native_spatial_tree`, `native_storeys` (lazy, by express id), `native_cancel` (geometry and
-//! index), `native_clear_cache`. Every path goes through [`crate::open::allowed_path`]: the engine reads only files the user
+//! `native_spatial_tree`, `native_storeys` (read from the mapped file), `native_cancel` (geometry and index),
+//! `native_clear_cache`. Every path goes through [`crate::open::allowed_path`]: the engine reads only files the user
 //! opened.
 
 use std::collections::HashMap;
@@ -42,7 +42,7 @@ use std::sync::{Arc, Mutex};
 use omv_native_engine::budget::Budget;
 use omv_native_engine::cache::{self, GeometryCache, Manifest, is_valid_key};
 use omv_native_engine::index::{IndexStatus, build_in_thread};
-use omv_native_engine::model::{Model, PropSet, Storey, TreeNode};
+use omv_native_engine::model::{Model, Storey, TreeNode};
 use omv_native_engine::pick;
 #[cfg(not(feature = "bench"))]
 use omv_native_engine::stream::stream_to_cache;
@@ -460,16 +460,6 @@ async fn with_model<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || f(&model)).await.map_err(|e| e.to_string())?
 }
 
-/// The element's attributes, type and property/quantity sets (packages/core `PropSet[]`), read on demand.
-#[tauri::command]
-pub async fn native_properties(
-    engine: State<'_, NativeEngine>,
-    cache_key: String,
-    express_id: u32,
-) -> Result<Vec<PropSet>, String> {
-    with_model(&engine, &cache_key, move |m| m.properties(express_id)).await
-}
-
 #[tauri::command]
 pub async fn native_spatial_tree(
     engine: State<'_, NativeEngine>,
@@ -541,7 +531,6 @@ mod tests {
                 super::get_native_geometry_cache_manifest,
                 super::native_geometry_tile,
                 super::native_pick,
-                super::native_properties,
                 super::native_spatial_tree,
                 super::native_model_index,
                 super::native_index_status,
@@ -646,8 +635,6 @@ mod tests {
         let again = json_of(invoke(&w, "native_model_open", json!({ "path": path })));
         assert_eq!(again["cached"], true);
 
-        let props = json_of(invoke(&w, "native_properties", json!({ "cacheKey": key, "expressId": 100 })));
-        assert!(props.as_array().unwrap().iter().any(|s| s["name"] == "Pset_WallCommon" && s["fromType"] == false));
         let tree = json_of(invoke(&w, "native_spatial_tree", json!({ "cacheKey": key })));
         assert_eq!(tree["type"], "IfcProject");
 

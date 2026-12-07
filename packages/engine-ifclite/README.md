@@ -56,7 +56,7 @@ const index = await readIndex(new Uint8Array(readFileSync("model.ifc")));
 The reader walks IFClite's columnar store (every entity indexed by id and type, attributes decoded on demand) and builds
 the same `ModelIndexData` as the earlier web-ifc reader did: attributes, type, material (layers with thickness),
 classification, systems and groups, coverings, property and quantity sets (own and the type's), the spatial tree and the
-storeys' elevations; lengths, areas and volumes in metres, m² and m³ by the model's own units. Every set is stored once.
+storeys' elevations; figures in SI units where the model states their unit. Every set is stored once.
 
 ## License
 

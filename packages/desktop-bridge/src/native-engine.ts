@@ -11,7 +11,7 @@
  * the pace and is never flooded. The page uploads a tile and lets its bytes go: a pick is answered by Rust from the
  * tiles on disk (`pick`), and a tile the page needs again is read again (`tile`). A second open of the same file
  * replays the cache without meshing. The full model index (what the tables need) is built in Rust after the geometry
- * and cached next to it; single elements' properties, the spatial tree and storeys can also be read on demand.
+ * and cached next to it; the spatial tree and storeys can also be read on demand.
  *
  * Meshing and its progress keep the names and shapes of IFClite's host contract
  * (https://ifclite.dev/docs/guide/desktop/, its path and cache variant; its "shards" are our tiles). The tiles are
@@ -53,7 +53,6 @@ export const NATIVE_COMMANDS = {
   cancel: "native_cancel",
   index: "native_model_index",
   indexStatus: "native_index_status",
-  properties: "native_properties",
   tree: "native_spatial_tree",
   storeys: "native_storeys",
   clearCache: "native_clear_cache",
@@ -97,18 +96,7 @@ export interface StreamOptions {
   onProgress?: (value: number) => void;
 }
 
-/** `PropSet` / `TreeNode` of packages/core. */
-export interface NativeProp {
-  name: string;
-  value: string | number | boolean | null;
-  unit?: string;
-}
-export interface NativePropSet {
-  name: string;
-  kind: "attr" | "type" | "pset" | "qto";
-  fromType: boolean;
-  props: NativeProp[];
-}
+/** `TreeNode` of packages/core. */
 export interface NativeTreeNode {
   id: number;
   type: string;
@@ -180,7 +168,6 @@ export interface NativeModel {
    * packages/core) and is expanded in a worker (model-index.ts). Aborting the signal stops the build.
    */
   index(opts?: StreamOptions): Promise<ModelIndexData>;
-  properties(expressId: number): Promise<NativePropSet[]>;
   tree(): Promise<NativeTreeNode | null>;
   storeys(): Promise<NativeStorey[]>;
   /** Unmaps the file in Rust (the cached geometry stays). */
@@ -339,11 +326,6 @@ export function createNativeEngine(ipc: Ipc): NativeEngine {
         pick: (ray, candidates, near) =>
           ipc.invoke<PickHit | null>(NATIVE_COMMANDS.pick, { cacheKey, ray, candidates, near }),
         index: (opts = {}) => modelIndex(cacheKey, opts),
-        properties: (expressId) =>
-          ipc.invoke<NativePropSet[]>(NATIVE_COMMANDS.properties, {
-            cacheKey,
-            expressId,
-          }),
         tree: () => ipc.invoke<NativeTreeNode | null>(NATIVE_COMMANDS.tree, { cacheKey }),
         storeys: () => ipc.invoke<NativeStorey[]>(NATIVE_COMMANDS.storeys, { cacheKey }),
         close: () => ipc.invoke<void>(NATIVE_COMMANDS.close, { cacheKey }),

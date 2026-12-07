@@ -67,7 +67,6 @@ function fakeEngine(
     tile: async () => new ArrayBuffer(64),
     pick: async () => null,
     index: (opts) => index(opts?.signal as AbortSignal),
-    properties: async () => [],
     tree: async () => null,
     storeys: async () => [],
     close: async () => {},

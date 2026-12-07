@@ -85,7 +85,7 @@ export interface Report {
 const L = LABELS.en;
 const KEEP = 40;
 /** Figures agree when they differ by float noise only (each side keeps 12 digits). */
-const near = (a: number, b: number) => a === b || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+const near = (a: number, b: number) => a === b || Math.abs(a - b) <= 1e-9 * Math.max(1e-6, Math.abs(a), Math.abs(b));
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest();
 const keyOf = (c: OracleCol) => (typeof c === "string" ? c : propKey(c[1], c[2], c[0] || undefined));
 const MASK = (1n << 128n) - 1n;
@@ -289,7 +289,7 @@ export function compare(m: ModelIndex, names: string[], oracle: OracleResult): R
         if (c.full) checkWorkbook(view, keys, c);
       });
 
-    /** The workbook: its group rows, its items and its total row against the oracle's, figures to 6 decimals. */
+    /** The workbook: its group rows, its items and its total row against the oracle's. */
     function checkWorkbook(view: Dataset, keys: string[], c: OracleCase): void {
       const rows = parseSheet(workbook(view, keys, { key: null, dir: 1 }, L));
       const groups = new Map(c.groups.map((g) => [show(g[0]), g]));
@@ -299,7 +299,7 @@ export function compare(m: ModelIndex, names: string[], oracle: OracleResult): R
       const cell = (what: string, v: unknown, w: number | null) => {
         report.compared++;
         if (v == null && w == null) return;
-        if (typeof v !== "number" || w == null || Math.abs(v - w) > 5.1e-7 + 1e-12 * Math.abs(w)) differ(what, v, w);
+        if (typeof v !== "number" || w == null || !near(v, w)) differ(what, v, w);
       };
       let headings = 0;
       for (const r of rows.slice(1, -1)) {
@@ -327,8 +327,8 @@ export function compare(m: ModelIndex, names: string[], oracle: OracleResult): R
         const [s, t] = [text(a), text(b)];
         if (s !== t) return s < t ? -1 : 1;
         for (let i = 0; i < a[1].length; i++) {
-          const d = Number(a[1][i] ?? 0) - Number(b[1][i] ?? 0);
-          if (Math.abs(d) > 1e-6) return d;
+          const [x, y] = [a[1][i], b[1][i]];
+          if (typeof x === "number" && typeof y === "number" && !near(x, y)) return x - y;
         }
         return 0;
       };

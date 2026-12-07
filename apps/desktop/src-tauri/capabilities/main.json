@@ -24,7 +24,6 @@
     "allow-native-cancel",
     "allow-native-model-index",
     "allow-native-index-status",
-    "allow-native-properties",
     "allow-native-spatial-tree",
     "allow-native-storeys",
     "allow-native-clear-cache"

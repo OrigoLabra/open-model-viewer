@@ -106,8 +106,8 @@ fn peak_memory_stays_under_the_budget_while_geometry_exceeds_it() {
         &|_| {},
     )
     .unwrap();
-    // the lazy property index on top of the run
-    assert!(!model.properties(1000).unwrap().is_empty());
+    // the model's record index on top of the run
+    assert!(model.tree().unwrap().is_some());
     let peak = peak_rss();
 
     let mb = |b: u64| b as f64 / 1e6;

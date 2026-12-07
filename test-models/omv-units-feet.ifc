@@ -58,11 +58,13 @@ DATA;
 #302=IFCPROPERTYSINGLEVALUE('Size',$,IFCPOSITIVELENGTHMEASURE(0.5),#27);
 #303=IFCPROPERTYSINGLEVALUE('Ratio',$,IFCAREAMEASURE(0.5),$);
 #304=IFCRELDEFINESBYPROPERTIES('0YvctVUKr0kugbFTf53OC0',$,$,$,(#110,#111),#300);
-/* quantities: pounds, a time without a unit, a plain number (IFC4X3) */
-#400=IFCELEMENTQUANTITY('0YvctVUKr0kugbFTf53OC1',$,'Qto_BeamBaseQuantities',$,$,(#401,#402,#403));
+/* quantities: pounds, a time without a unit, plain numbers (IFC4X3), one in kW */
+#400=IFCELEMENTQUANTITY('0YvctVUKr0kugbFTf53OC1',$,'Qto_BeamBaseQuantities',$,$,(#401,#402,#403,#405));
 #401=IFCQUANTITYWEIGHT('NetWeight',$,$,1000.,$);
 #402=IFCQUANTITYTIME('Work',$,$,2.,$);
 #403=IFCQUANTITYNUMBER('Factor',$,$,1.25,$);
+#405=IFCQUANTITYNUMBER('Power',$,#406,1.2,$);
+#406=IFCSIUNIT(*,.POWERUNIT.,.KILO.,.WATT.);
 #404=IFCRELDEFINESBYPROPERTIES('0YvctVUKr0kugbFTf53OC2',$,$,$,(#120),#400);
 ENDSEC;
 END-ISO-10303-21;

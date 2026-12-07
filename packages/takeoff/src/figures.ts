@@ -16,8 +16,22 @@ export function round(v: number, digits: number): number {
   return v < 0 ? -r : r;
 }
 
+/** The decimals a figure is shown with in a column of `digits` decimals: below 1 as many more as its first three
+ *  significant digits need, so that a flow of 0.0155 m³/s is not 0.02 (what is below 10⁻¹² is float noise). */
+export function decimals(v: number, digits: number): number {
+  const a = Math.abs(v);
+  if (!(a < 1 && a >= 1e-12)) return digits;
+  const exp = (x: number) => x.toExponential().split("e").map(Number);
+  // the three digits' own decimals: 0.1999 is 0.2
+  const [m, e] = exp(round(a, 2 - exp(a)[1]));
+  return Math.max(digits, String(m).replace(/^\d\.?/, "").length - e);
+}
+
 /** A figure as shown, with a decimal point: `round` with all its decimals. */
-export const shown = (v: number, digits: number): string => round(v, digits).toFixed(digits);
+export function shown(v: number, digits: number): string {
+  const d = decimals(v, digits);
+  return round(v, d).toFixed(d);
+}
 
 /** The value a cell groups, merges and is filtered by. Figures are the same value when they agree to 6 decimals (below
  *  1: to 6 significant digits): 0.9 m and 0.8999999999999999 m are the same size. */
