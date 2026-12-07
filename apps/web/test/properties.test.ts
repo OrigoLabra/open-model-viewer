@@ -40,6 +40,7 @@ const words = (lang: Lang): Words => ({
   cls: "Class",
   id: "IFC id",
   model: "Model",
+  layers: "Layers",
 });
 const fi = words("fi");
 const en = words("en");
@@ -83,6 +84,11 @@ describe("the info view", () => {
     expect(rows(DOOR, "belongs")).toEqual([
       ["Material", "Villa"],
       ["Classification · Talo 2000", "1231 Ulkoseinät"],
+    ]);
+    const layered = new URL("../../../test-models/native-index/omv-layers.json", import.meta.url);
+    const l = new ModelIndex(expandIndex(JSON.parse(readFileSync(layered, "utf8"))));
+    expect(named(inView(panelSets(l, 610, fi), "info").own, "belongs").props).toMatchObject([
+      { name: "Layers", value: "Korjattavat / Ovet" },
     ]);
     const belongs = rows(DUCT, "belongs").map(([name]) => name);
     expect(belongs.slice(0, 2)).toEqual(["System", "Group"]);

@@ -78,6 +78,8 @@ export interface ElementData {
   systems: string[];
   /** The types of those systems (FI_Järjestelmä "Järjestelmätyyppi", PredefinedType …). */
   systemTypes: string[];
+  /** The names of the presentation layers it is on, each once, in order; left out when there are none. */
+  layers?: string[];
 }
 
 /**

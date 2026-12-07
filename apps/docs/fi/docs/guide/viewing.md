@@ -51,7 +51,7 @@ Rakennepuussa ja taulukoissa valitaan useita rivejä kuten tiedostoluettelossa:
 Ryhmän rivi tarkoittaa kaikkia sen osia. Jos väli päättyy avatun ryhmän keskelle, vain välin rivit valitaan.
 
 Ominaisuuspaneeli näyttää osan
-attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Luvut näytetään
+attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, tasot, ominaisuusjoukot ja määrät. Luvut näytetään
 SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data-correctness.md#miten-luvut-lasketaan).
 
 ### Osan tiedot näkymittäin
@@ -59,7 +59,8 @@ SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data
 Kun valittuna on yksi osa, paneeli näyttää sen tiedot kolmessa näkymässä:
 
 - **Tiedot**: mikä osa on (nimi, luokka, tyyppi, GlobalId ja muut attribuutit), missä se on (mallitiedosto, tontti,
-  rakennus, kerros, tila) ja mihin se kuuluu (materiaali, luokitus, järjestelmä). Se, mitä mallissa ei kerrota, jää pois.
+  rakennus, kerros, tila) ja mihin se kuuluu (materiaali, luokitus, järjestelmä, tasot). Se, mitä mallissa ei
+  kerrota, jää pois.
 - **Määrät**: osan määräjoukot.
 - **Ominaisuudet**: osan ominaisuusjoukot.
 
@@ -91,6 +92,7 @@ malleissa ei ole ryhmittelyyn mitään, kuvake on himmeä ja kertoo syyn.
 - **Luokittain ja tyypeittäin**: yksi silmä näyttää tai piilottaa koko luokan, esimerkiksi kaikki ovet, ja myös tilat.
 - **Materiaaleittain**: osa, jolla on useita materiaaleja, on jokaisen alla; ilman materiaalia olevat ovat viimeisenä.
 - **Järjestelmätyypeittäin**: usean järjestelmän osa on jokaisen alla; ilman järjestelmää olevat ovat viimeisenä.
+- **Tasoittain**: mallin tasot; usealla tasolla oleva osa on jokaisen alla; ilman tasoa olevat ovat viimeisenä.
 - **Malleittain**: jokainen avoin tiedosto on oma rivinsä, joten yksi silmä näyttää tai piilottaa koko mallin.
 
 Sijainnin mukaan ja kerroksittain kerroksen korkeusasema näkyy nimen perässä. Jos samannimisten kerrosten korkeusasemat
@@ -104,8 +106,8 @@ Kirjoita puun yläpuolella olevaan kenttään: puuhun jäävät vain rivit, joid
 niiden yläpuoliset rivit. Haku toimii kaikissa ryhmittelyissä. Esc kentässä tai kentän rasti palauttaa koko puun.
 
 Haun aikana rivi tarkoittaa sitä, mitä sen alla näkyy: klikkaus kerrokseen valitsee vain kerroksen löydetyt osat, ja
-kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali tai järjestelmä tulee mukaan kokonaan. Jos
-yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
+kerroksen silmä piilottaa vain ne. Hakua vastaava luokka, tyyppi, materiaali, järjestelmä tai taso tulee mukaan
+kokonaan. Jos yksittäisiä löytyneitä osia on yli 1 000, niiden ryhmät pysyvät kiinni ja nimen perässä on löytyneiden määrä.
 
 ### Näkyvyys-valikko
 

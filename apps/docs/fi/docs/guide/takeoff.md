@@ -49,6 +49,10 @@ ryhmät voi avata ja sulkea. Rivien valinta valitsee osat 3D:ssä ja päinvastoi
 lisää tai poistaa rivin ja Shift + klikkaus valitsee välin, myös ryhmäriveistä; kaksoisklikkaus kohdistaa näkymän rivin osiin
 ([valinta](./viewing#valinta-ja-ominaisuudet)).
 
+Mallin tasot ovat osataulukon **Tasot**-sarakkeessa, joka on piilossa, kunnes näytät sen tai ryhmittelet sen mukaan.
+Usealla tasolla oleva osa on yhdellä rivillä tasojensa yhteisessä ryhmässä (`A / B`), joten mitään ei lasketa kahteen
+kertaan.
+
 ## Suodatus
 
 Suodata taulukkoa minkä tahansa sarakkeen mukaan sen otsikkovalikosta (**Suodata…**, tai napsauta otsikkoa

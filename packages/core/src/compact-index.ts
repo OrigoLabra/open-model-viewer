@@ -49,6 +49,7 @@ type CompactElement = [
   number[],
   number[],
   number[],
+  number[]?,
 ];
 
 export interface CompactIndex {
@@ -114,6 +115,7 @@ export function expandIndex(c: CompactIndex): ModelIndexData {
     psets: e[9],
     systems: e[10].map((i) => S[i]),
     systemTypes: e[11].map((i) => S[i]),
+    ...(e[12] ? { layers: e[12].map((i) => S[i]) } : {}),
   }));
   const elevations: Record<number, number> = {};
   for (const [id, z] of c.elevations) elevations[id] = z;

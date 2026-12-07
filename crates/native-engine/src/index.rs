@@ -6,7 +6,7 @@
 //! inspector work the same for a 1 GB model as for a small one.
 //!
 //! This is a line-by-line port of `IfcLiteReader`: the same elements and fields, the same shared-set keys and
-//! synthetic sets (Type, Material, Classification, System/Group and their sets, Relations), the same unit conversion
+//! synthetic sets (Type, Material, Classification, System/Group and their sets, Relations), layers, the same unit conversion
 //! and FI_Järjestelmä system types, and the same JavaScript value rules (how IFClite's TS extractor shapes a STEP value,
 //! `String(number)`, `||` / `??`). Parity is tested: the expansion of this output equals the TS reader's index of the
 //! same file (packages/engine-ifclite/test/native-parity.test.ts, against fixtures this crate's tests keep current).
@@ -22,7 +22,7 @@
 //!   "props": [[name, value, unit, ..], ..]              prop lists, each distinct list once
 //!   "sets": [[name, kind, flags, props], ..]            flags: 1 fromType, 2 fromGroup; props indexes "props"
 //!   "elements": [[id, cls, name, longName, objectType, typeName, storey|null,
-//!                 [attr props..], [sets..], [psets..], [systems..], [systemTypes..]], ..],
+//!                 [attr props..], [sets..], [psets..], [systems..], [systemTypes..], [layers..]?], ..],
 //!   "elevations": [[storey, metres], ..] }
 //! ```
 //! A prop is three slots: name (string index), value (string index, `[number]`, true/false or null) and unit
@@ -39,7 +39,7 @@ use ifc_lite_core::{
 };
 
 use crate::js::{decode_ifc, ifc_class_name, number_to_string};
-use crate::model::Model;
+use crate::model::{LAYERS, Model};
 
 /// Bumped whenever the output for the same file changes (a fix here or in reader.ts): cached indexes then miss.
 /// 2: every direct attribute from the schema, a set or system related twice counted once.
@@ -49,7 +49,8 @@ use crate::model::Model;
 /// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
 ///    not guessed; masses in kg.
 /// 6: units: any SI or derived unit a property or quantity states as its own (flow, power, pressure …).
-pub const INDEX_FORMAT_VERSION: u32 = 6;
+/// 8: the presentation layers an element is on.
+pub const INDEX_FORMAT_VERSION: u32 = 8;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
@@ -733,6 +734,9 @@ struct Reader<'a> {
     covered_by: HashMap<u32, u32>,
     /// [element, relation, host] candidates; `hosts` keeps those whose two ends are elements of the index.
     host_links: Vec<(u32, u8, u32)>,
+    /// The names of the layers a representation or an item of one is assigned to.
+    layer_names: HashMap<u32, Vec<u32>>,
+    drawn_layers: HashMap<u32, Vec<u32>>,
     pset_cache: HashMap<u32, Option<Rc<Set>>>,
     system_type_cache: HashMap<u32, String>,
     name_cache: HashMap<u32, String>,
@@ -775,6 +779,8 @@ impl<'a> Reader<'a> {
             coverings_of: HashMap::new(),
             covered_by: HashMap::new(),
             host_links: Vec::new(),
+            layer_names: HashMap::new(),
+            drawn_layers: HashMap::new(),
             pset_cache: HashMap::new(),
             system_type_cache: HashMap::new(),
             name_cache: HashMap::new(),
@@ -1199,6 +1205,19 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        for ty in LAYERS {
+            for &r in self.ids(ty) {
+                let l = self.line(r);
+                let name = text(get(l.as_ref(), "Name"));
+                if name.is_empty() {
+                    continue;
+                }
+                let name = self.s(&name);
+                for o in refs(get(l.as_ref(), "AssignedItems")) {
+                    push(&mut self.layer_names, o, name);
+                }
+            }
+        }
     }
 
     fn spatial_tree(&mut self, parents: &mut HashMap<u32, u32>) -> Result<Node, IndexError> {
@@ -1397,6 +1416,7 @@ impl<'a> Reader<'a> {
             };
             own.push(self.add(s));
         }
+        let layers = self.on_layers(l.as_ref());
         let mut psets = Vec::new();
         for (d, from_type) in self.defs.get(&id).cloned().unwrap_or_default() {
             if let Some(ps) = self.read_set(d) {
@@ -1453,6 +1473,10 @@ impl<'a> Reader<'a> {
         write_list(out, system_names.iter().copied());
         out.push(b',');
         write_list(out, system_types.iter().copied());
+        if !layers.is_empty() {
+            out.push(b',');
+            write_list(out, layers.iter().copied());
+        }
         out.push(b']');
     }
 
@@ -1521,6 +1545,49 @@ impl<'a> Reader<'a> {
         };
         self.attr_sorts.insert((kw.to_string(), name), k);
         k
+    }
+
+    /// reader.ts `onLayers`: the names of the layers an element is on, each once, in order: those of its representations.
+    fn on_layers(&mut self, l: Option<&Line>) -> Vec<u32> {
+        if self.layer_names.is_empty() {
+            return Vec::new();
+        }
+        let shape = self.line_of(ref_(get(l, "Representation")));
+        let mut out = Vec::new();
+        for r in refs(get(shape.as_ref(), "Representations")) {
+            let some = self.layers_of(r);
+            add_new(&mut out, &some);
+        }
+        // as JavaScript sorts texts: by UTF-16 code units
+        out.sort_by(|&a, &b| self.strings[a as usize].encode_utf16().cmp(self.strings[b as usize].encode_utf16()));
+        out
+    }
+
+    /// reader.ts `layersOf`: the layers of a representation: its own, its items', and those of the shared
+    /// representations its items draw.
+    fn layers_of(&mut self, rep: u32) -> Vec<u32> {
+        if let Some(known) = self.drawn_layers.get(&rep) {
+            return known.clone();
+        }
+        let mut out = self.layer_names.get(&rep).cloned().unwrap_or_default();
+        let l = self.line(rep);
+        for item in refs(get(l.as_ref(), "Items")) {
+            if let Some(some) = self.layer_names.get(&item) {
+                add_new(&mut out, some);
+            }
+            if self.kw(item) != "IFCMAPPEDITEM" {
+                continue;
+            }
+            let il = self.line(item);
+            let map = self.line_of(ref_(get(il.as_ref(), "MappingSource")));
+            if let Some(drawn) = ref_(get(map.as_ref(), "MappedRepresentation")) {
+                self.drawn_layers.insert(rep, out.clone()); // a loop in a malformed model ends here
+                let some = self.layers_of(drawn);
+                add_new(&mut out, &some);
+            }
+        }
+        self.drawn_layers.insert(rep, out.clone());
+        out
     }
 
     fn type_set(&mut self, t: u32) -> Set {
@@ -2053,6 +2120,14 @@ impl<'a> Reader<'a> {
         }
         out.extend_from_slice(b"]}");
         out
+    }
+}
+
+fn add_new(out: &mut Vec<u32>, some: &[u32]) {
+    for &x in some {
+        if !out.contains(&x) {
+            out.push(x);
+        }
     }
 }
 

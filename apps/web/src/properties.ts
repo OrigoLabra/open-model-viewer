@@ -39,6 +39,7 @@ export interface Words {
   cls: string;
   id: string;
   model: string;
+  layers: string;
 }
 
 export interface PanelProp extends Prop {
@@ -72,8 +73,12 @@ export interface PanelSets {
 
 const filled = (p: Prop) => p.value != null && p.value !== "";
 
-/** What an element is and what it belongs to, from its sets that are neither properties nor quantities. */
-function infoProps(sets: readonly PropSet[], words: Words): { name: Prop[]; what: Prop[]; belongs: Prop[] } {
+/** What an element is and what it belongs to, from its layers and its sets that are neither properties nor quantities. */
+function infoProps(
+  sets: readonly PropSet[],
+  words: Words,
+  layers: readonly string[] = [],
+): { name: Prop[]; what: Prop[]; belongs: Prop[] } {
   const name: Prop[] = [];
   const type: Prop[] = [];
   const attrs: Prop[] = [];
@@ -94,6 +99,7 @@ function infoProps(sets: readonly PropSet[], words: Words): { name: Prop[]; what
           else (main || kind === "class" ? belongs : more).push(named);
         }
       }
+  belongs.push({ name: words.layers, value: layers.join(" / ") });
   return { name, what: [...type, ...attrs, ...typeMore], belongs: [...belongs, ...more] };
 }
 
@@ -144,7 +150,7 @@ export function panelSets(m: ModelIndex, id: number, words: Words, file?: string
 
   const attrs: PropSet = { name: "Attributes", kind: "attr", fromType: false, props: m.attributes(id) };
   const sets = inspectorSets(m, id, words.compare);
-  const { name, what, belongs } = infoProps([attrs, ...sets], words);
+  const { name, what, belongs } = infoProps([attrs, ...sets], words, m.get(id)?.layers);
   const cls: Prop = { name: words.cls, value: words.className(m.cls(id)) };
   const ifcId: Prop = { name: words.id, value: `#${expressIdOf(id)}` };
   const groups = { what: [...name, cls, ...what, ifcId], where: whereProps(m, id, words, file), belongs };

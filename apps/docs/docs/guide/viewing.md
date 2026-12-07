@@ -52,7 +52,7 @@ A group's row stands for all its elements. If a range ends in the middle of an o
 are selected.
 
 The properties panel shows the element's
-attributes, type, material, classification, systems, property sets and quantities. Figures are shown in SI units (m, m²,
+attributes, type, material, classification, systems, layers, property sets and quantities. Figures are shown in SI units (m, m²,
 m³, kg …) where the model [states their unit](./data-correctness.md#how-figures-are-calculated).
 
 ### The views of an element
@@ -60,8 +60,8 @@ m³, kg …) where the model [states their unit](./data-correctness.md#how-figur
 When one element is selected, the panel shows its information in three views:
 
 - **Info**: what the element is (name, class, type, GlobalId and the other attributes), where it is (model file, site,
-  building, storey, space) and what it belongs to (material, classification, system). What the model does not state is
-  left out.
+  building, storey, space) and what it belongs to (material, classification, system, layers). What the model does not
+  state is left out.
 - **Quantities**: its quantity sets.
 - **Properties**: its property sets.
 
@@ -93,6 +93,7 @@ nothing for is dimmed, and its icon tells why.
 - **By class and type**: one eye shows or hides a whole class, such as all the doors, and the spaces.
 - **By material**: an element of several materials has a row in each; those without one are last.
 - **By system type**: an element of several systems has a row in each; those without one are last.
+- **By layer**: the model's layers; an element on several layers has a row in each; those on none are last.
 - **By model**: each open file is a row, so one eye shows or hides a whole model.
 
 By location and by storey, a storey's elevation is after its name. If storeys of the same name are at different
@@ -107,8 +108,8 @@ Type in the field above the tree: only the rows whose name, type or class matche
 whichever grouping is chosen. Esc in the field or its cross brings back the whole tree.
 
 While you search, a row stands for what is shown under it: a click on a storey selects only the matches on it, and its
-eye hides only them. A class, type, material or system that matches comes whole. If more than 1,000 elements match one
-by one, their groups stay folded, with the number of matches after the name.
+eye hides only them. A class, type, material, system or layer that matches comes whole. If more than 1,000 elements
+match one by one, their groups stay folded, with the number of matches after the name.
 
 ### The Visibility menu
 

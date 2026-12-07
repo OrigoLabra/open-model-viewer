@@ -85,6 +85,8 @@
       "materialHint": "materiaali › luokka",
       "system": "Järjestelmätyypeittäin",
       "systemHint": "järjestelmätyyppi › luokka",
+      "layer": "Tasoittain",
+      "layerHint": "taso › luokka",
       "model": "Malleittain",
       "modelHint": "malli › luokka"
     },
@@ -92,6 +94,7 @@
       "type": "Mallissa ei ole osia",
       "material": "Mallissa ei ole materiaaleja",
       "system": "Mallissa ei ole järjestelmiä",
+      "layer": "Mallissa ei ole tasoja",
       "model": "Vain yksi malli on auki"
     },
     "grouping": "Ryhmittely",
@@ -102,6 +105,7 @@
     "noType": "(ei tyyppiä)",
     "noMaterial": "(ei materiaalia)",
     "noSystem": "(ei järjestelmää)",
+    "noLayer": "(ei tasoa)",
     "empty": "Avaa malli nähdäksesi tontin, rakennukset ja kerrokset.",
     "showHide": "Näytä / piilota"
   },

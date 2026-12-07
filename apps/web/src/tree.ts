@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-// The structure tree in six ways: the location hierarchy, or by storey, class and type, material, system type or model.
+// The structure tree in seven ways: the location hierarchy, or by storey, class and type, material, system type, layer or
+// model.
 // Nodes are built when their parent is first opened (large models have tens of thousands of elements) and each node's
 // elements are collected once, when first needed. A search narrows what the nodes are built from, not the nodes.
 import { FEDERATION_ROOT, type ModelIndex, SPATIAL, slotOf, type TreeNode } from "@open-model-viewer/core";
@@ -33,7 +34,7 @@ export interface Tree {
   /**
    * The rows that match, with the rows above them: elements by their name or type, groups and containers by their name
    * or class, letter case ignored. A row stands for what is left under it.
-   * - A class, type, material or system that matches, or an element with parts, comes whole and folded.
+   * - A class, type, material, system or layer that matches, or an element with parts, comes whole and folded.
    * - A place (model, building, storey, space …) does so only when nothing in it matches: its name must not hide the
    *   matches in it.
    */
@@ -123,7 +124,7 @@ function materialSets(m: ModelIndex): Map<number, string[]> {
 }
 
 /** Why the tree cannot be grouped so (a locale key): the open models have nothing for it. */
-export type NoMode = "tools.noStoreys" | "tree.off.type" | "tree.off.material" | "tree.off.system" | "tree.off.model";
+export type NoMode = "tools.noStoreys" | `tree.off.${"type" | "material" | "system" | "layer" | "model"}`;
 export function noMode(m: ModelIndex, mode: TreeMode, models: number): NoMode | null {
   const some = (ok: (id: number) => unknown, spaces = false) => treeElements(m, spaces).some(ok);
   switch (mode) {
@@ -139,6 +140,8 @@ export function noMode(m: ModelIndex, mode: TreeMode, models: number): NoMode | 
     }
     case "system":
       return some((id) => m.get(id)?.systemTypes.length) ? null : "tree.off.system";
+    case "layer":
+      return some((id) => m.get(id)?.layers?.length) ? null : "tree.off.layer";
     case "model":
       return models > 1 ? null : "tree.off.model";
   }
@@ -316,10 +319,11 @@ function groupedTree(
   );
   const storeyOf = new Map([...storeys].flatMap(([k, s]) => s.ids.map((id) => [id, k] as const)));
   const materials = mode === "material" ? materialSets(m) : new Map<number, string[]>();
-  // the groups an element is in (several systems, several materials: a row in each), the group in each, and the name of
-  // the group of those in none
+  // the groups an element is in (several systems, materials or layers: a row in each), the group in each, and the name
+  // of the group of those in none
   const or = (xs: string[], none: string) => (xs.length ? [...new Set(xs)] : [none]);
-  const empty = mode === "material" ? t("tree.noMaterial") : mode === "system" ? t("tree.noSystem") : "";
+  const none = { material: "tree.noMaterial", system: "tree.noSystem", layer: "tree.noLayer" } as const;
+  const empty = mode in none ? t(none[mode as keyof typeof none]) : "";
   const tops: Record<typeof mode, (id: number) => string[]> = {
     storey: (id) => [storeyOf.get(id) ?? ""],
     type: (id) => [cls(id)],
@@ -329,6 +333,7 @@ function groupedTree(
         empty,
       ),
     system: (id) => or(m.get(id)?.systemTypes ?? [], empty),
+    layer: (id) => or(m.get(id)?.layers ?? [], empty),
     model: (id) => [String(slotOf(id))],
   };
   const second = mode === "type" ? (id: number) => typeName(m, id) || t("tree.noType") : cls;
@@ -384,7 +389,7 @@ function groupedTree(
               kids: once(() =>
                 [...items]
                   .sort((x, y) => compareText(name(x), name(y)))
-                  // an element of several systems or materials has a row in each
+                  // an element of several systems, materials or layers has a row in each
                   .map((id) =>
                     leaf(`g:${g.key}\u0001${b}\u0001${id}`, id, name(id), t, q && !q.test(b) ? q.why(id) : undefined),
                   ),

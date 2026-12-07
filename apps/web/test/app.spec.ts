@@ -10,6 +10,8 @@ import { strFromU8, unzipSync } from "fflate";
 
 const SAMPLE = fileURLToPath(new URL("../../../test-models/omv-sample.ifc", import.meta.url));
 
+const LAYERS = fileURLToPath(new URL("../../../test-models/omv-layers.ifc", import.meta.url));
+
 const SYNTHETIC = fileURLToPath(new URL("../../../test-models/omv-synthetic.ifc", import.meta.url));
 
 /** Every request the page makes that is not to its own origin (blob: and data: are local). */
@@ -1018,7 +1020,7 @@ for (const lang of ["en", "fi"] as const) {
   }) => {
     await openSample(page, lang);
     const modes = page.getByTestId("modes").getByRole("radio");
-    const ids = ["spatial", "storey", "type", "material", "system", "model"];
+    const ids = ["spatial", "storey", "type", "material", "system", "layer", "model"];
     await expect(modes).toHaveCount(ids.length);
     for (const [i, id] of ids.entries()) await expect(modes.nth(i)).toHaveAccessibleName(s(lang, `tree.mode.${id}`));
     const mode = (id: string) => page.getByTestId(`mode-${id}`);
@@ -1037,6 +1039,10 @@ for (const lang of ["en", "fi"] as const) {
     await chosen("material");
     await expect(tree.locator('[aria-level="1"] .nm')).toHaveText(["Betoni", s(lang, "tree.noMaterial")]);
 
+    // the sample has no layers
+    await expect(mode("layer")).toHaveAttribute("aria-disabled", "true");
+    await expect(mode("layer")).toHaveAccessibleDescription(s(lang, "tree.off.layer"));
+
     // one model: nothing to group by model, the icon is in its place and tells why
     await expect(mode("model")).toHaveAttribute("aria-disabled", "true");
     await expect(mode("model")).toHaveAccessibleDescription(s(lang, "tree.off.model"));
@@ -1054,7 +1060,7 @@ for (const lang of ["en", "fi"] as const) {
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("tree-search")).toBeFocused();
 
-    // all of them fit the narrowest panel, and one more
+    // all of them fit the narrowest panel
     await page.evaluate(() => {
       const left = document.querySelector<HTMLElement>(".side-left");
       if (left) left.style.width = "220px";
@@ -1062,7 +1068,51 @@ for (const lang of ["en", "fi"] as const) {
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox()) ?? { x: 0, width: 0 };
     const [panel, last] = [await box(".side-left"), await box('[data-testid="mode-model"]')];
     expect(panel.width).toBe(220);
-    expect(last.x + 2 * last.width).toBeLessThan(panel.x + panel.width);
+    expect(last.x + last.width).toBeLessThan(panel.x + panel.width);
+  });
+}
+
+for (const lang of ["en", "fi"] as const) {
+  test(`[${lang}] layers: in the tree, in the properties and in the table`, async ({ page }) => {
+    const word = { en: "Layers", fi: "Tasot" }[lang];
+    await openSample(page, lang, "", LAYERS, 14);
+    // an element is under each of its layers
+    const tree = page.getByTestId("tree");
+    await page.getByTestId("mode-layer").click();
+    const layer = (name: string) => tree.locator('[aria-level="1"]', { has: page.getByText(name, { exact: true }) });
+    await expect(layer("Seinät")).toHaveCount(1);
+    for (const name of ["Seinät", "Eristeet"]) {
+      await layer(name).locator(".nm").click();
+      const count = name === "Seinät" ? 4 : 2;
+      await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count }));
+    }
+    await expect(tree.locator('[aria-level="1"] .nm').last()).toHaveText(s(lang, "tree.noLayer"));
+
+    // what it belongs to
+    await page.getByTestId("tree-search").fill("wall 2");
+    await tree.locator('[aria-level="3"] .nm').first().click();
+    await expect(page.getByTestId("inspector")).toContainText(`${word}Eristeet / Seinät`);
+
+    // the table: one group for an element on several layers
+    await page.getByTestId("tab-elements").click();
+    const table = page.getByTestId("table");
+    const header = table.locator('[role="columnheader"][data-col="layers"]');
+    await expect(header).toHaveCount(0);
+    await page.getByTestId("grouping").click();
+    const menu = page.getByTestId("group-menu");
+    await menu.getByRole("button", { name: s(lang, "table.clear"), exact: true }).click();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("columns").click();
+    await page.getByTestId("columns-menu").getByLabel(word, { exact: true }).check();
+    await page.keyboard.press("Escape");
+    await header.click({ button: "right" });
+    await page
+      .getByTestId("header-menu")
+      .getByRole("menuitem", { name: new RegExp(`${s(lang, "table.groupBy")}: ${word}`) })
+      .click();
+    await expect(page.getByTestId("grouping")).toContainText(word);
+    await table.locator(".tr.grp", { hasText: "Eristeet / Seinät" }).click();
+    await expect(page.getByTestId("sel-badge")).toContainText(s(lang, "view.selected", { count: 2 }));
   });
 }
 

@@ -151,6 +151,7 @@ function ElementView({ id, alike }: { id: number; alike: number }) {
       cls: L.cols.cls,
       id: t("inspector.id"),
       model: t("inspector.model"),
+      layers: L.cols.layers,
     };
   }, [L, t]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the model's data changes (dataVersion)

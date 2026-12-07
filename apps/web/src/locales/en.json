@@ -85,6 +85,8 @@
       "materialHint": "material › class",
       "system": "By system type",
       "systemHint": "system type › class",
+      "layer": "By layer",
+      "layerHint": "layer › class",
       "model": "By model",
       "modelHint": "model › class"
     },
@@ -92,6 +94,7 @@
       "type": "The model has no elements",
       "material": "The model has no materials",
       "system": "The model has no systems",
+      "layer": "The model has no layers",
       "model": "Only one model is open"
     },
     "grouping": "Grouping",
@@ -102,6 +105,7 @@
     "noType": "(no type)",
     "noMaterial": "(no material)",
     "noSystem": "(no system)",
+    "noLayer": "(no layer)",
     "empty": "Open a model to see its site, buildings and storeys.",
     "showHide": "Show / hide"
   },

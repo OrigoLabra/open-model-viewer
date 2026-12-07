@@ -1,7 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Reads an IFC model's properties with IFClite's parser into a ModelIndexData: attributes, type, material,
-// classification, systems and groups, coverings, property and quantity sets (own and from the type), the spatial tree.
+// classification, systems and groups, layers, coverings, property and quantity sets (own and from the type), the
+// spatial tree.
 // Figures are converted to SI units where the model states their unit. Every set is stored once.
 //
 // IFClite's columnar store indexes every entity by id and type and decodes an entity's attributes on demand
@@ -202,6 +203,9 @@ export class IfcLiteReader {
   private coveredBy = new Map<number, number>();
   /** [element, relation, host] candidates; read() keeps those whose two ends are elements of the index. */
   private hostLinks: [number, Via, number][] = [];
+  /** The names of the layers a representation or an item of one is assigned to. */
+  private layerNames = new Map<number, string[]>();
+  private drawnLayers = new Map<number, Set<string>>();
   private psetCache = new Map<number, PropSet | null>();
   private systemTypeCache = new Map<number, string>();
   /** Shared sets by a key of what they are: stored once in the index. */
@@ -466,6 +470,12 @@ export class IfcLiteReader {
       const c = ref(l?.RelatingClassification);
       if (c != null) for (const o of refs(l?.RelatedObjects)) push(this.classOf, o, c);
     }
+    for (const type of ["IFCPRESENTATIONLAYERASSIGNMENT", "IFCPRESENTATIONLAYERWITHSTYLE"])
+      for (const r of this.ids(type)) {
+        const l = this.line(r);
+        const name = text(l?.Name);
+        if (name) for (const o of refs(l?.AssignedItems)) push(this.layerNames, o, name);
+      }
   }
 
   private spatialTree(parents: Map<number, number>): TreeNode {
@@ -566,6 +576,7 @@ export class IfcLiteReader {
       ].filter((p) => p.value != null && p.value !== "");
       own.push(this.add({ name: "Relations", kind: "rel", fromType: false, props }));
     }
+    const layers = this.onLayers(l);
     const psets: number[] = [];
     for (const d of this.defs.get(id) ?? []) {
       const ps = this.readSet(d.id);
@@ -584,6 +595,7 @@ export class IfcLiteReader {
       psets,
       systems: [...new Set(systems.map((g) => this.name(g) || `#${g}`))],
       systemTypes: [...new Set(systems.map((g) => this.systemType(g)))],
+      ...(layers.length ? { layers } : {}),
     };
   }
 
@@ -707,6 +719,29 @@ export class IfcLiteReader {
         }));
         if (!out.includes(i)) out.push(i);
       }
+    return out;
+  }
+
+  /** The names of the layers an element is on, each once, in order: those of its representations. */
+  private onLayers(l: Line | null): string[] {
+    const shape = this.layerNames.size ? ref(l?.Representation) : null;
+    if (shape == null) return [];
+    const reps = refs(this.line(shape)?.Representations);
+    return [...new Set(reps.flatMap((r) => [...this.layersOf(r)]))].sort();
+  }
+
+  /** The layers of a representation: its own, its items', and those of the shared representations its items draw. */
+  private layersOf(rep: number): Set<string> {
+    let out = this.drawnLayers.get(rep);
+    if (out) return out;
+    this.drawnLayers.set(rep, (out = new Set(this.layerNames.get(rep))));
+    for (const item of refs(this.line(rep)?.Items)) {
+      for (const n of this.layerNames.get(item) ?? []) out.add(n);
+      if (this.typeOfEntity(item) !== "IFCMAPPEDITEM") continue;
+      const map = ref(this.line(item)?.MappingSource);
+      const drawn = map != null ? ref(this.line(map)?.MappedRepresentation) : null;
+      if (drawn != null) for (const n of this.layersOf(drawn)) out.add(n);
+    }
     return out;
   }
 

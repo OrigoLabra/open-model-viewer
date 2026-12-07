@@ -18,6 +18,7 @@ import {
   Search,
   Shapes,
   SquareDashed,
+  SquareStack,
   X,
 } from "lucide-react";
 import { memo, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -30,13 +31,14 @@ import { noTextRange } from "./drag.ts";
 
 const ROW = 26;
 
-/** The groupings in the order shown, which is fixed. Room for one more at the narrowest panel (layers, before models). */
+/** The groupings in the order shown, which is fixed. No room for more at the narrowest panel. */
 const MODES: [TreeMode, LucideIcon][] = [
   ["spatial", Building2],
   ["storey", Layers],
   ["type", Shapes],
   ["material", BrickWall],
   ["system", Network],
+  ["layer", SquareStack],
   ["model", FileBox],
 ];
 

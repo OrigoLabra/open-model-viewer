@@ -153,6 +153,8 @@ export function elementsDataset(m: ModelIndex, ids: Iterable<number>, L: Labels)
       type: text(sets, ["WallType"]) || e.objectType || e.typeName,
       system: e.systems.join(" / "),
       systemType: e.systemTypes.join(" / "),
+      // all its layers as one value: an element is in one group, its figures counted once
+      layers: (e.layers ?? []).join(" / "),
       count: 1,
       // IFC quantities first, then the Finnish ones (FI_Geometria: Pituus …) of models without Qto_*BaseQuantities
       length: isOpening ? null : pick(sets, ["Length", "Pituus"], "m", /BaseQuantities$/),
@@ -180,9 +182,9 @@ export function elementsDataset(m: ModelIndex, ids: Iterable<number>, L: Labels)
     id: "elements",
     label: L.elements,
     order: ["cls", "storey", "type", "name"],
-    merge: ["cls", "ifc", "storey", "type", "systemType", "system"],
-    // the IFC class repeats Class, the name mostly the type (and merged rows have none)
-    hidden: ["ifc", "name"],
+    merge: ["cls", "ifc", "storey", "type", "systemType", "system", "layers"],
+    // the IFC class repeats Class, the name mostly the type (and merged rows have none); layers would split the rows
+    hidden: ["ifc", "name", "layers"],
     cols: withValues(
       [
         { key: "cls", label: c.cls, groupable: true },
@@ -190,6 +192,7 @@ export function elementsDataset(m: ModelIndex, ids: Iterable<number>, L: Labels)
         { key: "type", label: c.type, groupable: true },
         { key: "systemType", label: c.systemType, groupable: true },
         { key: "system", label: c.system, groupable: true },
+        { key: "layers", label: c.layers, groupable: true },
         { key: "name", label: c.name, groupable: true },
         { key: "ifc", label: c.ifc, groupable: true },
         { key: "count", label: c.count, num: true, unit: "pcs", digits: 0 },
