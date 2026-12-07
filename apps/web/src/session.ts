@@ -10,6 +10,7 @@ import {
   type OpenMode,
   offsetIndex,
   openWarning,
+  SPATIAL,
   slotOf,
 } from "@open-model-viewer/core";
 import type { NativeEngine, NativeModel, OpenRequest } from "@open-model-viewer/desktop-bridge";
@@ -46,6 +47,7 @@ import {
   type Selection,
   type Stage,
   setUi,
+  type TableScope,
   type Tool,
   toast,
   ui,
@@ -108,6 +110,8 @@ class Session {
     this.attached = r;
   });
   private visFrame = 0;
+  /** Counts the changes of visibility as they are made (`visVersion` follows at the next frame). */
+  private visChanges = 0;
   /** Counts closeAll: a model being opened when its models were replaced or closed is not kept. */
   private epoch = 0;
 
@@ -116,6 +120,7 @@ class Session {
     v.asideNew = !ui().spaces;
     v.seeThroughNew = ui().seeThrough === "others";
     v.onVisibility = () => {
+      this.visChanges++;
       cancelAnimationFrame(this.visFrame);
       this.visFrame = requestAnimationFrame(() => setUi({ visVersion: ui().visVersion + 1 }));
     };
@@ -508,7 +513,7 @@ class Session {
   /** `solid`: while the others are see-through, what is selected becomes the solid part (an empty selection never). */
   select(sel: Selection, solid = true): void {
     const ids = [...new Set(sel.ids)];
-    setUi({ selection: { ...sel, ids } });
+    setUi({ selection: { ...sel, ids }, ...(sel.fromTable ? null : { scopeIds: ids }) });
     void this.viewer?.select(ids);
     if (solid && ui().seeThrough === "others") this.keepSolid(ids);
   }
@@ -822,6 +827,53 @@ class Session {
     });
   }
 
+  // ---------- which elements ----------
+  /** The tables of all elements, the visible or the selected ones. "selected" once more: of those selected by now. */
+  setScope(scope: TableScope): void {
+    setUi({ scope, scopeIds: ui().selection.ids });
+  }
+
+  /** The table's rows of the elements it is made of; its filters choose among these. The same array while they are. */
+  rowsOf(d: Dataset): readonly Row[] {
+    const { scope, scopeIds } = ui();
+    if (scope === "all") return d.rows;
+    const at = scope === "visible" ? this.visChanges : scopeIds;
+    const c = this.rowsCache.get(d);
+    if (c?.at === at) return c.rows;
+    const ids = scope === "visible" ? this.visibleIds() : new Set(scopeIds);
+    let rows: readonly Row[] = d.rows.filter((r) => ids.has(r.id));
+    if (rows.length === d.rows.length) rows = d.rows;
+    else if (c?.rows.length === rows.length && c.rows.every((r, i) => r === rows[i])) rows = c.rows;
+    this.rowsCache.set(d, { at, rows });
+    return rows;
+  }
+  private rowsCache = new WeakMap<Dataset, { at: number | readonly number[]; rows: readonly Row[] }>();
+
+  /** The elements visible in the 3D view (see-through ones are), and the wholes without geometry of their own that a
+   *  visible part belongs to: a stair is seen as its flights. */
+  private visibleIds(): Set<number> {
+    const out = new Set<number>();
+    const v = this.viewer;
+    const m = this.index;
+    if (!v || !m) return out;
+    const whole = (id: number | undefined): id is number => id != null && !v.has(id) && !SPATIAL.has(m.cls(id));
+    for (const id of v.ids()) {
+      if (!v.isVisible(id)) continue;
+      out.add(id);
+      for (let p = m.parent(id); whole(p) && !out.has(p); p = m.parent(p)) out.add(p);
+    }
+    return out;
+  }
+
+  /** Why the table shows no rows (the words are in the locale files under table.empty.*). */
+  whyEmpty(d: Dataset): "none" | "filters" | "spaces" | "visible" | "selection" | "selected" {
+    const { scope, scopeIds, spaces } = ui();
+    if (this.rowsOf(d).length) return "filters";
+    if (scope === "all" || !d.rows.length) return "none";
+    if (scope === "selected") return scopeIds.length ? "selected" : "selection";
+    return d.id === "rooms" && !spaces ? "spaces" : "visible";
+  }
+
   // ---------- filters ----------
   /** The table's filters (also of columns it no longer has: they are not used). */
   filtersOf(d: Dataset): Filters {
@@ -847,7 +899,7 @@ class Session {
   /** The rows the other columns' filters keep: column `key`'s value list is made of these. */
   rowsForFilter(d: Dataset, key: string): readonly Row[] {
     this.ensurePropCols(d);
-    return filterRows(d.rows, d.cols, ui().filters[d.id], key);
+    return filterRows(this.rowsOf(d), d.cols, ui().filters[d.id], key);
   }
 
   /** How many of these elements are visible in the 3D view (of those that have geometry). */
@@ -859,8 +911,8 @@ class Session {
     return n;
   }
 
-  /** The table as shown: the chosen columns in their order (grouped columns always), the rows its filters keep. The
-   *  table, its sums and the exports use it. */
+  /** The table as shown: the chosen columns in their order (grouped columns always), the rows of the elements it is made
+   *  of that its filters keep. The table, its sums and the exports use it. */
   view(d: Dataset): Dataset {
     this.ensurePropCols(d);
     const p = this.prefsOf(d);
@@ -868,10 +920,12 @@ class Session {
     const c = this.viewCache;
     const agg = ui().aggregate;
     const filters = ui().filters[d.id];
+    const rows = this.rowsOf(d);
     // the same view object while nothing changed: the table's memos hold
     if (
       c &&
       c.d === d &&
+      c.rows === rows &&
       c.prefs === ui().columns[d.id] &&
       c.agg === agg &&
       c.filters === filters &&
@@ -879,12 +933,14 @@ class Session {
       c.keys === keys.join("/")
     )
       return c.view;
-    const view = tableView(d, p, keys, filters);
-    this.viewCache = { d, prefs: ui().columns[d.id], agg, filters, cols: d.cols.length, keys: keys.join("/"), view };
+    const view = tableView({ ...d, rows: rows as Row[] }, p, keys, filters);
+    const prefs = ui().columns[d.id];
+    this.viewCache = { d, rows, prefs, agg, filters, cols: d.cols.length, keys: keys.join("/"), view };
     return view;
   }
   private viewCache: {
     d: Dataset;
+    rows: readonly Row[];
     prefs: ColPrefs | undefined;
     agg: Record<string, Agg>;
     filters: Filters | undefined;

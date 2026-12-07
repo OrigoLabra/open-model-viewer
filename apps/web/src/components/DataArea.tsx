@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fixed } from "../format.ts";
 import { formatNumber, t as tr, useT } from "../i18n/index.ts";
 import { session } from "../session.ts";
-import { setUi, toast, ui, useUi } from "../store.ts";
+import { SCOPES, setUi, toast, ui, useUi } from "../store.ts";
 import { ColumnsMenu, GroupMenu } from "./ColumnMenus.tsx";
 import { DataTable } from "./DataTable.tsx";
 import { dragResize } from "./drag.ts";
@@ -27,7 +27,8 @@ import { Menu, useMenu } from "./Menu.tsx";
 const MIN_H = 120;
 const VIEW_MIN = 160;
 
-/** Re-renders on every change that alters a table (model, language, columns, value/sum, grouping, sort, tab). */
+/** Re-renders on every change that alters a table (model, language, columns, value/sum, grouping, sort, tab, the
+ *  elements it is made of). */
 export function useTableState() {
   const tab = useUi((s) => s.tab);
   const dataVersion = useUi((s) => s.dataVersion);
@@ -37,6 +38,8 @@ export function useTableState() {
   const filters = useUi((s) => s.filters);
   const sort = useUi((s) => s.sort);
   const model = useUi((s) => s.model);
+  // visibility and selection only while the table is made of them
+  useUi((s) => (s.scope === "visible" ? s.visVersion : s.scope === "selected" ? s.scopeIds : null));
   const d = model ? session.dataset(tab) : undefined;
   return { d, tab, dataVersion, columns, grouping, aggregate, filters, sort };
 }
@@ -84,6 +87,7 @@ export function DataArea() {
           {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </button>
         <Tabs />
+        {d && <ScopeSwitch />}
         {d && (
           <GroupingButton
             d={d}
@@ -135,7 +139,29 @@ function Tabs() {
           onClick={() => setUi({ tab: d.id, sort: { key: null, dir: 1 } })}
           data-testid={`tab-${d.id}`}
         >
-          {d.label} <span className="count">{formatNumber(d.rows.length)}</span>
+          {d.label} <span className="count">{formatNumber(session.rowsOf(d).length)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The tables of all elements, the visible or the selected ones. */
+function ScopeSwitch() {
+  const { t } = useT();
+  const scope = useUi((s) => s.scope);
+  return (
+    <div className="segmented" role="group" aria-label={t("table.scope.label")} data-testid="scope">
+      {SCOPES.map((x) => (
+        <button
+          key={x}
+          type="button"
+          aria-pressed={x === scope}
+          title={t(`table.scope.${x}Hint`)}
+          onClick={() => session.setScope(x)}
+          data-testid={`scope-${x}`}
+        >
+          {t(`table.scope.${x}`)}
         </button>
       ))}
     </div>

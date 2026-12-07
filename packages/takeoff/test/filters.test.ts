@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   activeFilters,
   type Col,
+  type ColFilter,
   type Dataset,
+  decimals,
   EMPTY,
   filterDataset,
   filterRows,
@@ -14,6 +16,7 @@ import {
   isActive,
   numberRange,
   type Row,
+  round,
   sums,
   tableLines,
   valueCounts,
@@ -114,6 +117,27 @@ describe("column filters", () => {
     expect(Object.keys(f)).toEqual(["length"]);
     expect(isActive(f.length)).toBe(true);
     expect(withFilter(f, "length", null)).toEqual({});
+  });
+
+  it("keep a figure by what is shown of it, near the ends of the range and far from them", () => {
+    const figures = [
+      0, 1e-13, 1e-12, 0.0155, 0.1999, 0.2, 0.9994, 0.9995, 0.9996, 1, 1.04, 1.05, 1.449, 1.45, 1.5, 2.05,
+    ];
+    const large = [12.34, 1234.55, 999_999_999.95, 1e9, 1e14 + 0.05, 1e15, 1e300];
+    const all = [...figures, ...large].flatMap((v) => [v, -v, v + 1e-9, v - 1e-9, v * (1 + 1e-15)]);
+    const rs: Row[] = all.map((v, id) => ({ id, v }));
+    for (const digits of [0, 1, 2, 3]) {
+      const as = (v: number) => round(v, decimals(v, digits)); // as shown
+      const col: Col[] = [{ key: "v", label: "V", num: true, digits }];
+      const ends = [...new Set(all.flatMap((v) => [v, as(v)]))];
+      for (const end of ends) {
+        const kept = (f: ColFilter) => ids(filterRows(rs, col, { v: f }));
+        const want = (test: (shown: number) => boolean) => ids(rs.filter((r) => test(as(r.v as number))));
+        expect(kept({ min: end })).toEqual(want((s) => s >= end));
+        expect(kept({ max: end })).toEqual(want((s) => s <= end));
+        expect(kept({ min: end, max: end + 0.1 })).toEqual(want((s) => s >= end && s <= end + 0.1));
+      }
+    }
   });
 
   it("filter 120 000 rows by three columns well under 100 ms", () => {

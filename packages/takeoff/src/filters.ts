@@ -61,9 +61,16 @@ function testOf(c: Col, f: ColFilter): Test {
     const digits = c.digits ?? 2;
     const lo = hasNum(f.min) ? f.min : Number.NEGATIVE_INFINITY;
     const hi = hasNum(f.max) ? f.max : Number.POSITIVE_INFINITY;
+    // Rounding is slow and moves a figure by half of the column's last decimal at most: farther than that from both ends
+    // the figure itself tells (but for one so large that a float has no such decimals).
+    const near = 10 ** -digits;
     tests.push((r) => {
       const v = r[k];
       if (typeof v !== "number") return false;
+      if (v < 1e9 && v > -1e9) {
+        if (v < lo - near || v > hi + near) return false;
+        if (v > lo + near && v < hi - near) return true;
+      }
       const s = round(v, decimals(v, digits));
       return s >= lo && s <= hi;
     });
