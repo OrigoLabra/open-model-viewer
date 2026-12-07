@@ -2,7 +2,8 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The model's tables: rooms and building elements, and columns taken from the model's own properties.
 import type { Inherited, ModelIndex, PropSet } from "@open-model-viewer/core";
-import { classLabel, type Labels } from "./labels.ts";
+import { clean } from "./figures.ts";
+import { classLabel, type Labels, unitLabel } from "./labels.ts";
 
 export interface Col {
   key: string;
@@ -20,6 +21,8 @@ export interface Col {
   /** A property column of what others say of the element, not of the element: its hosts' or the systems and groups
    *  above its own. Never summed (a covering's row would add its pipe's length). */
   via?: Scope;
+  /** A property column of what only the element's systems and groups say. Never summed either. */
+  ofGroup?: boolean;
 }
 
 /**
@@ -49,18 +52,23 @@ export interface Dataset {
 const withValues = (cols: Col[], rows: Row[]) =>
   cols.filter((c) => c.key === "count" || rows.some((r) => r[c.key] != null && r[c.key] !== ""));
 
-function pick(sets: PropSet[], names: string[], preferSet?: RegExp): number | null {
-  // the standard set first, then any quantity set, then property sets (some tools write areas as properties)
-  const order = [
-    ...sets.filter((s) => preferSet?.test(s.name)),
-    ...sets.filter((s) => s.kind === "qto"),
-    ...sets.filter((s) => s.kind === "pset"),
-  ];
-  for (const n of names) {
-    const lower = n.toLowerCase();
-    for (const s of order) {
-      const p = s.props.find((q) => q.name.toLowerCase() === lower);
-      if (p && typeof p.value === "number" && Number.isFinite(p.value)) return p.value;
+/** An element's quantity: of its own sets, only when they have none of its type's (IFC: the type's value holds for
+ *  every occurrence that does not give its own). Only a figure the model states in the column's unit: a bare number
+ *  called Length may be in anything. */
+function pick(sets: PropSet[], names: string[], unit: string, preferSet: RegExp): number | null {
+  for (const fromType of [false, true]) {
+    const some = sets.filter((s) => s.fromType === fromType);
+    // quantity sets before property sets (some tools write areas as properties), the standard ones first
+    const order = (["qto", "pset"] as const).flatMap((kind) => {
+      const sets = some.filter((s) => s.kind === kind);
+      return [...sets.filter((s) => preferSet.test(s.name)), ...sets.filter((s) => !preferSet.test(s.name))];
+    });
+    for (const n of names) {
+      const lower = n.toLowerCase();
+      for (const s of order) {
+        const p = s.props.find((q) => q.name.toLowerCase() === lower && q.unit === unit);
+        if (p && typeof p.value === "number" && Number.isFinite(p.value)) return clean(p.value);
+      }
     }
   }
   return null;
@@ -83,12 +91,12 @@ export function roomsDataset(m: ModelIndex, L: Labels): Dataset {
     const e = m.get(id);
     if (!e) continue;
     const sets = m.propertySets(id);
-    const perimeter = pick(sets, ["GrossPerimeter", "NetPerimeter", "Perimeter"], /^Qto_Space/i);
-    const height = pick(sets, ["Height", "FinishCeilingHeight", "NetHeight"], /^Qto_Space/i);
-    let walls = pick(sets, ["NetWallArea", "GrossWallArea", "WallArea"], /^Qto_Space/i);
+    const perimeter = pick(sets, ["GrossPerimeter", "NetPerimeter", "Perimeter"], "m", /^Qto_Space/i);
+    const height = pick(sets, ["Height", "FinishCeilingHeight", "NetHeight"], "m", /^Qto_Space/i);
+    let walls = pick(sets, ["NetWallArea", "GrossWallArea", "WallArea"], "m²", /^Qto_Space/i);
     let note = "";
     if (walls == null && perimeter != null && height != null) {
-      walls = perimeter * height;
+      walls = clean(perimeter * height);
       note = L.wallsComputed;
     }
     rows.push({
@@ -98,7 +106,7 @@ export function roomsDataset(m: ModelIndex, L: Labels): Dataset {
       longName: e.longName !== e.name ? e.longName : "",
       finish: text(sets, ["Finish", "Pintakäsittely"]),
       count: 1,
-      floor: pick(sets, ["NetFloorArea", "GrossFloorArea", "Area", "NetArea"], /^Qto_Space/i),
+      floor: pick(sets, ["NetFloorArea", "GrossFloorArea", "Area", "NetArea"], "m²", /^Qto_Space/i),
       walls,
       perimeter,
       height,
@@ -147,7 +155,7 @@ export function elementsDataset(m: ModelIndex, ids: Iterable<number>, L: Labels)
       systemType: e.systemTypes.join(" / "),
       count: 1,
       // IFC quantities first, then the Finnish ones (FI_Geometria: Pituus …) of models without Qto_*BaseQuantities
-      length: isOpening ? null : pick(sets, ["Length", "Pituus"], /BaseQuantities$/),
+      length: isOpening ? null : pick(sets, ["Length", "Pituus"], "m", /BaseQuantities$/),
       area: pick(
         sets,
         [
@@ -161,9 +169,10 @@ export function elementsDataset(m: ModelIndex, ids: Iterable<number>, L: Labels)
           "Pinta-ala",
           "Ala",
         ],
+        "m²",
         /BaseQuantities$/,
       ),
-      volume: pick(sets, ["NetVolume", "GrossVolume", "Tilavuus"], /BaseQuantities$/),
+      volume: pick(sets, ["NetVolume", "GrossVolume", "Tilavuus"], "m³", /BaseQuantities$/),
     });
   }
   const c = L.cols;
@@ -227,9 +236,14 @@ export interface CatalogProp {
   key: string;
   name: string;
   count: number;
+  /** The unit of its figures. */
   unit?: string;
+  /** Figures, all with the same unit (or none). In several units it is text: they do not add up. */
   num: boolean;
+  /** Summed unless the user chooses otherwise. */
   sum: boolean;
+  /** Only the elements' systems and groups have it. */
+  ofGroup?: boolean;
 }
 export interface CatalogSet {
   /** Tells a set apart from one of the same name further away (its hosts', the systems' above): name or scope:name. */
@@ -250,14 +264,20 @@ export interface CatalogSet {
 export const propKey = (set: string, prop: string, via?: Scope) =>
   `p:${encodeURIComponent(set)}|${encodeURIComponent(prop)}${via ? `|${via}` : ""}`;
 
-/** The sets a column of a scope reads for an element, nearest first (the element's own: own first, then its type's). */
+/** The sets a column of a scope reads for an element, nearest first (the element's own, then its type's, then its
+ *  systems' and groups'). */
 function* scopeSets(m: ModelIndex, id: number, via?: Scope): Generator<PropSet> {
-  if (via === "host") {
-    for (const x of m.inherited(id)) yield* x.sets;
-    return;
-  }
-  for (const s of m.allSets(id)) if (!s.via === !via) yield s;
+  if (via === "host") for (const x of m.inherited(id)) yield* [...x.sets].sort(nearer);
+  else
+    yield* m
+      .allSets(id)
+      .filter((s) => !s.via === !via)
+      .sort(nearer);
 }
+// where a quantity set and a property set have the same name, the quantities count: the order of the two in a file
+// means nothing
+const rankOf = (s: PropSet) => (s.fromGroup ? 4 : s.fromType ? 2 : 0) + (s.kind === "pset" ? 1 : 0);
+const nearer = (a: PropSet, b: PropSet) => rankOf(a) - rankOf(b);
 
 const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
@@ -271,7 +291,10 @@ export function catalogOf(m: ModelIndex, ids: Iterable<number>): CatalogSet[] {
     fromType: boolean;
     fromGroup: boolean;
     count: number;
-    props: Map<string, { count: number; unit?: string; num: boolean; text: boolean }>;
+    props: Map<
+      string,
+      { count: number; units: Set<string | undefined>; num: boolean; text: boolean; own: boolean; qto: boolean }
+    >;
   };
   const sets = new Map<string, Entry>();
   const SCOPES = [undefined, "up", "host"] as const;
@@ -303,9 +326,15 @@ export function catalogOf(m: ModelIndex, ids: Iterable<number>): CatalogSet[] {
         for (const p of s.props) {
           if (!p.name) continue;
           let q = e.props.get(p.name);
-          if (!q) e.props.set(p.name, (q = { count: 0, unit: p.unit, num: false, text: false }));
-          if (typeof p.value === "number") q.num = true;
-          else if (p.value != null && p.value !== "") q.text = true;
+          if (!q)
+            e.props.set(p.name, (q = { count: 0, units: new Set(), num: false, text: false, own: false, qto: false }));
+          if (!s.fromGroup) q.own = true;
+          // a quantity set and a property set can have the same name
+          if (s.kind === "qto" && !s.fromGroup) q.qto = true;
+          if (typeof p.value === "number") {
+            q.num = true;
+            q.units.add(p.unit);
+          } else if (p.value != null && p.value !== "") q.text = true;
           const k = `${key}\u0001${p.name}`;
           if (seenProps.has(k)) continue;
           seenProps.add(k);
@@ -340,14 +369,18 @@ export function catalogOf(m: ModelIndex, ids: Iterable<number>): CatalogSet[] {
         fromGroup: e.fromGroup,
         count: e.count,
         props: [...e.props]
-          .map(([n, q]) => ({
-            key: propKey(e.name, n, e.via),
-            name: n,
-            count: q.count,
-            unit: q.unit,
-            num: q.num && !q.text,
-            sum: !e.via && e.kind === "qto" && q.num && !q.text,
-          }))
+          .map(([n, q]) => {
+            const num = q.num && !q.text && q.units.size === 1;
+            return {
+              key: propKey(e.name, n, e.via),
+              name: n,
+              count: q.count,
+              unit: num ? [...q.units][0] : undefined,
+              num,
+              sum: num && !e.via && q.qto,
+              ...(q.own ? {} : { ofGroup: true }),
+            };
+          })
           .sort((a, b) => coll.compare(a.name, b.name)),
       },
     }))
@@ -386,7 +419,8 @@ export type Agg = "value" | "sum";
 const DIGITS: Record<string, number> = { m: 3, "m²": 2, "m³": 3, pcs: 0 }; // m: a 22 mm diameter is 0.022
 /** A column for a property of the model; `agg` is the user's choice for a figure column (else the set's default). */
 export function propCol(set: string, p: CatalogProp, agg?: Agg, via?: Scope): Col {
-  const sum = !via && p.num && (agg ? agg === "sum" : p.sum);
+  const mine = p.num && !via && !p.ofGroup;
+  const sum = mine && (agg ? agg === "sum" : p.sum);
   return {
     key: p.key,
     label: p.name,
@@ -396,13 +430,14 @@ export function propCol(set: string, p: CatalogProp, agg?: Agg, via?: Scope): Co
     digits: p.unit ? (DIGITS[p.unit] ?? 2) : 2,
     noSum: p.num && !sum,
     groupable: !sum,
-    ...(p.num && !via ? { sumByDefault: p.sum } : {}),
+    ...(mine ? { sumByDefault: p.sum } : {}),
+    ...(p.ofGroup ? { ofGroup: true } : {}),
     ...(via ? { via } : {}),
   };
 }
 
 /** A property column of figures: the user can have it as a value or summed. */
-export const canSum = (c: Col): boolean => !!c.set && !!c.num && !c.via;
+export const canSum = (c: Col): boolean => !!c.set && !!c.num && !c.via && !c.ofGroup;
 /** Whether a column is a value or summed now. */
 export const aggOf = (c: Col): Agg => (c.num && !c.noSum ? "sum" : "value");
 
@@ -422,9 +457,11 @@ export function fillProp(m: ModelIndex, rows: Row[], c: Col, L: Labels): void {
             : L.no
           : c.num
             ? typeof p.value === "number"
-              ? p.value
+              ? clean(p.value)
               : null
-            : String(p.value);
+            : typeof p.value === "number"
+              ? `${clean(p.value)}${p.unit ? ` ${unitLabel(L, p.unit)}` : ""}`
+              : p.value;
       break;
     }
     r[c.key] = v;

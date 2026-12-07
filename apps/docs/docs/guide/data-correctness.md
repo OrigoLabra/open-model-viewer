@@ -35,6 +35,55 @@ and the hand-written test model in `test-models/`:
   itself tested to fail.
 - **Checksum**: a normalised summary of the model (below) is the same on every read and changes with any value.
 
+## The takeoff calculated twice
+
+`pnpm test:oracle` calculates the tables a second time with other software and compares them with the app's. The
+second calculation (`tools/takeoff-oracle`) reads the models with IfcOpenShell, adds up with exact decimal numbers and
+follows written rules (`SPEC.md` there), not the app's code. The app's side is the app's own code from the model file
+to the exported files, with both the web app's and the desktop app's reader.
+
+- **What is compared**: which elements are rows; every cell; every property as a column (its unit, its values); for
+  each grouping which elements are in each group, how many, and every sum; the merged rows; the total; the CSV file's
+  and the workbook's cells.
+- **The cases**: each model alone, every pair and all together; without grouping, by every column, by every pair of
+  columns, by three; by every property as a value, and summed; filtered.
+- **Does it notice?** Every run also puts faults in on purpose (a wrong unit, an element twice, an element missing, a
+  figure a millimetre off) and fails if the comparison does not find them.
+
+It needs [uv](https://docs.astral.sh/uv/), which installs Python and IfcOpenShell into the tool's own folder. The app
+itself does not use them. CI runs it on the public test models (`pnpm test:oracle --public`). On real models you run it
+yourself, with your own models listed as for the [golden runs](#golden-runs-on-your-own-models); a worktree uses the
+main checkout's list. When everything agrees, it writes `tools/takeoff-oracle/attestation.json`: a hash of the
+calculation's source code and how many models there were, nothing of the models themselves. A release
+is refused when the calculation has changed since.
+
+### What this does not promise
+
+- **A wrong figure in the model stays wrong.** The app shows what the model says. It does not measure geometry, so a
+  length the modelling software wrote wrong is wrong in the table too.
+- **A missing figure stays missing**: an element without a length adds nothing to the sum. Filter by *Empty* to see
+  which ones.
+- **Both calculations follow the same rules.** If a rule itself is not what you need (say, which of several areas is an
+  element's area), they agree on it. The rules are in `SPEC.md`.
+- **A whole and its parts are all rows.** If a model gives quantities to both (a curtain wall and its panels), the total
+  has both.
+- **Other models can have something these do not.** The comparison proves the models it was run on, and every case the
+  test models were written for.
+
+## How figures are calculated
+
+- **Units**: a figure is converted (lengths to m, areas to m², volumes to m³, masses to kg) only when the model states
+  its unit: the property's or quantity's own unit, or the project's for its kind of measure. Feet, inches and other
+  units the model defines count. A figure whose unit the model does not state is shown as it is, without a unit, and is
+  not taken as a length, area or volume.
+- **Length, area and volume** come from the element's own sets; from its type's only when it has none. A system's
+  quantities are never an element's.
+- **Several units in one column**: the column is text, each figure with its unit. They are not added up.
+- **Equal values**: two figures are the same value for grouping, merging and filtering when they agree to six decimals
+  (below 1: six significant digits).
+- **Rounding**: sums are calculated with full precision and rounded when shown, halves up (1.45 → 1.5). The table, the
+  CSV file and the filters round alike; the workbook has the figure to six decimals.
+
 ## How the reader reads a model
 
 - **Attributes**: the element's *Attributes* set has every direct attribute of its IFC class that has a value, in
@@ -51,7 +100,7 @@ and the hand-written test model in `test-models/`:
 - **Two different sets with the same name** (for example the element's own `Pset_WallCommon` and its type's
   `Pset_WallCommon`): the inspector shows both, the own set before the type's. The table has one column per set name
   and property, and every element counts once in it. Its value is the first set with a value for the property: the
-  own set before the type's, and own sets in the order the model relates them. A column holds one value per element,
+  own set before the type's, a quantity set before a property set, and then in the order the model relates them. A column holds one value per element,
   so nothing is summed twice.
 - **Systems and groups**: an element has the *System* set (the names, codes, types and IFC classes of all its systems,
   distinct values joined with " / ") and the systems' own sets, such as `FI_Järjestelmä`. An element in several

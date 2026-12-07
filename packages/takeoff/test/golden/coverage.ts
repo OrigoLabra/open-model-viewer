@@ -6,7 +6,7 @@
 // - the inspector shows every set and every property of it (systems' and groups' sets included), and after them
 //   every host's (ModelIndex.inherited) with its sets;
 // - a chosen column (propCol + fillProp) holds the index's value: the first set of that name with a value, of the
-//   element's own sets, of the systems above its own (via), or of its hosts nearest first.
+//   element's own sets (then its type's, its systems'), of the systems above its own (via), or of its hosts nearest first.
 // What others say of an element (its hosts', the systems above's) is always a set and a column of its own, never
 // mixed with the element's.
 // Returns the problems found (empty when the display shows the index whole). Used by the unit tests on the
@@ -24,6 +24,7 @@ import {
   inspectorSets as realInspectorSets,
   roomsDataset,
   type Scope,
+  unitLabel,
 } from "../../src/index.ts";
 
 /** The display functions under test (the real ones unless a test hands in broken ones to see the check fail). */
@@ -45,11 +46,22 @@ const MAX = 20;
 const empty = (v: unknown) => v == null || v === "";
 const key = (set: string, prop: string) => `${set}\u0001${prop}`;
 const show = (k: string) => k.replace("\u0001", " / ");
-/** The sets an element has in each scope, nearest first: its own, the systems above's, its hosts'. */
+const near = (s: PropSet) =>
+  ["own", "own pset", "type", "type pset", "group", "group pset"].indexOf(
+    `${s.fromGroup ? "group" : s.fromType ? "type" : "own"}${s.kind === "pset" ? " pset" : ""}`,
+  );
+/** The sets an element has in each scope, nearest first: its own (before its type's, before its systems'), the
+ *  systems above's, its hosts'. */
 const scopes = (m: ModelIndex, id: number): [Scope | undefined, PropSet[]][] => [
-  [undefined, m.allSets(id).filter((s) => !s.via)],
+  [
+    undefined,
+    m
+      .allSets(id)
+      .filter((s) => !s.via)
+      .sort((a, b) => near(a) - near(b)),
+  ],
   ["up", m.allSets(id).filter((s) => s.via)],
-  ["host", m.inherited(id).flatMap((x) => x.sets)],
+  ["host", m.inherited(id).flatMap((x) => [...x.sets].sort((a, b) => near(a) - near(b)))],
 ];
 const scoped = (via: Scope | undefined, name: string) => (via ? `${via}:${name}` : name);
 
@@ -124,16 +136,28 @@ export function displayCoverage(m: ModelIndex, path: Partial<DisplayPath> = {}):
         f.fillProp(m, filled, c, L);
         for (const r of filled) {
           let v: unknown = null;
+          let unit: string | undefined;
           for (const x of scopes(m, r.id).find(([via]) => via === s.via)?.[1] ?? []) {
             if (x.name !== s.name) continue;
             const q = x.props.find((y) => y.name === p.name && !empty(y.value));
             if (q) {
-              v = q.value;
+              v = typeof q.value === "number" ? Number(q.value.toPrecision(12)) : q.value;
+              unit = q.unit;
               break;
             }
           }
           const expected =
-            v == null ? null : typeof v === "boolean" ? (v ? L.yes : L.no) : c.num ? v : String(v as string | number);
+            v == null
+              ? null
+              : typeof v === "boolean"
+                ? v
+                  ? L.yes
+                  : L.no
+                : c.num
+                  ? v
+                  : typeof v === "number" && unit
+                    ? `${v} ${unitLabel(L, unit)}`
+                    : String(v as string | number);
           if (r[c.key] !== expected)
             report(
               `${ds.id}: #${r.id} column ${s.key} / ${p.name} shows ${JSON.stringify(r[c.key])}, the index ${JSON.stringify(expected)}`,

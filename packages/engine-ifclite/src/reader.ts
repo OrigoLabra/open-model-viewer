@@ -2,7 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // Reads an IFC model's properties with IFClite's parser into a ModelIndexData: attributes, type, material,
 // classification, systems and groups, coverings, property and quantity sets (own and from the type), the spatial tree.
-// Quantities and measures are converted to metres, m² and m³ by the model's own units. Every set is stored once.
+// Quantities and measures are converted to m, m², m³ and kg where the model states their unit. Every set is stored once.
 //
 // IFClite's columnar store indexes every entity by id and type and decodes an entity's attributes on demand
 // (EntityExtractor); attribute names come from IFClite's schema tables. Entity references are plain numbers, typed
@@ -50,7 +50,8 @@ function val(x: Raw): Value {
       return v === "T" ? true : v === "F" ? false : null;
     }
     const v = x[1];
-    return typeof v === "string" && /^\.[A-Z0-9_]+\.$/.test(v) ? v.slice(1, -1) : val(v);
+    if (typeof v !== "string" || TEXT_TYPES.has(x[0])) return val(v);
+    return /^\.[A-Z0-9_]+\.$/.test(v) ? v.slice(1, -1) : val(v);
   }
   return null;
 }
@@ -62,27 +63,63 @@ const ref = (x: Raw): number | null => (typeof x === "number" ? x : null);
 const refs = (x: Raw): number[] => (Array.isArray(x) ? x : []).filter((v): v is number => typeof v === "number");
 const list = (x: Raw): Raw[] => (Array.isArray(x) && !isTyped(x) ? x : []);
 
-const PREFIX: Record<string, number> = { MILLI: 1e-3, CENTI: 1e-2, DECI: 1e-1, KILO: 1e3 };
-type Dim = "len" | "area" | "vol" | null;
-const QTO_UNIT: Record<string, [string, Dim]> = {
-  AreaValue: ["m²", "area"],
-  LengthValue: ["m", "len"],
-  VolumeValue: ["m³", "vol"],
-  CountValue: ["pcs", null],
-  WeightValue: ["kg", null],
-  TimeValue: ["s", null],
+/** SI prefixes as powers of ten. */
+const PREFIX: Record<string, number> = {
+  EXA: 18,
+  PETA: 15,
+  TERA: 12,
+  GIGA: 9,
+  MEGA: 6,
+  KILO: 3,
+  HECTO: 2,
+  DECA: 1,
+  DECI: -1,
+  CENTI: -2,
+  MILLI: -3,
+  MICRO: -6,
+  NANO: -9,
+  PICO: -12,
+  FEMTO: -15,
+  ATTO: -18,
 };
-/** Measures in property sets are in the project's units: converted to m, m², m³ like the quantities. */
-export const MEASURE: Record<string, [string, Dim]> = {
-  IFCLENGTHMEASURE: ["m", "len"],
-  IFCPOSITIVELENGTHMEASURE: ["m", "len"],
-  IFCNONNEGATIVELENGTHMEASURE: ["m", "len"],
-  IFCAREAMEASURE: ["m²", "area"],
-  IFCVOLUMEMEASURE: ["m³", "vol"],
+/** The unit types converted (time only labelled): the SI unit's name in IFC, our unit, the power its prefix is raised
+ *  to and the SI unit's own power of ten (a gram is 10⁻³ kg). */
+const UNIT_TYPES: Record<string, { si: string; unit: string; power: number; base: number }> = {
+  LENGTHUNIT: { si: "METRE", unit: "m", power: 1, base: 0 },
+  AREAUNIT: { si: "SQUARE_METRE", unit: "m²", power: 2, base: 0 },
+  VOLUMEUNIT: { si: "CUBIC_METRE", unit: "m³", power: 3, base: 0 },
+  MASSUNIT: { si: "GRAM", unit: "kg", power: 1, base: -3 },
+  TIMEUNIT: { si: "SECOND", unit: "s", power: 1, base: 0 },
 };
+/** A unit the model states: one of it is `factor` × 10^`exp` of `unit`. */
+interface Scale {
+  type: string;
+  factor: number;
+  exp: number;
+}
+/** A quantity's value attribute → its unit type ("" for a count in pcs, null for a bare number). */
+const QTO_TYPE: Record<string, string | null> = {
+  AreaValue: "AREAUNIT",
+  LengthValue: "LENGTHUNIT",
+  VolumeValue: "VOLUMEUNIT",
+  CountValue: "",
+  WeightValue: "MASSUNIT",
+  TimeValue: "TIMEUNIT",
+  NumberValue: null,
+};
+/** The measure types converted like the quantities → their unit type. */
+export const MEASURE: Record<string, string> = {
+  IFCLENGTHMEASURE: "LENGTHUNIT",
+  IFCPOSITIVELENGTHMEASURE: "LENGTHUNIT",
+  IFCNONNEGATIVELENGTHMEASURE: "LENGTHUNIT",
+  IFCAREAMEASURE: "AREAUNIT",
+  IFCVOLUMEMEASURE: "VOLUMEUNIT",
+};
+/** Texts are texts, even one that looks like an enumeration (".A."). */
+const TEXT_TYPES: ReadonlySet<string> = new Set(["IFCLABEL", "IFCTEXT", "IFCIDENTIFIER"]);
 const SYSTEM_TYPE_PROPS = ["järjestelmätyyppi", "systemtype", "system type"];
 /** What a direct attribute holds, by its declared type: a reference (left out), a yes/no, a measure. */
-type AttrKind = { ref: boolean; select: boolean; bool: boolean; measure?: [string, Dim] };
+type AttrKind = { ref: boolean; select: boolean; bool: boolean; measure?: string };
 
 const NO_SKIP: ReadonlySet<string> = new Set();
 /** The type set has its name and class first; its GlobalId is not the element's. */
@@ -90,7 +127,8 @@ const TYPE_SKIP: ReadonlySet<string> = new Set(["GlobalId", "Name"]);
 
 /** Builds the index of a parsed IFClite store. */
 export class IfcLiteReader {
-  private scale: Record<Exclude<Dim, null>, number> = { len: 1, area: 1, vol: 1 };
+  /** The project's units by type; a type it does not state (or states as something unknown) is not here. */
+  private units = new Map<string, Scale>();
   private extractor: EntityExtractor;
   private schema: string;
   private names = new Map<string, string[]>();
@@ -131,7 +169,7 @@ export class IfcLiteReader {
       if (n.type !== "IfcProject") elements.push(this.element(n.id, n.type, parents));
       if (n.type === "IfcBuildingStorey") {
         const v = val(this.line(n.id)?.Elevation);
-        if (typeof v === "number") elevations[n.id] = this.toMetric(v, "len");
+        if (typeof v === "number") elevations[n.id] = this.metric(v, "LENGTHUNIT")[0];
       }
       for (const c of n.children) walk(c);
     };
@@ -194,27 +232,54 @@ export class IfcLiteReader {
     return text(this.line(id)?.Name);
   }
 
-  private toMetric(v: number, dim: Dim): number {
-    return dim ? v * this.scale[dim] : v;
+  /** A figure of a unit type in our unit, with it: converted by the unit its property states (`own`), else the
+   *  project's. A unit the model does not state is never guessed: the figure as it is, without a unit. */
+  private metric(v: number, type: string | null, own?: Raw): [number, string | undefined] {
+    let s: Scale | null | undefined;
+    const u = ref(own);
+    if (u != null) {
+      s = this.unitScale(u);
+      // a property's own unit also says what a bare number is; a time's only where it is a time already
+      if (s && (type ? s.type !== type : s.type === "TIMEUNIT")) s = null;
+    } else s = type ? this.units.get(type) : null;
+    if (!s || (s.type === "TIMEUNIT" && (s.factor !== 1 || s.exp !== 0))) return [v, undefined];
+    // divided by 1000, not multiplied by 0.001: 102 mm is 0.102 m, not 0.10200000000000001
+    const x = v * s.factor;
+    return [s.exp < 0 ? x / Number(`1e${-s.exp}`) : x * Number(`1e${s.exp}`), UNIT_TYPES[s.type].unit];
+  }
+
+  /** What a unit entity is in SI units: an IfcSIUnit with its prefix, an IfcConversionBasedUnit (feet, inches …) by
+   *  its conversion factor; null for any other. */
+  private unitScale(id: number, depth = 0): Scale | null {
+    const l = this.line(id);
+    const type = text(l?.UnitType);
+    const t = UNIT_TYPES[type];
+    if (!l || !t || depth > 4) return null;
+    const kind = this.typeOfEntity(id);
+    if (kind === "IFCSIUNIT") {
+      if (val(l.Name) !== t.si) return null;
+      const prefix = val(l.Prefix);
+      const e = prefix == null || prefix === "" ? 0 : PREFIX[String(prefix)];
+      return e == null ? null : { type, factor: 1, exp: e * t.power + t.base };
+    }
+    if (!kind.startsWith("IFCCONVERSIONBASEDUNIT")) return null;
+    const m = ref(l.ConversionFactor);
+    const ml = m != null ? this.line(m) : null;
+    const factor = val(ml?.ValueComponent);
+    const base = ref(ml?.UnitComponent);
+    const s = base != null ? this.unitScale(base, depth + 1) : null;
+    if (typeof factor !== "number" || s?.type !== type) return null;
+    return { type, factor: factor * s.factor, exp: s.exp };
   }
 
   private readUnits(): void {
     const [proj] = this.ids("IFCPROJECT");
     const ua = proj != null ? ref(this.line(proj)?.UnitsInContext) : null;
     if (ua == null) return;
-    const found: Partial<Record<Exclude<Dim, null>, number>> = {};
     for (const u of refs(this.line(ua)?.Units)) {
-      const l = this.line(u);
-      if (this.typeOfEntity(u) !== "IFCSIUNIT") continue;
-      const p = l?.Prefix ? (PREFIX[val(l.Prefix) as string] ?? 1) : 1;
-      const t = val(l?.UnitType);
-      if (t === "LENGTHUNIT") found.len = p;
-      if (t === "AREAUNIT") found.area = p ** 2;
-      if (t === "VOLUMEUNIT") found.vol = p ** 3;
+      const s = this.unitScale(u);
+      if (s) this.units.set(s.type, s);
     }
-    const len = found.len ?? 1;
-    // an area or volume unit the model does not state follows its length unit (a mm model usually states m², m³)
-    this.scale = { len, area: found.area ?? len ** 2, vol: found.vol ?? len ** 3 };
   }
 
   private indexRelations(): void {
@@ -457,7 +522,8 @@ export class IfcLiteReader {
       } else v = val(raw);
       if (v == null || v === "") continue;
       if (typeof v === "number" && k.measure) {
-        out.push({ name, value: this.toMetric(v, k.measure[1]), unit: k.measure[0] });
+        const [value, unit] = this.metric(v, k.measure);
+        out.push({ name, value, ...(unit ? { unit } : {}) });
       } else out.push({ name, value: v });
     }
     return out;
@@ -660,14 +726,17 @@ export class IfcLiteReader {
     const layers = (ls: Line | null) => {
       const items = refs(ls?.MaterialLayers).map((x) => this.line(x));
       names = items.map((x) => nameOf(x?.Material) || text(x?.Name));
-      const thick = items.map((x) => this.toMetric((val(x?.LayerThickness) as number) ?? 0, "len"));
+      const thick = items.map((x) => this.metric((val(x?.LayerThickness) as number) ?? 0, "LENGTHUNIT"));
       if (val(ls?.LayerSetName)) props.push({ name: "Layer set", value: val(ls?.LayerSetName) });
       if (items.length) {
         props.push({
           name: "Layers",
-          value: items.map((_, i) => `${names[i] || "?"} ${Math.round(thick[i] * 1000)} mm`).join(" / "),
+          value: thick
+            .map(([t, unit], i) => `${names[i] || "?"} ${unit ? `${Math.round(t * 1000)} mm` : t}`)
+            .join(" / "),
         });
-        props.push({ name: "Thickness", value: thick.reduce((a, b) => a + b, 0), unit: "m" });
+        const unit = thick[0][1];
+        props.push({ name: "Thickness", value: thick.reduce((a, [t]) => a + t, 0), ...(unit ? { unit } : {}) });
       }
     };
     const set = (r: Raw) => (typeof r === "number" ? this.line(r) : null);
@@ -708,11 +777,12 @@ export class IfcLiteReader {
     return [...out].map(([name, value]) => ({ name, value }));
   }
 
-  /** A measure converted to SI units where it is a length, area or volume. */
-  private measure(x: Raw): [Value, string | undefined] {
-    const m = isTyped(x) ? MEASURE[x[0]] : undefined;
+  /** A value, a figure converted where the model states its unit (its property's own, else the project's for its
+   *  measure type). */
+  private measure(x: Raw, own: Raw): [Value, string | undefined] {
     const v = val(x);
-    return m && typeof v === "number" ? [this.toMetric(v, m[1]), m[0]] : [v, undefined];
+    if (typeof v !== "number") return [v, undefined];
+    return this.metric(v, (isTyped(x) && MEASURE[x[0]]) || null, own);
   }
 
   private readSet(id: number): PropSet | null {
@@ -729,10 +799,12 @@ export class IfcLiteReader {
             take(refs(ql.HasQuantities), `${prefix}${text(ql.Name)}.`); // IfcPhysicalComplexQuantity
             continue;
           }
-          const key = Object.keys(QTO_UNIT).find((k) => ql?.[k] != null);
+          const key = Object.keys(QTO_TYPE).find((k) => ql?.[k] != null);
           if (!key || !ql) continue;
-          const [unit, dim] = QTO_UNIT[key];
-          props.push({ name: prefix + text(ql.Name), value: this.toMetric(val(ql[key]) as number, dim), unit });
+          const type = QTO_TYPE[key];
+          const v = Number(val(ql[key]));
+          const [value, unit] = type ? this.metric(v, type, ql.Unit) : [v, type === "" ? "pcs" : undefined];
+          props.push({ name: prefix + text(ql.Name), value, ...(unit ? { unit } : {}) });
         }
       };
       take(refs(l?.Quantities), "");
@@ -751,15 +823,15 @@ export class IfcLiteReader {
           const kind = this.typeOfEntity(p);
           let v: Value = null;
           let unit: string | undefined;
-          if (kind === "IFCPROPERTYSINGLEVALUE") [v, unit] = this.measure(pl.NominalValue);
+          if (kind === "IFCPROPERTYSINGLEVALUE") [v, unit] = this.measure(pl.NominalValue, pl.Unit);
           else if (kind === "IFCPROPERTYENUMERATEDVALUE") v = list(pl.EnumerationValues).map(val).join(", ");
           else if (kind === "IFCPROPERTYLISTVALUE") v = list(pl.ListValues).map(val).join(", ");
           else if (kind === "IFCPROPERTYBOUNDEDVALUE") {
             // "min – max" (the set point if given)
-            const [lo, u1] = this.measure(pl.LowerBoundValue);
-            const [hi, u2] = this.measure(pl.UpperBoundValue);
-            const [sp] = this.measure(pl.SetPointValue);
-            unit = u1 ?? u2;
+            const [lo, u1] = this.measure(pl.LowerBoundValue, pl.Unit);
+            const [hi, u2] = this.measure(pl.UpperBoundValue, pl.Unit);
+            const [sp, u3] = this.measure(pl.SetPointValue, pl.Unit);
+            unit = u1 ?? u2 ?? u3;
             v = sp ?? [lo, hi].filter((x) => x != null).join(" – ");
           } else if (kind === "IFCPROPERTYTABLEVALUE") {
             const defined = list(pl.DefinedValues);

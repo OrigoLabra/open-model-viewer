@@ -46,7 +46,9 @@ use crate::model::Model;
 /// 3: the sets of every system and group an element is in (merged by name), type classes in schema spelling.
 /// 4: the elements' hosts (covers, fills, nests, aggregates), the systems and groups above an element's own (their
 ///    names, their sets marked as theirs).
-pub const INDEX_FORMAT_VERSION: u32 = 4;
+/// 5: units: any SI prefix, conversion-based units (feet …), a property's own unit; a unit the model does not state is
+///    not guessed; masses in kg.
+pub const INDEX_FORMAT_VERSION: u32 = 5;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
@@ -74,6 +76,13 @@ const SPATIAL: &[&str] = &[
     "IfcBuildingSection",
     "IfcMarineFacility",
     "IfcTunnel",
+    "IfcFacilityPartCommon",
+    "IfcBridgePart",
+    "IfcRoadPart",
+    "IfcRailwayPart",
+    "IfcMarinePart",
+    "IfcSpatialZone",
+    "IfcExternalSpatialElement",
 ];
 
 const K_TYPE: u8 = 1;
@@ -85,33 +94,104 @@ const K_REL: u8 = 6;
 const K_PSET: u8 = 7;
 const K_QTO: u8 = 8;
 
-const U_M: u8 = 1;
-const U_M2: u8 = 2;
-const U_M3: u8 = 3;
+const U_PCS: u8 = 4;
 
+/// The unit types converted (time only labelled), reader.ts `UNIT_TYPES`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Dim {
+enum UnitType {
     Len,
     Area,
     Vol,
+    Mass,
+    Time,
 }
 
-/// reader.ts `QTO_UNIT`, in its key order (the first present value wins).
-const QTO_UNIT: &[(&str, u8, Option<Dim>)] = &[
-    ("AreaValue", U_M2, Some(Dim::Area)),
-    ("LengthValue", U_M, Some(Dim::Len)),
-    ("VolumeValue", U_M3, Some(Dim::Vol)),
-    ("CountValue", 4, None),
-    ("WeightValue", 5, None),
-    ("TimeValue", 6, None),
+impl UnitType {
+    fn from_ifc(name: &str) -> Option<Self> {
+        Some(match name {
+            "LENGTHUNIT" => Self::Len,
+            "AREAUNIT" => Self::Area,
+            "VOLUMEUNIT" => Self::Vol,
+            "MASSUNIT" => Self::Mass,
+            "TIMEUNIT" => Self::Time,
+            _ => return None,
+        })
+    }
+
+    /// The SI unit's name in IFC, our unit (1-based into [`UNITS`]), the power its prefix is raised to and the SI
+    /// unit's own power of ten (a gram is 10⁻³ kg).
+    fn si(self) -> (&'static str, u8, i32, i32) {
+        match self {
+            Self::Len => ("METRE", 1, 1, 0),
+            Self::Area => ("SQUARE_METRE", 2, 2, 0),
+            Self::Vol => ("CUBIC_METRE", 3, 3, 0),
+            Self::Mass => ("GRAM", 5, 1, -3),
+            Self::Time => ("SECOND", 6, 1, 0),
+        }
+    }
+}
+
+/// A unit the model states: one of it is `factor` × 10^`exp` of our unit of its type (reader.ts `Scale`).
+#[derive(Clone, Copy, Debug)]
+struct Scale {
+    ty: UnitType,
+    factor: f64,
+    exp: i32,
+}
+
+/// SI prefixes as powers of ten (reader.ts `PREFIX`).
+fn prefix_exp(prefix: &str) -> Option<i32> {
+    Some(match prefix {
+        "EXA" => 18,
+        "PETA" => 15,
+        "TERA" => 12,
+        "GIGA" => 9,
+        "MEGA" => 6,
+        "KILO" => 3,
+        "HECTO" => 2,
+        "DECA" => 1,
+        "DECI" => -1,
+        "CENTI" => -2,
+        "MILLI" => -3,
+        "MICRO" => -6,
+        "NANO" => -9,
+        "PICO" => -12,
+        "FEMTO" => -15,
+        "ATTO" => -18,
+        _ => return None,
+    })
+}
+
+/// 10^e exactly as JavaScript's `Number("1e…")` reads it.
+fn pow10(e: i32) -> f64 {
+    format!("1e{e}").parse().unwrap_or(f64::NAN)
+}
+
+/// What a quantity's value attribute is: a measure of a unit type, a count in pcs, a bare number.
+#[derive(Clone, Copy)]
+enum Quantity {
+    Measure(UnitType),
+    Count,
+    Number,
+}
+
+/// reader.ts `QTO_TYPE`, in its key order (the first present value wins).
+const QTO_TYPE: &[(&str, Quantity)] = &[
+    ("AreaValue", Quantity::Measure(UnitType::Area)),
+    ("LengthValue", Quantity::Measure(UnitType::Len)),
+    ("VolumeValue", Quantity::Measure(UnitType::Vol)),
+    ("CountValue", Quantity::Count),
+    ("WeightValue", Quantity::Measure(UnitType::Mass)),
+    ("TimeValue", Quantity::Measure(UnitType::Time)),
+    ("NumberValue", Quantity::Number),
 ];
 
-/// reader.ts `MEASURE`: measures in property sets converted like quantities.
-fn measure_unit(type_name: &str) -> Option<(u8, Dim)> {
+/// reader.ts `MEASURE`: the measure types converted like quantities.
+fn measure_type(type_name: &str) -> Option<UnitType> {
     match type_name {
-        "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" | "IFCNONNEGATIVELENGTHMEASURE" => Some((U_M, Dim::Len)),
-        "IFCAREAMEASURE" => Some((U_M2, Dim::Area)),
-        "IFCVOLUMEMEASURE" => Some((U_M3, Dim::Vol)),
+        "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" | "IFCNONNEGATIVELENGTHMEASURE" => Some(UnitType::Len),
+        "IFCAREAMEASURE" => Some(UnitType::Area),
+        "IFCVOLUMEMEASURE" => Some(UnitType::Vol),
         _ => None,
     }
 }
@@ -170,7 +250,7 @@ struct AttrSort {
     reference: bool,
     select: bool,
     boolean: bool,
-    measure: Option<(u8, Dim)>,
+    measure: Option<UnitType>,
 }
 
 /// A value as reader.ts's `val` returns it.
@@ -299,6 +379,10 @@ fn typed(name: &str, inner: &AttributeValue) -> V {
             "F" => V::Bool(false),
             _ => V::Null,
         };
+    }
+    // texts are texts, even one that looks like an enumeration (".A.")
+    if matches!(name, "IFCLABEL" | "IFCTEXT" | "IFCIDENTIFIER") && matches!(inner, AttributeValue::String(_)) {
+        return val(Some(inner), false);
     }
     let as_text = match inner {
         AttributeValue::Enum(e) => Some(format!(".{}.", bare_enum(e))),
@@ -538,7 +622,8 @@ struct Reader<'a> {
     names: HashMap<String, &'static [&'static str]>,
     attr_sorts: HashMap<(String, &'static str), AttrSort>,
     class_names: HashMap<String, u32>,
-    scale: [f64; 3],
+    /// The project's units by type; one it does not state (or states as something unknown) is None.
+    units: [Option<Scale>; 5],
     defs: HashMap<u32, Vec<(u32, bool)>>,
     type_of: HashMap<u32, u32>,
     material_of: HashMap<u32, u32>,
@@ -580,7 +665,7 @@ impl<'a> Reader<'a> {
             names: HashMap::new(),
             attr_sorts: HashMap::new(),
             class_names: HashMap::new(),
-            scale: [1.0; 3],
+            units: [None; 5],
             defs: HashMap::new(),
             type_of: HashMap::new(),
             material_of: HashMap::new(),
@@ -716,8 +801,54 @@ impl<'a> Reader<'a> {
         n
     }
 
-    fn metric(&self, v: f64, dim: Dim) -> f64 {
-        v * self.scale[dim as usize]
+    /// reader.ts `metric`: a figure of a unit type in our unit, with it: converted by the unit its property states
+    /// (`own`), else the project's. A unit the model does not state is never guessed.
+    fn metric(&mut self, v: f64, ty: Option<UnitType>, own: Option<u32>) -> (f64, u8) {
+        let s = match own {
+            // a property's own unit also says what a bare number is; a time's only where it is a time already
+            Some(u) => self.unit_scale(u, 0).filter(|s| match ty {
+                Some(t) => s.ty == t,
+                None => s.ty != UnitType::Time,
+            }),
+            None => ty.and_then(|t| self.units[t as usize]),
+        };
+        match s {
+            Some(s) if s.ty != UnitType::Time || (s.factor == 1.0 && s.exp == 0) => {
+                // divided by 1000, not multiplied by 0.001: 102 mm is 0.102 m, not 0.10200000000000001
+                let x = v * s.factor;
+                (if s.exp < 0 { x / pow10(-s.exp) } else { x * pow10(s.exp) }, s.ty.si().1)
+            }
+            _ => (v, 0),
+        }
+    }
+
+    /// reader.ts `unitScale`: what a unit entity is in SI units.
+    fn unit_scale(&mut self, id: u32, depth: u32) -> Option<Scale> {
+        let l = self.line(id)?;
+        let ty = UnitType::from_ifc(&text(l.get("UnitType")))?;
+        if depth > 4 {
+            return None;
+        }
+        let kind = self.kw(id);
+        if kind == "IFCSIUNIT" {
+            let (name, _, power, base) = ty.si();
+            if val(l.get("Name"), true) != V::Str(name.into()) {
+                return None;
+            }
+            let e = match val(l.get("Prefix"), true) {
+                V::Null => 0,
+                V::Str(p) if p.is_empty() => 0,
+                p => prefix_exp(&p.js_string())?,
+            };
+            return Some(Scale { ty, factor: 1.0, exp: e * power + base });
+        }
+        if !kind.starts_with("IFCCONVERSIONBASEDUNIT") {
+            return None;
+        }
+        let m = self.line(ref_(l.get("ConversionFactor"))?)?;
+        let V::Num(factor) = val(m.get("ValueComponent"), true) else { return None };
+        let s = self.unit_scale(ref_(m.get("UnitComponent"))?, depth + 1).filter(|s| s.ty == ty)?;
+        Some(Scale { ty, factor: factor * s.factor, exp: s.exp })
     }
 
     fn read(&mut self) -> Result<(Vec<u8>, IndexCounts), IndexError> {
@@ -760,7 +891,7 @@ impl<'a> Reader<'a> {
             if cls == storey_cls {
                 let l = self.line(id);
                 if let V::Num(v) = val(get(l.as_ref(), "Elevation"), true) {
-                    elevations.push((id, self.metric(v, Dim::Len)));
+                    elevations.push((id, self.metric(v, Some(UnitType::Len), None).0));
                 }
             }
         }
@@ -783,36 +914,11 @@ impl<'a> Reader<'a> {
         let pl = self.line(proj);
         let Some(ua) = ref_(get(pl.as_ref(), "UnitsInContext")) else { return };
         let ul = self.line(ua);
-        let (mut len, mut area, mut vol) = (None, None, None);
         for u in refs(get(ul.as_ref(), "Units")) {
-            let l = self.line(u);
-            if self.kw(u) != "IFCSIUNIT" {
-                continue;
-            }
-            let p = if truthy(get(l.as_ref(), "Prefix")) {
-                match val(get(l.as_ref(), "Prefix"), true) {
-                    V::Str(s) => match s.as_str() {
-                        "MILLI" => 1e-3,
-                        "CENTI" => 1e-2,
-                        "DECI" => 1e-1,
-                        "KILO" => 1e3,
-                        _ => 1.0,
-                    },
-                    _ => 1.0,
-                }
-            } else {
-                1.0
-            };
-            match val(get(l.as_ref(), "UnitType"), true) {
-                V::Str(t) if t == "LENGTHUNIT" => len = Some(p),
-                V::Str(t) if t == "AREAUNIT" => area = Some(p * p),
-                V::Str(t) if t == "VOLUMEUNIT" => vol = Some(p * p * p),
-                _ => {}
+            if let Some(s) = self.unit_scale(u, 0) {
+                self.units[s.ty as usize] = Some(s);
             }
         }
-        // an area or volume unit the model does not state follows its length unit
-        let len = len.unwrap_or(1.0);
-        self.scale = [len, area.unwrap_or(len * len), vol.unwrap_or(len * len * len)];
     }
 
     fn index_relations(&mut self) {
@@ -1214,9 +1320,9 @@ impl<'a> Reader<'a> {
                 continue;
             }
             match (v, k.measure) {
-                (V::Num(n), Some((unit, dim))) => {
-                    let m = V::Num(self.metric(n, dim));
-                    out.push(self.prop(name, &m, unit));
+                (V::Num(n), Some(ty)) => {
+                    let (m, unit) = self.metric(n, Some(ty), None);
+                    out.push(self.prop(name, &V::Num(m), unit));
                 }
                 (v, _) => out.push(self.prop(name, &v, 0)),
             }
@@ -1238,7 +1344,7 @@ impl<'a> Reader<'a> {
             reference: matches!(kind, Some(AttrKind::Ref | AttrKind::RefList)),
             select: matches!(kind, Some(AttrKind::Select)),
             boolean: matches!(kind, Some(AttrKind::Logical)),
-            measure: MEASURE_ATTRS.iter().find(|(n, _)| *n == name).and_then(|(_, t)| measure_unit(t)),
+            measure: MEASURE_ATTRS.iter().find(|(n, _)| *n == name).and_then(|(_, t)| measure_type(t)),
         };
         self.attr_sorts.insert((kw.to_string(), name), k);
         k
@@ -1522,9 +1628,12 @@ impl<'a> Reader<'a> {
                 if n.is_empty() { text(get(x.as_ref(), "Name")) } else { n }
             })
             .collect();
-        let thick: Vec<f64> = items
+        let thick: Vec<(f64, u8)> = items
             .iter()
-            .map(|x| self.metric(val(get(x.as_ref(), "LayerThickness"), true).to_number(), Dim::Len))
+            .map(|x| {
+                let t = val(get(x.as_ref(), "LayerThickness"), true).to_number();
+                self.metric(t, Some(UnitType::Len), None)
+            })
             .collect();
         let set_name = val(get(ls, "LayerSetName"), true);
         if set_name.truthy() {
@@ -1534,13 +1643,17 @@ impl<'a> Reader<'a> {
             let layers: Vec<String> = names
                 .iter()
                 .zip(&thick)
-                .map(|(n, t)| {
+                .map(|(n, &(t, unit))| {
                     let n = if n.is_empty() { "?" } else { n };
-                    format!("{n} {} mm", number_to_string(js_round(t * 1000.0)))
+                    if unit == 0 {
+                        format!("{n} {}", number_to_string(t))
+                    } else {
+                        format!("{n} {} mm", number_to_string(js_round(t * 1000.0)))
+                    }
                 })
                 .collect();
             props.push(("Layers".into(), V::Str(layers.join(" / ")), 0));
-            props.push(("Thickness".into(), V::Num(thick.iter().fold(0.0, |a, b| a + b)), U_M));
+            props.push(("Thickness".into(), V::Num(thick.iter().fold(0.0, |a, b| a + b.0)), thick[0].1));
         }
     }
 
@@ -1578,16 +1691,19 @@ impl<'a> Reader<'a> {
         out.into_iter().map(|(k, v)| self.prop(&k, &V::Str(v), 0)).collect()
     }
 
-    /// A measure converted to SI units where it is a length, area or volume.
-    fn measure(&self, a: Option<&AttributeValue>) -> (V, u8) {
-        let m = match a {
-            Some(AttributeValue::Typed { name, .. }) => measure_unit(name),
+    /// reader.ts `measure`: a value, a figure converted where the model states its unit (its property's own, else the
+    /// project's for its measure type).
+    fn measure(&mut self, a: Option<&AttributeValue>, own: Option<u32>) -> (V, u8) {
+        let ty = match a {
+            Some(AttributeValue::Typed { name, .. }) => measure_type(name),
             _ => None,
         };
-        let v = val(a, true);
-        match (m, &v) {
-            (Some((unit, dim)), V::Num(n)) => (V::Num(self.metric(*n, dim)), unit),
-            _ => (v, 0),
+        match val(a, true) {
+            V::Num(n) => {
+                let (v, unit) = self.metric(n, ty, own);
+                (V::Num(v), unit)
+            }
+            v => (v, 0),
         }
     }
 
@@ -1629,14 +1745,16 @@ impl<'a> Reader<'a> {
                 continue;
             }
             let Some(l) = ql.as_ref() else { continue };
-            let Some(&(key, unit, dim)) = QTO_UNIT.iter().find(|(k, ..)| present(l.get(k))) else { continue };
-            let v = val(l.get(key), true);
-            let value = match dim {
-                Some(d) => V::Num(self.metric(v.to_number(), d)),
-                None => v,
-            };
+            let Some(&(key, q)) = QTO_TYPE.iter().find(|(k, _)| present(l.get(k))) else { continue };
+            let v = val(l.get(key), true).to_number();
+            let own = ref_(l.get("Unit"));
             let name = format!("{prefix}{}", text(l.get("Name")));
-            props.push(self.prop(&name, &value, unit));
+            let (value, unit) = match q {
+                Quantity::Measure(ty) => self.metric(v, Some(ty), own),
+                Quantity::Count => (v, U_PCS),
+                Quantity::Number => (v, 0),
+            };
+            props.push(self.prop(&name, &V::Num(value), unit));
         }
     }
 
@@ -1654,7 +1772,7 @@ impl<'a> Reader<'a> {
             let mut unit = 0;
             let v = match kind.as_str() {
                 "IFCPROPERTYSINGLEVALUE" => {
-                    let (v, u) = self.measure(pl.get("NominalValue"));
+                    let (v, u) = self.measure(pl.get("NominalValue"), ref_(pl.get("Unit")));
                     unit = u;
                     v
                 }
@@ -1662,10 +1780,11 @@ impl<'a> Reader<'a> {
                 "IFCPROPERTYLISTVALUE" => V::Str(join_list(list(pl.get("ListValues")))),
                 "IFCPROPERTYBOUNDEDVALUE" => {
                     // "min – max" (the set point if given)
-                    let (lo, u1) = self.measure(pl.get("LowerBoundValue"));
-                    let (hi, u2) = self.measure(pl.get("UpperBoundValue"));
-                    let (sp, _) = self.measure(pl.get("SetPointValue"));
-                    unit = if u1 != 0 { u1 } else { u2 };
+                    let own = ref_(pl.get("Unit"));
+                    let (lo, u1) = self.measure(pl.get("LowerBoundValue"), own);
+                    let (hi, u2) = self.measure(pl.get("UpperBoundValue"), own);
+                    let (sp, u3) = self.measure(pl.get("SetPointValue"), own);
+                    unit = [u1, u2, u3].into_iter().find(|u| *u != 0).unwrap_or(0);
                     if sp != V::Null {
                         sp
                     } else {

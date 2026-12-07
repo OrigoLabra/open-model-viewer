@@ -195,4 +195,11 @@ export const SPATIAL = new Set([
   "IfcBuildingSection",
   "IfcMarineFacility",
   "IfcTunnel",
+  "IfcFacilityPartCommon",
+  "IfcBridgePart",
+  "IfcRoadPart",
+  "IfcRailwayPart",
+  "IfcMarinePart",
+  "IfcSpatialZone",
+  "IfcExternalSpatialElement",
 ]);

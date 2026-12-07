@@ -116,7 +116,9 @@ Ennen tagia:
 3. [ ] `pnpm changeset status`: oikeat paketit ja bumpit.
 4. [ ] Haara `release-vX.Y.Z` `main`:sta, `pnpm release:version`, luetaan `CHANGELOG.md` ja
    `packages/*/CHANGELOG.md` läpi, korjataan sanamuodot.
-5. [ ] `pnpm release:check && pnpm test && cargo test`, commit, PR otsikolla `Release vX.Y.Z`; squash-merge kun
+5. [ ] Jos laskenta on muuttunut edellisen ajon jälkeen: `pnpm test:oracle` omilla malleilla vihreä ja
+   `tools/takeoff-oracle/attestation.json` mukaan kommittiin (`release:check` vaatii sen). Sitten
+   `pnpm release:check && pnpm test && cargo test`, commit, PR otsikolla `Release vX.Y.Z`; squash-merge kun
    tarkistukset ovat vihreitä.
 6. [ ] `git switch main && git pull`, sitten `git tag -a vX.Y.Z -m "Open Model Viewer X.Y.Z"` ja
    `git push origin vX.Y.Z`. Workflow kaatuu, jos tagi osuu kommittiin, jonka versio ei ole `X.Y.Z`.

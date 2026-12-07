@@ -1,7 +1,8 @@
 # Release of the app (RELEASING.md, docs/JULKAISUT.md).
 #
 # Push of a tag vX.Y.Z or vX.Y.Z-beta.N:
-#   verify   tag == app version in every file, pre-push safety check, typecheck, unit tests, e2e
+#   verify   tag == app version in every file, the takeoff checked against real models (pnpm test:oracle), pre-push
+#            safety check, typecheck, unit tests, e2e
 #   draft    DRAFT GitHub Release with bilingual notes from CHANGELOG.md (pre-release for -beta.N / -rc.N)
 #   desktop  installers (.msi first), update files (latest.json, when the signing key is set) and SHA256SUMS.txt into
 #            that draft (release-desktop.yml)
@@ -52,6 +53,8 @@ jobs:
           case "$version" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
       - name: No pending changesets (run `pnpm release:version` before tagging)
         run: node scripts/app-version.mjs pending
+      - name: The takeoff's calculation is the one checked against real models (`pnpm test:oracle`)
+        run: node tools/takeoff-oracle/attestation.ts check
       - run: pnpm install --frozen-lockfile
       # Pre-push safety check (secrets, customer material, licences). Built separately; required once it exists.
       - name: Publish safety check

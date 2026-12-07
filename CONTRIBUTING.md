@@ -21,6 +21,7 @@ pnpm docs:dev     # this documentation site
 |---|---|
 | `pnpm test` | Unit and engine tests (Vitest) against the public sample model, data correctness checks on a synthetic model |
 | `pnpm test:golden` | The reader and the takeoff against golden summaries of your own models, kept in `.local/` (user guide: Data correctness) |
+| `pnpm test:oracle` | The takeoff calculated a second time with IfcOpenShell and compared, on the test models and your own (needs [uv](https://docs.astral.sh/uv/)). Run it when you change what the tables show and commit `tools/takeoff-oracle/attestation.json` |
 | `pnpm typecheck` | TypeScript in every package |
 | `pnpm lint` | Biome + license header check |
 | `pnpm check:publish` | Before you push: secrets, models, confidential names, licences (see below) |
@@ -36,6 +37,7 @@ pnpm docs:dev     # this documentation site
 | `packages/engine-ifclite` | IFC → model index and streamed geometry with IFClite |
 | `packages/takeoff` | Tables, grouping, export |
 | `packages/viewer` | 3D view |
+| `tools/takeoff-oracle` | The takeoff calculated a second time with IfcOpenShell, for checking (developer tool, never shipped) |
 | `apps/web` | The web app |
 | `apps/desktop` | The desktop app (Tauri) |
 | `apps/docs` | This website and documentation |

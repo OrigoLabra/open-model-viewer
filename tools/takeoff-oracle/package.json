@@ -1,0 +1,16 @@
+{
+  "name": "@open-model-viewer/takeoff-oracle",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@open-model-viewer/core": "workspace:^",
+    "@open-model-viewer/engine-ifclite": "workspace:^",
+    "@open-model-viewer/takeoff": "workspace:^",
+    "fflate": "0.8.3"
+  }
+}
