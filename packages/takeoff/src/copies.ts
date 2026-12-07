@@ -30,8 +30,8 @@ const isPart = (cls: string) => !SPATIAL.has(cls) || cls === "IfcSpace";
 
 /**
  * The copies among the models' elements and rooms. `boxOf`: the box around an element's geometry in the world, null
- * for one without, and for one whose coordinates are not known to a millimetre. A whole without geometry is where its parts are. The part counted is the one with the smallest id: of the
- * model opened first.
+ * for one without, and for one whose coordinates are not known to a millimetre. A whole without geometry is where its
+ * parts are. The part counted is the one with the smallest id: of the model opened first.
  */
 export function findCopies(m: ModelIndex, boxOf: (id: number) => Box | null): Copies {
   const first = new Map<string, number>();
