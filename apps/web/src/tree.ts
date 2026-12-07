@@ -6,6 +6,7 @@
 import { FEDERATION_ROOT, type ModelIndex, SPATIAL, type TreeNode } from "@open-model-viewer/core";
 import { classLabel, compareText, type Labels } from "@open-model-viewer/takeoff";
 import type { TFunction } from "i18next";
+import type { SessionRow } from "./session.ts";
 import type { TreeMode } from "./store.ts";
 
 export interface TNode {
@@ -77,7 +78,7 @@ function spatialNode(n: TreeNode, depth: number, t: TFunction, L: Labels): TNode
             kids: once(() =>
               [...items]
                 .sort((a, b) => compareText(a.name, b.name))
-                .map((c) => (c.children.length ? spatialNode(c, depth + 2, t, L) : leaf(c.id, c.name, t))),
+                .map((c) => (c.children.length ? spatialNode(c, depth + 2, t, L) : leaf(`e:${c.id}`, c.id, c.name, t))),
             ),
           });
         }
@@ -95,8 +96,8 @@ function spatialNode(n: TreeNode, depth: number, t: TFunction, L: Labels): TNode
   };
 }
 
-const leaf = (id: number, name: string, t: TFunction): TNode => ({
-  key: `e:${id}`,
+const leaf = (key: string, id: number, name: string, t: TFunction): TNode => ({
+  key,
   id,
   label: name || t("common.unnamed"),
   ids: () => [id],
@@ -170,7 +171,10 @@ function groupedTree(m: ModelIndex, mode: Exclude<TreeMode, "spatial">, t: TFunc
             ids: () => items,
             open0: false,
             kids: once(() =>
-              [...items].sort((x, y) => compareText(name(x), name(y))).map((id) => leaf(id, name(id), t)),
+              [...items]
+                .sort((x, y) => compareText(name(x), name(y)))
+                // an element of several systems has a row in each
+                .map((id) => leaf(`g:${a}\u0001${b}\u0001${id}`, id, name(id), t)),
             ),
           })),
       ),
@@ -197,3 +201,13 @@ export function flatten(roots: TNode[], toggled: ReadonlySet<string>): TRow[] {
   walk(roots, 0);
   return out;
 }
+
+/** A row of the tree as the selection sees it. */
+export const treePick = ({ node, depth, open }: TRow): SessionRow => ({
+  key: node.key,
+  depth,
+  open,
+  own: node.id != null ? [node.id] : [],
+  ids: node.ids,
+  alone: node.kids ? { title: node.label } : undefined,
+});

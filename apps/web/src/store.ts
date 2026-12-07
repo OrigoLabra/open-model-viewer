@@ -6,6 +6,7 @@ import { OPEN_DEFAULTS, type OpenAnswer, type OpenSettings } from "@open-model-v
 import { type Agg, type Filters, type Lang, loadAggregate, storeAggregate } from "@open-model-viewer/takeoff";
 import { CULLING_DEFAULTS, type Culling } from "@open-model-viewer/viewer";
 import { create } from "zustand";
+import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
 export type TreeMode = "spatial" | "storey" | "type" | "system";
@@ -18,8 +19,8 @@ export type Selection = {
   ids: readonly number[];
   /** Heading for many: the tree node's or group's name. */
   title?: string;
-  /** The tree node that made the selection (marked in the tree). */
-  node?: string;
+  /** The rows of the tree or the table it was picked by (marked there; a Shift range starts from their anchor). */
+  pick?: Picked;
   /** The table group that made the selection: its path (the inspector shows its sums). */
   group?: string;
   /** A merged table row: its identical items. */

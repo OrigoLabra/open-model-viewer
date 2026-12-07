@@ -44,7 +44,9 @@ Viennit seuraavat taulukkoa: summatun sarakkeen summat ovat CSV:ssä ja työkirj
 ## Ryhmittely, lajittelu ja summat
 
 Ryhmittele yhden tai useamman sarakkeen mukaan (esim. luokka → kerros → tyyppi). Jokaisella ryhmällä on määrä ja summat;
-ryhmät voi avata ja sulkea. Rivien valinta valitsee osat 3D:ssä ja päinvastoin.
+ryhmät voi avata ja sulkea. Rivien valinta valitsee osat 3D:ssä ja päinvastoin. Ctrl + klikkaus (Macissa Cmd)
+lisää tai poistaa rivin ja Shift + klikkaus valitsee välin, myös ryhmäriveistä; kaksoisklikkaus kohdistaa näkymän rivin osiin
+([valinta](./viewing#valinta-ja-ominaisuudet)).
 
 ## Suodatus
 

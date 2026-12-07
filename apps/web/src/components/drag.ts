@@ -25,3 +25,8 @@ export function dragResize(
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
 }
+
+/** On a list's mousedown: Shift+click picks a range of its rows, not of the page's text. */
+export function noTextRange(e: { shiftKey: boolean; preventDefault: () => void }): void {
+  if (e.shiftKey) e.preventDefault();
+}
