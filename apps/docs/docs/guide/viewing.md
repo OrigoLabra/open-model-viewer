@@ -146,7 +146,7 @@ them. The grouping, the search and the selection are the same as in the structur
 If the row is one of several selected, its button switches everything selected. The top row's button switches
 everything: to leave only some parts solid, make everything see-through with it, then those rows solid.
 
-The **Opacity** slider above the tree sets how faint they are, all alike: the faintest on the left, as solid on the right
+The **Visibility** slider above the tree sets how faint they are, all alike: the faintest on the left, as solid on the right
 (100 %), where a click meets them too. It is remembered on your device.
 
 What is selected, in the 3D view too, can be made see-through or solid with the button next to the number of selected

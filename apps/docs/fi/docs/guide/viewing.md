@@ -145,7 +145,7 @@ niiden taakse. Ryhmittely, haku ja valinta ovat samat kuin rakennepuussa, mutta 
 Jos rivi on yksi useista valituista, painike vaihtaa kaikki valitut. Ylimmän rivin painike vaihtaa kaiken: jos haluat
 jättää vain jotkin osat tavallisiksi, tee ensin kaikki läpinäkyväksi ja palauta sitten ne rivit.
 
-Puun yläpuolen **Peittävyys**-säädin määrää, kuinka himmeitä osat ovat; se on kaikille sama. Vasemmalla osat ovat
+Puun yläpuolen **Näkyvyys**-säädin määrää, kuinka himmeitä osat ovat; se on kaikille sama. Vasemmalla osat ovat
 himmeimmillään, oikealla (100 %) kuin tavallisia osia, ja silloin niitä voi myös klikata. Asetus muistetaan laitteellasi.
 
 Valitut osat, myös 3D-näkymässä valitut, saa läpinäkyviksi tai takaisin ennalleen painikkeesta, joka on valittujen osien
