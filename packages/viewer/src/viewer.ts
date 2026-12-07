@@ -63,9 +63,10 @@ import {
   type ViewerVariant,
 } from "./debug.ts";
 import { drawn } from "./drawn.ts";
+import { Measure } from "./measure.ts";
 import { Section } from "./section.ts";
 import type { CapModel, CapPart } from "./section-caps.ts";
-import { crosses } from "./section-math.ts";
+import { type CutMesh, crosses } from "./section-math.ts";
 import { decodeTile } from "./tile-format.ts";
 import { type CubeLabels, type Dir, ViewCube, viewDirection } from "./viewcube.ts";
 
@@ -387,6 +388,8 @@ export class Viewer {
   readonly viewCube: ViewCube;
   /** The section cut. */
   readonly section: Section;
+  /** Measuring between two points. */
+  readonly measure: Measure;
   /** Resolves when the renderer is ready (and its backend known). */
   readonly ready: Promise<void>;
   private elements = new Map<number, Element>();
@@ -509,6 +512,12 @@ export class Viewer {
       },
       bounds: () => this.bounds,
     });
+    this.measure = new Measure({
+      host,
+      camera: this.camera,
+      parts: (id) => this.triangles(id),
+      planes: () => this.section.planes,
+    });
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(30, 60, 40);
@@ -538,6 +547,7 @@ export class Viewer {
         this.renderer.render(this.scene, this.camera);
         this.viewCube.orient(this.camera.quaternion);
         this.section.place();
+        this.measure.place();
         this.onRender?.();
         if (this.unreleased.size || this.unreleasedTiles.size) this.release();
       }
@@ -607,6 +617,12 @@ export class Viewer {
         setTimeout(() => this.lost(next, String(e)), wait);
       },
     );
+  }
+
+  /** Models came or went: `gone` tells the elements no longer there. */
+  private geometryChanged(gone?: (id: number) => boolean): void {
+    this.section.reset();
+    this.measure.reset(gone);
   }
 
   /** Asks for a frame. */
@@ -700,7 +716,7 @@ export class Viewer {
       }
       if (run.length) this.addChunk(slot, alpha, run);
     }
-    this.section.reset();
+    this.geometryChanged();
     this.changed();
   }
 
@@ -846,7 +862,7 @@ export class Viewer {
     for (const g of touched) this.writeGroup(g);
     if (touched.size) this.viewCube.el.hidden = false;
     if (hiddenNow) this.onVisibility();
-    this.section.reset();
+    this.geometryChanged();
     this.changed();
   }
 
@@ -932,7 +948,7 @@ export class Viewer {
     this.viewCube.el.hidden = false;
     this.drawTile(tile);
     if (hiddenNow) this.onVisibility();
-    this.section.reset();
+    this.geometryChanged();
     this.changed();
   }
 
@@ -1384,7 +1400,7 @@ export class Viewer {
     }
     if (!this.chunks.length && !this.groups.size && !this.tiles.length) this.base = null;
     this.onVisibility();
-    this.section.reset();
+    this.geometryChanged(inSlot);
     this.changed();
   }
 
@@ -1409,6 +1425,7 @@ export class Viewer {
     this.host.removeEventListener("wheel", this.onWheel, { capture: true });
     this.viewCube.dispose();
     this.section.dispose();
+    this.measure.dispose();
     this.controls.dispose();
     void this.clear();
     for (const m of this.materials.values()) m.dispose();
@@ -1986,6 +2003,26 @@ export class Viewer {
   /** Cuts away what is above a height, in metres from IFC's zero. */
   cutAbove(height: number): void {
     this.section.cutAbove(height - (this.base?.[1] ?? 0));
+  }
+
+  /** An element's triangles; those in geometry tiles are read again. */
+  private async triangles(id: number): Promise<CutMesh[]> {
+    const e = this.elements.get(id);
+    const out: CutMesh[] = [];
+    for (const { chunk: c, i0, in: n } of e?.parts ?? [])
+      out.push({ pos: c.pos, stride: 3, ind: c.ind, i0, in: n, matrix: null });
+    for (const { template: t, matrix } of e?.placed ?? [])
+      out.push({ pos: t.pos, stride: 3, ind: t.ind, i0: 0, in: t.ind.length, matrix });
+    for (const t of new Set(e?.tiles.map((r) => r.tile))) {
+      const { groups, parts, scale: s } = decodeTile(await t.source.load(t.index));
+      const { x, y, z } = t.meshes[0].position;
+      const matrix = [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, x, y, z, 1];
+      parts.forEach((p, k) => {
+        const g = groups[p.group];
+        if (t.ids[k] === id) out.push({ pos: g.positions, stride: 4, ind: g.indices, i0: p.i0, in: p.in, matrix });
+      });
+    }
+    return out;
   }
 
   /** The models as the cut surfaces need them: solid, opaque elements. */

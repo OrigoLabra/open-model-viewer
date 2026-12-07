@@ -44,6 +44,8 @@
     "storeysHint": "Show one storey or several",
     "section": "Section",
     "sectionHint": "Cut the model open",
+    "measure": "Measure",
+    "measureHint": "The distance between two points",
     "noModel": "Open a model first",
     "noStoreys": "The model has no storeys"
   },
@@ -142,6 +144,14 @@
     "remove": "Remove",
     "removeAll": "Remove all",
     "done": "Done: keeps the cut (Esc)"
+  },
+  "measure": {
+    "first": "Click the first point",
+    "second": "Click the second point",
+    "horizontal": "horizontal {{value}}",
+    "vertical": "vertical {{value}}",
+    "remove": "Remove",
+    "done": "Done (Esc)"
   },
   "inspector": {
     "title": "Properties",

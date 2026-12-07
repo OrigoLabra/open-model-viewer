@@ -713,7 +713,7 @@ for (const lang of ["en", "fi"] as const) {
       expect(box?.x).toBe(0);
       expect(box?.width).toBeLessThanOrEqual(48);
       expect(await bar.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(
-        ["structure", "visibility", "storeys", "section"].map((id) => s(lang, `tools.${id}`)),
+        ["structure", "visibility", "storeys", "section", "measure"].map((id) => s(lang, `tools.${id}`)),
       );
     };
     await fixed();
@@ -1355,6 +1355,76 @@ test("the section: cut at a storey, two planes, remove all, and show all removes
   await expect(page.getByTestId("section-bar")).toHaveCount(0);
   await expect(page.getByTestId("tool-section")).toBeDisabled();
 });
+
+for (const backend of ["default", "webgl"] as const) {
+  test(`measuring: two corners clicked tell the distance, and the tool leaves nothing behind (${backend})`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openSample(page, "en", backend === "webgl" ? "?webgl" : "");
+    const at = await focusWall(page);
+    await page.getByTestId("viewcube").locator('[data-face="front"] [data-kind="face"]').click();
+    await expect.poll(() => faceOn(page, "front")).toBe(true);
+    await settled(page);
+    await page.getByTestId("tool-measure").click();
+    const text = page.getByTestId("measure-text");
+    const preview = page.getByTestId("measure-preview");
+    const points = page.getByTestId("measure-point").filter({ visible: true });
+    await expect(text).toHaveText(s("en", "measure.first"));
+    // the middle of the wall: its surface
+    await page.mouse.move(at.x, at.y);
+    await expect(preview).toHaveAttribute("data-on", "face");
+    /** The last spot on the wall from the middle on, going this way. */
+    const last = async (dx: number, dy: number) => {
+      let n = 0;
+      for (;;) {
+        await page.mouse.move(at.x + dx * (n + 5), at.y + dy * (n + 5));
+        await page.waitForTimeout(60);
+        if (!(await preview.isVisible())) return n - 2;
+        n += 5;
+      }
+    };
+    const [left, right, up] = [await last(-1, 0), await last(1, 0), await last(0, -1)];
+    const [l, r] = [at.x - left, at.x + right];
+    // Wall 1 is 5 m long and 3 m high
+    const down = up + (3 / 5) * (left + right) - 2 * up - 8;
+    await page.mouse.move(l, at.y - up);
+    await expect(preview).toHaveAttribute("data-on", "corner");
+    await page.mouse.click(l, at.y - up);
+    await expect(text).toHaveText(s("en", "measure.second"));
+    await expect(points).toHaveCount(1);
+    await page.mouse.move(r, at.y + down);
+    await expect(preview).toHaveAttribute("data-on", "corner");
+    await page.mouse.click(r, at.y + down);
+    await expect(points).toHaveCount(2);
+    await expect(text).toHaveText("5.831\u00a0mhorizontal 5.000\u00a0m · vertical 3.000\u00a0m");
+    // the line goes from the one to the other
+    const line = await page.locator(".measure-overlay path").boundingBox();
+    expect(Math.abs((line?.width ?? 0) - (r - l))).toBeLessThan(20);
+    // a click measures: it does not select
+    await expect(page.getByTestId("sel-badge")).toHaveCount(0);
+    // the third click begins anew
+    await page.mouse.click(l, at.y - up);
+    await expect(points).toHaveCount(1);
+    await page.mouse.click(r, at.y - up);
+    await expect(text).toContainText("5.000\u00a0m");
+    await page.getByTestId("measure-remove").click();
+    await expect(points).toHaveCount(0);
+    await expect(text).toHaveText(s("en", "measure.first"));
+    // the other tool takes over; Esc leaves
+    await page.mouse.click(l, at.y - up);
+    await page.getByTestId("tool-section").click();
+    await expect(page.getByTestId("measure-bar")).toHaveCount(0);
+    await expect(points).toHaveCount(0);
+    await page.getByTestId("tool-measure").click();
+    await expect(page.getByTestId("section-bar")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("measure-bar")).toHaveCount(0);
+    await expectPicksWall(page, at);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("selects an element by clicking it in 3D", async ({ page }) => {
   await openSample(page);
