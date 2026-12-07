@@ -787,6 +787,52 @@ button.twisty:hover {
   min-height: 0;
   padding-bottom: 12px;
 }
+/* one element: the search in the panel's head, then the views */
+.side-right .insp-search {
+  gap: 4px;
+  padding: 0 38px 0 8px;
+  border-bottom: 0;
+}
+.insp-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.insp-search input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.insp-views {
+  flex: none;
+  padding: 0 8px 7px;
+  border-bottom: 1px solid var(--line);
+}
+.insp-views .segmented {
+  display: flex;
+}
+.insp-views .segmented button {
+  flex: 1 1 auto;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+}
+.insp-views .segmented button + button {
+  border-left: 1px solid var(--line);
+}
+.insp-views .segmented button.dim > * {
+  opacity: 0.5;
+}
+.insp-views .segmented button.dim[aria-pressed="true"] > * {
+  opacity: 0.8;
+}
+.insp-views .segmented button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}
 .insp-head {
   display: flex;
   flex-direction: column;
@@ -844,6 +890,48 @@ button.twisty:hover {
   margin: 0;
   padding: 4px 14px 8px;
 }
+/* one element: denser, its sets open or closed */
+.inspector.one .insp-head {
+  padding: 8px 14px 7px;
+}
+.inspector.one .set > summary {
+  padding: 4px 10px;
+  gap: 6px;
+}
+.inspector.one .set > summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 3px 0 2px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.inspector.one .set[open] > summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+/* one element's properties: a value that does not fit beside its name goes whole on the line below it */
+.inspector.one .props {
+  padding: 2px 12px 4px 26px;
+}
+.inspector.one .prop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  padding: 2px 0;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.inspector.one .prop dt {
+  flex: 1 1 auto;
+  min-width: 44%;
+  max-width: 100%;
+  color: var(--muted);
+}
+.inspector.one .prop dd {
+  flex: 999 1 auto;
+}
 .prop {
   display: grid;
   grid-template-columns: minmax(90px, 44%) 1fr;
@@ -869,6 +957,9 @@ button.twisty:hover {
 }
 .val.num {
   font-variant-numeric: tabular-nums;
+}
+.val .unit {
+  margin-left: 0;
 }
 .val.off {
   color: var(--muted);

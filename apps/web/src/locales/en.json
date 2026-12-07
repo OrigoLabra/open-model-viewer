@@ -127,9 +127,31 @@
     "elementsSelected_one": "{{count, number}} element selected",
     "elementsSelected_other": "{{count, number}} elements selected",
     "byClass": "By class",
-    "basics": "Basics",
-    "noSets": "No property or quantity sets.",
     "ofIdentical": "1 / {{count, number}} identical",
+    "id": "IFC id",
+    "model": "Model",
+    "place": {
+      "IfcSite": "Site",
+      "IfcBuilding": "Building",
+      "IfcBuildingStorey": "Storey",
+      "IfcSpace": "Space"
+    },
+    "group": {
+      "what": "Basics",
+      "where": "Location",
+      "belongs": "Belongs to"
+    },
+    "view": {
+      "info": "Info",
+      "quantities": "Quantities",
+      "properties": "Properties"
+    },
+    "search": "Search",
+    "noHits": "Nothing found for “{{text}}”.",
+    "noQuantities": "This element has no quantities.",
+    "noProperties": "This element has no property sets.",
+    "openAll": "Open all",
+    "closeAll": "Close all",
     "kind": {
       "qto": "quantities",
       "type": "type",

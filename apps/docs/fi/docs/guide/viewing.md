@@ -54,6 +54,30 @@ Ominaisuuspaneeli näyttää osan
 attribuutit, tyypin, materiaalin, luokituksen, järjestelmät, ominaisuusjoukot ja määrät. Luvut näytetään
 SI-yksiköissä (m, m², m³, kg …), kun malli [kertoo niiden yksikön](./data-correctness.md#miten-luvut-lasketaan).
 
+### Osan tiedot näkymittäin
+
+Kun valittuna on yksi osa, paneeli näyttää sen tiedot kolmessa näkymässä:
+
+- **Tiedot**: mikä osa on (nimi, luokka, tyyppi, GlobalId ja muut attribuutit), missä se on (mallitiedosto, tontti,
+  rakennus, kerros, tila) ja mihin se kuuluu (materiaali, luokitus, järjestelmä). Se, mitä mallissa ei kerrota, jää pois.
+- **Määrät**: osan määräjoukot.
+- **Ominaisuudet**: osan ominaisuusjoukot.
+
+Osan tyypin, järjestelmän ja ylemmän ryhmän joukoissa on merkintä, kenen ne ovat; isäntien joukot ovat osan omien
+alla. Näkymä säilyy, kun valitset toisen osan. Näkymä, johon osalla ei ole mitään, on himmeä.
+
+**Etsi** hakee kaikista näkymistä yhtä aikaa, myös isäntien joukoista, ja näyttää joukot ja ominaisuudet, joiden nimessä
+tai arvossa on kirjoittamasi teksti. Arvoja etsitään sellaisina kuin ne näkyvät (`0,24`, englanniksi `0.24`). Teksti
+säilyy, kun valitset toisen osan; Esc tai näkymän valinta tyhjentää sen.
+
+Klikkaa joukon nimeä avataksesi tai sulkeaksesi sen. Se pysyy niin myös seuraavassa osassa, jolla on samanniminen joukko.
+Haun vieressä oleva painike sulkee tai avaa näkymän kaikki joukot, myös myöhemmin valittavien osien: sulje
+**Ominaisuudet**-näkymässä kaikki ja avaa vain tarvitsemasi joukot.
+
+Näkymä sekä avatut ja suljetut joukot muistetaan laitteellasi.
+
+Kopioi arvo tai nimi valitsemalla se hiirellä ja painamalla Ctrl + C (Macissa Cmd + C).
+
 ## Rakennepuu ja näkyvyys
 
 Vasemman reunan kuvakepalkki on aina näkyvissä, ja kuvakkeiden järjestys on aina sama: **Rakenne**-paneeli (myös

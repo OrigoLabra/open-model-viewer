@@ -6,6 +6,7 @@ import { OPEN_DEFAULTS, type OpenAnswer, type OpenSettings } from "@open-model-v
 import { type Agg, type Filters, type Lang, loadAggregate, storeAggregate } from "@open-model-viewer/takeoff";
 import { CULLING_DEFAULTS, type Culling } from "@open-model-viewer/viewer";
 import { create } from "zustand";
+import type { OpenSets, View } from "./properties.ts";
 import type { Picked } from "./selection.ts";
 
 export type Theme = "light" | "dark";
@@ -78,6 +79,9 @@ interface Remembered {
   grouping: Record<string, string[]>;
   columns: Record<string, ColPrefs>;
   classesOpen: boolean;
+  /** The properties panel: its view, and the sets opened and closed. */
+  propView: View;
+  setsOpen: OpenSets;
   /** Warn before opening when the models open together would be above this many MB (settings menu). */
   noticeMB: number;
   /** Desktop: open models of `nativeMB` and more with the native engine (settings menu). */
@@ -125,6 +129,8 @@ export interface UiState extends Remembered {
   dataVersion: number;
   sort: SortState;
   toast: { text: string; n: number } | null;
+  /** The properties panel's search: kept from element to element, not on the device. */
+  propSearch: string;
   about: boolean;
   /** A file above the size limit, waiting for the user's answer. */
   tooLarge: TooLarge | null;
@@ -147,6 +153,8 @@ const DEFAULTS: Remembered = {
   grouping: { rooms: ["storey"], elements: ["cls", "type"] },
   columns: {},
   classesOpen: true,
+  propView: "info",
+  setsOpen: {},
   ...OPEN_DEFAULTS,
   culling: CULLING_DEFAULTS,
 };
@@ -212,6 +220,7 @@ export const useUi = create<UiState>((set) => ({
   dataVersion: 0,
   sort: { key: null, dir: 1 },
   toast: null,
+  propSearch: "",
   about: false,
   tooLarge: null,
   set: (p) => set(p),
