@@ -16,9 +16,6 @@ import { SectionBar } from "./SectionBar.tsx";
 const highlight3d = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--highlight-3d").trim() || "#1f6bff";
 
-/** How opaque elements of a transparency in per cent are. */
-const opacity = (transparency: number) => (100 - transparency) / 100;
-
 /** Two presses are a double click: at most this far apart in time and place. */
 const DOUBLE_MS = 500;
 const DOUBLE_PX = 6;
@@ -47,12 +44,12 @@ export function Viewport() {
       forceWebGL,
       debug: viewerDebug.current, // ?omvBench only
       culling: useUi.getState().culling,
-      seeThroughOpacity: opacity(useUi.getState().transparency),
+      seeThroughOpacity: useUi.getState().opacity / 100,
     });
     session.attach(v);
     const unsubscribe = useUi.subscribe((s, prev) => {
       if (s.culling !== prev.culling) v.setCulling(s.culling);
-      if (s.transparency !== prev.transparency) v.setSeeThroughOpacity(opacity(s.transparency));
+      if (s.opacity !== prev.opacity) v.setSeeThroughOpacity(s.opacity / 100);
     });
     // the click before, if it opened the right panel: the element under the pointer may be another now, or the panel
     const before = (e: MouseEvent) => {

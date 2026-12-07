@@ -788,7 +788,7 @@ for (const lang of ["en", "fi"] as const) {
       await expect(panel).toHaveCount(which ? 1 : 0);
       for (const icon of [structure, seeThrough])
         await expect(icon).toHaveAttribute("aria-pressed", String(icon === which));
-      await expect(page.getByRole("slider", { name: s(lang, "tools.transparency") })).toHaveCount(slider ? 1 : 0);
+      await expect(page.getByRole("slider", { name: s(lang, "tree.opacity") })).toHaveCount(slider ? 1 : 0);
     };
     await lit(structure);
     await page.keyboard.press("Enter");
@@ -947,14 +947,25 @@ for (const backend of ["default", "webgl"] as const) {
     expect((await pixelDiff(page, "normal", "faint")).off).toBeGreaterThan(0.05);
     // the slider: the view follows it, and as it was it is as it was
     await page.getByTestId("tool-transparency").click();
-    const slider = page.getByTestId("transparency");
-    await expect(slider).toHaveValue("90");
-    await slider.focus();
-    await page.keyboard.press("Home");
+    const slider = page.getByTestId("opacity");
+    await expect(slider).toHaveValue("10");
+    await slider.fill("50");
     await steadySnap(page, "less");
     expect((await pixelDiff(page, "faint", "less")).off).toBeGreaterThan(0.05);
     expect((await pixelDiff(page, "normal", "less")).off).toBeGreaterThan(0.05);
-    await slider.fill("90");
+    // at the right end they are solid: drawn as before, and the click meets them
+    await slider.focus();
+    await page.keyboard.press("End");
+    await expect(slider).toHaveValue("100");
+    await steadySnap(page, "full");
+    expect((await pixelDiff(page, "normal", "full")).off).toBeLessThan(0.002);
+    await page.mouse.click(at.x, at.y);
+    await expect(insp).toContainText(`Wall ${front}`);
+    await clearSelection(page);
+    await page.mouse.move(0, 0);
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect(slider).toHaveValue("10");
     await steadySnap(page, "same");
     expect((await pixelDiff(page, "faint", "same")).max).toBe(0);
     await page.getByTestId("tool-structure").click();
@@ -1015,17 +1026,17 @@ for (const backend of ["default", "webgl"] as const) {
 test("how see-through is remembered", async ({ page }) => {
   await openSample(page);
   await page.getByTestId("tool-transparency").click();
-  const slider = page.getByTestId("transparency");
+  const slider = page.getByTestId("opacity");
   await slider.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(slider).toHaveValue("85");
-  await expect(page.locator(".panel-slider output")).toHaveText("85%");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("15");
+  await expect(page.locator(".panel-slider output")).toHaveText("15%");
   // the app's keys work with the slider in focus
   await page.keyboard.press("[");
   await expect(slider).toHaveCount(0);
   await page.reload();
   await page.getByTestId("tool-transparency").click();
-  await expect(slider).toHaveValue("85");
+  await expect(slider).toHaveValue("15");
 });
 
 test("the tree by model: each model by its file, its classes and elements, and its eye hides it", async ({ page }) => {

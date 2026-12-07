@@ -2,7 +2,7 @@
  * distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 // The left panel: how the structure tree is grouped, a search, and the tree (virtualized: only the rows in view are in
 // the page). It is one panel for two things, so switching between them leaves the tree as it is: a row's button shows and
-// hides it (structure), or makes it see-through and solid (transparency, with the slider of how see-through).
+// hides it (structure), or makes it see-through and solid (transparency, with the slider of how opaque).
 import type { ModelIndex } from "@open-model-viewer/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -27,7 +27,7 @@ import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } fr
 import { formatNumber, useT } from "../i18n/index.ts";
 import { marker } from "../selection.ts";
 import { session } from "../session.ts";
-import { setUi, TRANSPARENCY, type TreeMode, useUi } from "../store.ts";
+import { OPACITY, setUi, type TreeMode, useUi } from "../store.ts";
 import { buildTree, flatten, type NoMode, noMode, type TNode, type TRow, treePick } from "../tree.ts";
 import { noTextRange } from "./drag.ts";
 import { PanelSearch, PanelSwitch } from "./PanelTop.tsx";
@@ -83,28 +83,28 @@ export function StructurePanel() {
         off={!open}
         testid="tree-search"
       />
-      {transparency && <Transparency off={!open} />}
+      {transparency && <Opacity off={!open} />}
       {open ? <Tree mode={mode} text={text} transparency={transparency} /> : <p className="hint">{t("tree.empty")}</p>}
     </div>
   );
 }
 
-/** How see-through the see-through elements are. */
-function Transparency({ off }: { off: boolean }) {
+/** How opaque the see-through elements are. */
+function Opacity({ off }: { off: boolean }) {
   const { t } = useT();
-  const value = useUi((s) => s.transparency);
+  const value = useUi((s) => s.opacity);
   const text = formatNumber(value / 100, { style: "percent" });
   return (
     <label className="panel-slider">
-      {t("tools.transparency")}
+      {t("tree.opacity")}
       <input
         type="range"
-        {...TRANSPARENCY}
+        {...OPACITY}
         value={value}
         disabled={off}
         aria-valuetext={text}
-        onChange={(e) => setUi({ transparency: e.target.valueAsNumber })}
-        data-testid="transparency"
+        onChange={(e) => setUi({ opacity: e.target.valueAsNumber })}
+        data-testid="opacity"
       />
       <output>{text}</output>
     </label>
