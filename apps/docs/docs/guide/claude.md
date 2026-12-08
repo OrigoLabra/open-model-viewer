@@ -5,7 +5,8 @@ square metres by type*, *export it to Excel*. You see everything happen in the a
 
 ## Install
 
-**[Instructions and files on GitHub](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin)**
+**[Download the Claude extension](https://github.com/OrigoLabra/open-model-viewer/releases/latest/download/open-model-viewer.mcpb)**, double-click it and choose **Install**.
+[Instructions, the plugin zip and other ways on GitHub](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin)
 
 ![Install the desktop app, double-click the Claude extension, choose Install, ask Claude](../../../claude-plugin/install.svg)
 

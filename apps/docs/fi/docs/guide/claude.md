@@ -5,7 +5,8 @@ tyypeittäin*, *vie Exceliin*. Näet kaiken tapahtuvan sovelluksen ikkunassa.
 
 ## Asenna
 
-**[Ohjeet ja tiedostot GitHubissa](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin#suomeksi)**
+**[Lataa Claude-laajennus](https://github.com/OrigoLabra/open-model-viewer/releases/latest/download/open-model-viewer.mcpb)**, kaksoisnapsauta sitä ja valitse **Install**.
+[Ohjeet, plugin-zip ja muut tavat GitHubissa](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin#suomeksi)
 
 ![Asenna työpöytäsovellus, kaksoisnapsauta Claude-laajennusta, valitse Install, kysy Claudelta](../../../../claude-plugin/install-fi.svg)
 

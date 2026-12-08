@@ -36,7 +36,7 @@ The app and its documentation are available in English and Finnish.
 - **Desktop app** for macOS, Windows and Linux, for models of 1 GB and more:
   [GitHub Releases](https://github.com/OrigoLabra/open-model-viewer/releases/latest). The installers are not signed
   yet; the [install guide](apps/docs/docs/guide/desktop.md) shows how to open them.
-- **With Claude** – the desktop app and a small extension: [how to install](apps/claude-plugin).
+- **With Claude** – the desktop app and a small extension (MCP): [how to install](apps/claude-plugin).
 - **Documentation** – [viewer.origolabra.com/docs/](https://viewer.origolabra.com/docs/getting-started) *(source in [`apps/docs`](apps/docs))*
 
 ### Desktop downloads

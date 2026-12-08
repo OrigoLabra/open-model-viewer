@@ -1,4 +1,4 @@
-# Open Model Viewer for Claude
+# Open Model Viewer for Claude (MCP)
 
 Use the desktop app by talking to Claude: open a model, show parts of it, ask for quantities, export to Excel.
 ([Suomeksi](#suomeksi))
@@ -13,6 +13,14 @@ Use the desktop app by talking to Claude: open a model, show parts of it, ask fo
 3. **Choose Install** in Claude Desktop.
 
 Then ask: *Open a model in Open Model Viewer.*
+
+**Or as a plugin** (Cowork and Claude Code; needs [Node.js](https://nodejs.org)). On Claude's
+[Plugins page](https://claude.ai/customize/plugins), either
+
+- **Add → Upload plugin**: [open-model-viewer-plugin.zip](https://github.com/OrigoLabra/open-model-viewer/releases/latest/download/open-model-viewer-plugin.zip), or
+- **Add → Add marketplace**: `OrigoLabra/open-model-viewer`, then install Open Model Viewer from it.
+
+Take one way only: the extension or the plugin.
 
 [What you can ask, and what Claude gets](https://viewer.origolabra.com/docs/guide/claude)
 
@@ -31,7 +39,26 @@ Käytä työpöytäsovellusta puhumalla Claudelle: avaa malli, näytä sen osia,
 
 Pyydä sitten: *Avaa malli Open Model Viewerissä.*
 
+**Tai pluginina** (Cowork ja Claude Code; vaatii [Node.js](https://nodejs.org):n). Clauden
+[Plugins-sivulla](https://claude.ai/customize/plugins) jompikumpi:
+
+- **Add → Upload plugin**: [open-model-viewer-plugin.zip](https://github.com/OrigoLabra/open-model-viewer/releases/latest/download/open-model-viewer-plugin.zip), tai
+- **Add → Add marketplace**: `OrigoLabra/open-model-viewer`, ja asenna siitä Open Model Viewer.
+
+Valitse vain yksi tapa: laajennus tai plugin.
+
 [Mitä voit pyytää ja mitä Claude saa](https://viewer.origolabra.com/fi/docs/guide/claude)
+
+## MCP tools
+
+| Tool | What it does |
+|---|---|
+| `open_model` | Opens an IFC model in the app |
+| `model_overview` | Storeys, kinds of element and their counts, what is selected |
+| `show` | Changes the 3D view: show only, hide, select, fade the rest, cut open a storey |
+| `quantities` | Counts, lengths, areas and volumes, also in the app's table |
+| `properties` | The properties of elements, such as fire rating or material |
+| `export_table` | Saves the table to the Downloads folder, never over a file |
 
 ## Other programs
 
