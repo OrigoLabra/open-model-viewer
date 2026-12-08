@@ -25,7 +25,7 @@ The app and its documentation are available in English and Finnish.
 - Desktop app for large models (1 GB and more): the file is read from disk, not loaded into memory. No size limits
   anywhere – above a size you can change in the settings, the app warns and you decide.
 - The desktop app can be used by talking to Claude or another AI assistant (MCP), if you connect one:
-  [how](apps/docs/docs/guide/claude.md).
+  [install](apps/claude-plugin).
 - English and Finnish (FI | EN in the top bar), light and dark theme.
 
 <!-- Screenshot: docs/DOKUMENTAATIO.md, section 9 -->
@@ -36,6 +36,7 @@ The app and its documentation are available in English and Finnish.
 - **Desktop app** for macOS, Windows and Linux, for models of 1 GB and more:
   [GitHub Releases](https://github.com/OrigoLabra/open-model-viewer/releases/latest). The installers are not signed
   yet; the [install guide](apps/docs/docs/guide/desktop.md) shows how to open them.
+- **With Claude** – the desktop app and a small extension: [how to install](apps/claude-plugin).
 - **Documentation** – [viewer.origolabra.com/docs/](https://viewer.origolabra.com/docs/getting-started) *(source in [`apps/docs`](apps/docs))*
 
 ### Desktop downloads

@@ -11,7 +11,7 @@ hiottavaa: tarkista luvut mallista ennen kuin luotat niihin.
 |---|---|---|
 | Katsoa mallia ja tehdä taulukon ilman asennusta | **Web-sovellus** | [Avaa selaimessa](/app/){target="_self"} |
 | Avata isoja malleja (1 Gt +) tai työskennellä ilman verkkoa | **Työpöytäsovellus** (macOS, Windows, Linux) | [Lataa](https://github.com/OrigoLabra/open-model-viewer/releases/latest) · [Asennusohje](./guide/desktop) |
-| Käyttää sitä puhumalla Claudelle | **Työpöytäsovellus** ja Claude | [Ohje](./guide/claude) |
+| Käyttää sitä puhumalla Claudelle | **Työpöytäsovellus** ja Claude | [Asenna](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin#suomeksi) · [Ohje](./guide/claude) |
 | Lukea IFC-tietoja tai näyttää mallin omassa sovelluksessasi | **Kirjastot** | [Kirjastot (en)](/docs/libraries/) |
 
 ## Web-sovellus minuutissa

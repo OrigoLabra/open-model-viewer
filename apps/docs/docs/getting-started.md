@@ -11,7 +11,7 @@ refined: check the figures against the model before you rely on them.
 |---|---|---|
 | Look at a model and make a table, nothing to install | **Web app** | [Open in browser](/app/){target="_self"} |
 | Open large models (1 GB +), work offline | **Desktop app** (macOS, Windows, Linux) | [Download](https://github.com/OrigoLabra/open-model-viewer/releases/latest) · [Install guide](./guide/desktop) |
-| Use it by talking to Claude | **Desktop app** and Claude | [How](./guide/claude) |
+| Use it by talking to Claude | **Desktop app** and Claude | [Install](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin) · [Guide](./guide/claude) |
 | Read IFC data or show a model in your own app | **Libraries** | [Libraries](./libraries/) |
 
 ## Web app in one minute

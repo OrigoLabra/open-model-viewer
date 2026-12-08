@@ -24,7 +24,8 @@ features:
     link: /fi/docs/guide/takeoff
   - title: Kysy Claudelta
     details: Käytä työpöytäsovellusta puhumalla. Näytä 2. kerroksen seinät, kysy paljonko neliöitä, vie Exceliin.
-    link: /fi/docs/guide/claude
+    link: https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin#suomeksi
+    linkText: Asenna GitHubista
   - title: Yksityinen
     details: Ei palvelinta, ei käyttäjätilejä, ei analytiikkaa. Staattinen sivu, joka ottaa yhteyttä vain itseensä. Avoin lähdekoodi, MPL-2.0.
     link: /fi/docs/guide/privacy
