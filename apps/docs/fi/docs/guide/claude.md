@@ -3,61 +3,15 @@
 Työpöytäsovellusta voi käyttää puhumalla Claudelle: *avaa malli*, *näytä vain 2. kerroksen seinät*, *paljonko neliöitä
 tyypeittäin*, *vie Exceliin*. Näet kaiken tapahtuvan sovelluksen ikkunassa.
 
-Tarvitset **[työpöytäsovelluksen](./desktop) version 0.2 tai uudemman** ja Clauden samalle koneelle. Avaa sovellus kerran
-itse ennen yhdistämistä: järjestelmä kysyy uudesta sovelluksesta ensimmäisellä kerralla. Web-sovelluksessa tätä ei ole.
+## Asenna
 
-## Yhdistä
+**[Lataa Claude-laajennus](https://github.com/OrigoLabra/open-model-viewer/releases/latest/download/open-model-viewer.mcpb)**, kaksoisnapsauta sitä ja valitse **Install**.
+[Ohjeet, plugin-zip ja muut tavat GitHubissa](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin#suomeksi)
 
-### Claude Desktop
+![Asenna työpöytäsovellus, kaksoisnapsauta Claude-laajennusta, valitse Install, kysy Claudelta](../../../../claude-plugin/install-fi.svg)
 
-1. Lataa `open-model-viewer.mcpb` [uusimmasta julkaisusta](https://github.com/OrigoLabra/open-model-viewer/releases/latest).
-2. Kaksoisnapsauta sitä tai raahaa se Clauden kohtaan **Settings → Extensions**.
-3. Valitse **Install**.
-
-Pyydä sitten vaikka: *Avaa malli Open Model Viewerissä.*
-
-### Cowork
-
-Cowork käyttää samaa laajennusta: asenna se kuten yllä. Uudet Cowork-tehtävät ajetaan pilvessä, ja ne pääsevät koneellesi
-Claude Desktopin kautta, joten pidä se auki. Jos Cowork ei löydä Open Model Vieweriä, lisää se pluginina: **Plugins →
-Add → Add marketplace**, kirjoita `OrigoLabra/open-model-viewer` (vaatii [Node.js](https://nodejs.org):n). Tai kysy
-tavallisessa keskustelussa.
-
-Mallin kansiota ei tarvitse yhdistää Coworkiin: sovellus avaa mallin itse. Yhdistetyn kansion tiedostoja Claude voi
-kopioida pilveen.
-
-### Muut tekoälyohjelmat
-
-Mikä tahansa [MCP](https://modelcontextprotocol.io):tä tukeva ohjelma voi käynnistää sovelluksen itse valitsimella
-`--mcp`:
-
-```json
-{
-  "mcpServers": {
-    "open-model-viewer": {
-      "command": "/Applications/Open Model Viewer.app/Contents/MacOS/open-model-viewer",
-      "args": ["--mcp"]
-    }
-  }
-}
-```
-
-| Järjestelmä | `command` |
-|---|---|
-| macOS | `/Applications/Open Model Viewer.app/Contents/MacOS/open-model-viewer` |
-| Windows, `.msi` | `C:\\Program Files\\Open Model Viewer\\open-model-viewer.exe` |
-| Windows, `-setup.exe` | `C:\\Users\\NIMI\\AppData\\Local\\Open Model Viewer\\open-model-viewer.exe` |
-| Linux, `.deb` | `/usr/bin/open-model-viewer` |
-
-### Claude Code
-
-```bash
-claude plugin marketplace add OrigoLabra/open-model-viewer
-```
-
-```bash
-claude plugin install open-model-viewer@open-model-viewer
-```
+Tarvitset työpöytäsovelluksen version 0.2 tai uudemman ja Claude Desktopin samalle koneelle. Web-sovelluksessa tätä ei
+ole.
 
 ## Mitä voit pyytää
 
@@ -84,7 +38,8 @@ Yhdistäminen on oma valintasi, samoin jokainen kysymys.
 
 - **Malli pysyy koneellasi.** Claude saa vastauksen siihen, mitä kysyttiin: nimiä, lukumääriä, määriä ja
   ominaisuuksia. Ne menevät Anthropicille, kuten kaikki muukin, mitä Claudelle kirjoitat. Jos mallista ei saa puhua
-  Claudelle, älä kysy siitä.
+  Claudelle, älä kysy siitä. Mallin kansiota ei tarvitse yhdistää Claudeen: sovellus avaa mallin itse, ja yhdistetyn
+  kansion tiedostoja Claude voi kopioida pilveen.
 - **Sovellus ei avaa verkkoporttia** eikä ota yhteyksiä. Claude puhuu sille koneesi sisällä putken kautta, jota vain
   oma käyttäjätilisi voi käyttää.
 - **Jos sovellus on kiinni**, se käynnistyy ilman ikkunaa, kun kysymys sitä vaatii, ja sulkeutuu pian Clauden jälkeen.

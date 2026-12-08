@@ -123,7 +123,7 @@ jobs:
           args: ${{ matrix.args }} --config ${{ steps.signing.outputs.config }}${{ inputs.prerelease && runner.os == 'Windows' && ' --bundles nsis' || '' }}
 
   claude:
-    name: Claude Desktop extension
+    name: Claude extension and plugin
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -134,12 +134,15 @@ jobs:
         run: |
           cp apps/desktop/src-tauri/icons/128x128@2x.png icon.png
           zip -j open-model-viewer.mcpb apps/claude-plugin/manifest.json apps/claude-plugin/start.mjs icon.png
-          # run again: the old one first, two files cannot have the same name
-          old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[] | select(.name == "open-model-viewer.mcpb") | .id')
-          [ -z "$old" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+          (cd apps/claude-plugin && zip "$GITHUB_WORKSPACE/open-model-viewer-plugin.zip" .claude-plugin/plugin.json .mcp.json start.mjs)
           upload=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .upload_url | sed 's/{.*}//')
-          curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
-            --data-binary @open-model-viewer.mcpb "$upload?name=open-model-viewer.mcpb"
+          for f in open-model-viewer.mcpb open-model-viewer-plugin.zip; do
+            # run again: the old one first, two files cannot have the same name
+            old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq ".[] | select(.name == \"$f\") | .id")
+            [ -z "$old" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+            curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+              --data-binary "@$f" "$upload?name=$f"
+          done
 
   checksums:
     name: SHA-256 checksums

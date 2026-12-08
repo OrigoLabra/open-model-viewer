@@ -10,6 +10,9 @@
 #   web      docs site + web app from the same tag to Cloudflare Pages (betas to the "beta" preview branch)
 #   npm      library packages to npm; OFF until the repository variable NPM_PUBLISH is "true"
 #
+# Run by hand on main (Actions → release → Run workflow): web only, to publish the docs without a release. Refused when
+# the app has changed since the latest release: the web and desktop apps stay in step.
+#
 # Settings used (none needed for a desktop-only release):
 #   vars.WEB_URL                                  site address for the release notes (lines dropped when unset)
 #   vars.CLOUDFLARE_PAGES_PROJECT, secrets.CLOUDFLARE_API_TOKEN, secrets.CLOUDFLARE_ACCOUNT_ID   web deploy
@@ -21,6 +24,7 @@ on:
     tags: ["v*"]
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -114,19 +118,31 @@ jobs:
 
   web:
     name: Web + docs to Cloudflare Pages
-    if: github.event_name == 'release' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    if: >-
+      vars.CLOUDFLARE_PAGES_PROJECT != '' &&
+      (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || github.sha }}
+          fetch-depth: 0
+      - name: Without a release only the docs may have changed
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          git diff --exit-code --stat "$tag" -- apps/web packages pnpm-lock.yaml ||
+            { echo "::error::The app has changed since $tag: make a release"; exit 1; }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/app-version.mjs check --tag "${{ github.event.release.tag_name }}"
+      - if: github.event_name == 'release'
+        run: node scripts/app-version.mjs check --tag "${{ github.event.release.tag_name }}"
       # One origin (docs/DOKUMENTAATIO.md §8): docs site at /, the app at /app/. The app's _headers (COOP/COEP for
       # multithreaded WASM) are re-rooted under /app/ and appended to the docs site's own rules.
       - name: Build and assemble the site

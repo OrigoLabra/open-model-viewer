@@ -46,7 +46,7 @@
 | **Mac** | `….dmg` | Avaa ja vedä sovellus Ohjelmat-kansioon. `…_aarch64.dmg` toimii vain Apple-sirulla (M1 ja uudemmat). |
 | **Linux** (Ubuntu, Debian) | `….deb` | Muut Linuxit: `….AppImage`, ei asennusta. |
 
-- **Claude:** asenna ensin työpöytäsovellus, sitten `open-model-viewer.mcpb` Claude Desktopiin. [Ohje]({{WEB_URL}}/fi/docs/guide/claude).
+- **Claude:** asenna ensin työpöytäsovellus, sitten Claude-laajennus `open-model-viewer.mcpb`. [Näin asennat](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin#suomeksi).
 - **Ensimmäinen avaus:** paketteja ei ole vielä allekirjoitettu, joten Windows tai macOS varoittaa. [Näin avaat sovelluksen silti]({{WEB_URL}}/fi/docs/guide/desktop).
 - **Päivitys:** lataa uusi versio täältä ja asenna se vanhan päälle.
 - `SHA256SUMS.txt` on latauksen tarkistamiseen, sitä ei tarvitse ladata.
@@ -64,7 +64,7 @@ Ilmainen ja sellaisenaan, ilman takuuta: tarkista luvut mallista ennen kuin luot
 | **Mac** | `….dmg` | Open it and drag the app to Applications. `…_aarch64.dmg` is for Apple silicon (M1 and later) only. |
 | **Linux** (Ubuntu, Debian) | `….deb` | Other distributions: `….AppImage`, nothing to install. |
 
-- **Claude:** install the desktop app first, then `open-model-viewer.mcpb` in Claude Desktop. [How]({{WEB_URL}}/docs/guide/claude).
+- **Claude:** install the desktop app first, then the Claude extension `open-model-viewer.mcpb`. [How to install](https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin).
 - **The first launch:** the installers are not signed yet, so Windows or macOS warns. [How to open the app anyway]({{WEB_URL}}/docs/guide/desktop).
 - **Updating:** download the new version here and install it over the old one.
 - `SHA256SUMS.txt` is for verifying downloads; you don't need it.

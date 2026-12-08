@@ -24,7 +24,8 @@ features:
     link: /docs/guide/takeoff
   - title: Ask Claude
     details: Use the desktop app by talking. Show the walls of the 2nd floor, ask how many square metres, export to Excel.
-    link: /docs/guide/claude
+    link: https://github.com/OrigoLabra/open-model-viewer/tree/main/apps/claude-plugin
+    linkText: Install from GitHub
   - title: Private
     details: No server, no accounts, no analytics. A static page that only connects to itself. Open source under MPL-2.0.
     link: /docs/guide/privacy
