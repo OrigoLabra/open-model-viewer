@@ -3,6 +3,17 @@
 Changes to the Open Model Viewer app. Web and desktop are one product and share the version
 ([docs/JULKAISUT.md](docs/JULKAISUT.md)). The library packages keep their own changelogs in `packages/*/CHANGELOG.md`.
 
+## 0.3.0 (2026-12-10)
+
+### Use it from the command line (desktop app)
+
+- For AI agents such as Claude Code, scripts and CI: `open-model-viewer overview|quantities|properties|export model.ifc`, as text or `--json`, the table also as `--format csv` or a file of its own with `--out`, and exit codes that tell what went wrong. The figures are the app's own table's, as through Claude, and nothing goes to the network.
+
+### Fixes
+
+- The transparency slider also fades what is behind a see-through part, not only the background.
+- The camera stays put when a structure tree row's eye or arrow, or a table group's arrow, is clicked twice quickly. A double click of the name still brings the camera to it.
+
 ## 0.2.0 (2026-12-07)
 
 ### Use it by talking to Claude (desktop app)

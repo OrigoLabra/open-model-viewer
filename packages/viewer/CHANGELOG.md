@@ -1,5 +1,11 @@
 # @open-model-viewer/viewer
 
+## 0.2.1
+
+### Patch Changes
+
+- ce4ba5e: Two quick clicks of a tree row's eye or arrow, or a table group's arrow, no longer move the camera (a double click of the name still does). The transparency slider now also fades what is behind a see-through element, not only the background.
+
 ## 0.2.0
 
 ### Minor Changes

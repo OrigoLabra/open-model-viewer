@@ -11,29 +11,15 @@
 {{/PRERELEASE}}
 ## Suomeksi
 
-- Käytä ohjelmaa puhumalla Claudelle: avaa malli, kysy määriä, vie Exceliin (työpöytäsovellus).
-- Määrät on tarkistettu toisella ohjelmalla ja virheet korjattu. Luvut voivat poiketa versiosta 0.1.
-- Jokainen rakennusosa on taulukossa, ja useassa mallissa oleva sama osa lasketaan vain kerran.
-- Taulukon voi tehdä kaikista, näkyvistä tai valituista osista.
-- Leikkaa malli auki pinnan tai kerroksen kohdalta.
-- Mittaa kahden pisteen etäisyys.
-- Tee osia läpinäkyviksi ja katso niiden taakse.
-- Hae osia rakennepuusta ja ryhmittele ne myös materiaalin, tason tai mallin mukaan.
-- Hae osan ominaisuuksista: tiedot ovat kolmessa lyhyessä näkymässä.
-- Valitse monta riviä Ctrl- ja Shift-näppäimillä, ja siirrä näkymää hiiren rulla pohjassa.
+- Käytä työpöytäsovellusta komentoriviltä, esimerkiksi tekoälyagentin tai skriptin kanssa: mallin yleiskuva, määrät, ominaisuudet ja vienti Exceliin tai CSV:ksi. [Ohje]({{WEB_URL}}/fi/docs/guide/cli)
+- Läpinäkyvyyden liukusäädin himmentää nyt myös läpinäkyvän osan takana olevat osat, ei vain taustaa.
+- Kamera pysyy paikallaan, kun rakennepuun silmää tai nuolta klikkaa nopeasti kahdesti.
 
 ## In English
 
-- Use the app by talking to Claude: open a model, ask for quantities, export to Excel (desktop app).
-- The quantities are checked with another program and the errors fixed. Figures may differ from 0.1.
-- Every building element is in the table, and the same part in several models is counted only once.
-- Make the table of all elements, the visible ones or the selected ones.
-- Cut the model open at a surface or a storey.
-- Measure the distance between two points.
-- Make parts see-through and look behind them.
-- Search the structure tree, and group it also by material, layer or model.
-- Search an element's properties: they are in three short views.
-- Select many rows with Ctrl and Shift, and pan with the mouse wheel pressed.
+- Use the desktop app from the command line, for example with an AI agent or a script: a model's overview, quantities, properties and export to Excel or CSV. [Guide]({{WEB_URL}}/docs/guide/cli)
+- The transparency slider now also fades what is behind a see-through part, not only the background.
+- The camera stays put when a structure tree row's eye or arrow is clicked twice quickly.
 
 ## Lataa
 

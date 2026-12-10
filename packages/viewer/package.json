@@ -1,6 +1,6 @@
 {
   "name": "@open-model-viewer/viewer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "3D view of IFC models on three.js (WebGPU, WebGL 2 fallback): streamed batches merged into meshes, several models at once, picking, highlight, visibility, drawn on demand.",
   "license": "MPL-2.0",
   "type": "module",

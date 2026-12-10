@@ -1,6 +1,6 @@
 [package]
 name = "open-model-viewer-desktop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Open Model Viewer desktop shell (Tauri 2)"
 edition.workspace = true
 license.workspace = true
