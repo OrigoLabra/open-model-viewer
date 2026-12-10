@@ -9,8 +9,10 @@
 //! ```
 //!
 //! The assistant starts `open-model-viewer --mcp`. It tells what can be asked (tools.json) by itself, and hands each
-//! question over the pipe to the app (link.rs), which is started for the first one if it is not running.
+//! question over the pipe to the app (link.rs), which is started for the first one if it is not running. The same
+//! questions can be asked on the command line (cli.rs): `open-model-viewer quantities talo.ifc`.
 
+pub mod cli;
 pub mod link;
 pub mod pipe;
 pub mod server;

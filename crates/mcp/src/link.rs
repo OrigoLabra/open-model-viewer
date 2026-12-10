@@ -34,6 +34,9 @@ fn args(q: &Value) -> Map<String, Value> {
     q["args"].as_object().cloned().unwrap_or_default()
 }
 
+/// What [`Link::ask`] answers when the app could not be reached.
+pub const NO_ANSWER: &str = "Open Model Viewer did not answer. Ask the user to close it if it is open, and try again.";
+
 /// The assistant's end: asks the app, which `start` starts when it is not there.
 pub struct Link<F> {
     id: String,
@@ -61,7 +64,7 @@ impl<F: FnMut() -> io::Result<()>> Link<F> {
                 }
             }
         }
-        Answer::refused("Open Model Viewer did not answer. Ask the user to close it if it is open, and try again.")
+        Answer::refused(NO_ANSWER)
     }
 
     fn try_ask(&mut self, tool: &str, args: &Map<String, Value>) -> io::Result<Answer> {
