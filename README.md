@@ -26,6 +26,8 @@ The app and its documentation are available in English and Finnish.
   anywhere – above a size you can change in the settings, the app warns and you decide.
 - The desktop app can be used by talking to Claude or another AI assistant (MCP), if you connect one:
   [install](apps/claude-plugin).
+- The desktop app also works from the command line, for agents, scripts and CI: overview, quantities, properties and
+  export, with the same figures ([command line](#command-line)).
 - English and Finnish (FI | EN in the top bar), light and dark theme.
 
 <!-- Screenshot: docs/DOKUMENTAATIO.md, section 9 -->
@@ -38,6 +40,24 @@ The app and its documentation are available in English and Finnish.
   yet; the [install guide](apps/docs/docs/guide/desktop.md) shows how to open them.
 - **With Claude** – the desktop app and a small extension (MCP): [how to install](apps/claude-plugin).
 - **Documentation** – [viewer.origolabra.com/docs/](https://viewer.origolabra.com/docs/getting-started) *(source in [`apps/docs`](apps/docs))*
+
+### Command line
+
+The desktop app answers on the command line too, for AI agents such as Claude Code, scripts and CI. The figures are the
+app's own table's, as through Claude; the app opens the model without its window if it is not running, and nothing goes
+to the network.
+
+```bash
+open-model-viewer overview talo.ifc
+open-model-viewer quantities talo.ifc --class walls --group-by storey --group-by type
+open-model-viewer quantities talo.ifc --format csv > table.csv
+open-model-viewer properties talo.ifc --id 2O2Fr$t4X7Zf8NOew3FLOH --search fire
+open-model-viewer export talo.ifc --table rooms --out rooms.xlsx
+```
+
+`--json` gives one line of JSON; exit codes: 0 done, 1 the app could not do it (it says why), 2 wrong arguments or no
+such file, 3 the app did not answer. `open-model-viewer --help` lists the options; the
+[guide](apps/docs/docs/guide/cli.md) says where the program is on each system.
 
 ### Desktop downloads
 
