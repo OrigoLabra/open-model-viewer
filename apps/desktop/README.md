@@ -316,6 +316,13 @@ assistant ── stdio ── open-model-viewer --mcp ── pipe ── the run
 - **Files:** `open_model` takes an `.ifc` path or asks the user in the file dialog; `export_table` writes a new file to
   the Downloads folder and never over an old one.
 
+**The command line** (`crates/mcp/src/cli.rs`): `open-model-viewer quantities talo.ifc …` is the same questions asked
+through the same pipe, one command at a time: `open_model` for each file, then the tool, printed as answered. `lib.rs`
+takes the arguments as a command when the first one is a command's name, `--help` or `--version`; anything else is still
+files to open. `quantities --format csv` and `export --out` take the file `export_table` saved in Downloads and move it.
+A Windows release build is a window program: `mcp.rs` attaches it to the console it was started in when it has no
+stdout. Against a real app: `OMV_APP=<the app> cargo test -p omv-mcp --test cli -- --ignored`.
+
 Try a built app, with a config folder and pipe of its own if you give it another `identifier`:
 
 ```bash

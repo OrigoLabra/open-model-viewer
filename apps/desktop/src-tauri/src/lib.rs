@@ -31,6 +31,11 @@ use recent::RecentFiles;
 pub fn run() {
     let is = |arg: &str| std::env::args().skip(1).any(|a| a == arg);
     let mut context = tauri::generate_context!();
+    // a command for an agent or a script (`open-model-viewer quantities talo.ifc`): asks the app, as Claude does
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if omv_mcp::cli::is_command(&args) {
+        std::process::exit(mcp::command_line(&context.config().identifier, &args));
+    }
     // Claude's end of the pipe (mcp.rs), not the app: it needs no window.
     if is(mcp::MCP) {
         return mcp::serve(&context.config().identifier);

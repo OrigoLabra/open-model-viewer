@@ -4,7 +4,8 @@
 //! The app for Claude and other AI assistants (crates/mcp). The assistant starts `open-model-viewer --mcp` ([`serve`]),
 //! which asks the running app over a pipe ([`listen`]). The questions go to the page, which does what they ask as if its
 //! buttons were clicked (apps/web/src/mcp.ts): it takes them with `mcp_take` when it hears [`ASKED_EVENT`], and answers
-//! with `mcp_answer`. Here is only what the page must not be able to do: opening a file by its path, saving one.
+//! with `mcp_answer`. The same questions come from the command line (`open-model-viewer quantities talo.ifc`,
+//! [`command_line`]). Here is only what the page must not be able to do: opening a file by its path, saving one.
 
 use std::collections::HashMap;
 use std::fs::OpenOptions;
@@ -15,7 +16,7 @@ use std::sync::{Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use omv_mcp::{Answer, link, pipe, server};
+use omv_mcp::{Answer, cli, link, pipe, server};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -41,6 +42,48 @@ pub fn serve(id: &str) {
     let mut app = link::Link::new(id, start_app);
     let call = move |tool: &str, args: Map<String, Value>| app.ask(tool, &args);
     server::serve(std::io::stdin().lock(), std::io::stdout(), env!("CARGO_PKG_VERSION"), call);
+}
+
+// ---------- open-model-viewer quantities talo.ifc ----------
+
+/// Runs a command (omv_mcp::cli): the assistant's questions on the command line. `args`: without the program's name.
+pub fn command_line(id: &str, args: &[String]) -> i32 {
+    #[cfg(windows)]
+    attach_console();
+    let mut app = link::Link::new(id, start_app);
+    let mut ask = |tool: &str, args: &Map<String, Value>| app.ask(tool, args);
+    cli::main(args, env!("CARGO_PKG_VERSION"), &mut ask, &mut std::io::stdout(), &mut std::io::stderr())
+}
+
+/// A release build on Windows is a window program: it has no stdout or stderr when it is started in a console.
+/// It writes to that console, then; what is redirected (`> table.csv`, an agent's pipe) stays where it goes.
+#[cfg(windows)]
+fn attach_console() {
+    use std::os::windows::io::{IntoRawHandle, RawHandle};
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
+    const STD_ERROR_HANDLE: u32 = -12i32 as u32;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn AttachConsole(process: u32) -> i32;
+        fn GetStdHandle(which: u32) -> RawHandle;
+        fn SetStdHandle(which: u32, handle: RawHandle) -> i32;
+    }
+    let missing = |h: RawHandle| h.is_null() || h as isize == -1;
+    let which = [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE];
+    let had = which.map(|w| unsafe { GetStdHandle(w) });
+    // started by a program that reads them, or a debug build: nothing to do
+    if !had.into_iter().any(missing) || unsafe { AttachConsole(ATTACH_PARENT_PROCESS) } == 0 {
+        return;
+    }
+    for (w, h) in which.into_iter().zip(had) {
+        // read too: a console's mode is read before it is written to
+        let console = || OpenOptions::new().read(true).write(true).open("CONOUT$").ok().map(|f| f.into_raw_handle());
+        let h = if missing(h) { console() } else { Some(h) };
+        if let Some(h) = h {
+            unsafe { SetStdHandle(w, h) };
+        }
+    }
 }
 
 /// Starts the app without its window.
