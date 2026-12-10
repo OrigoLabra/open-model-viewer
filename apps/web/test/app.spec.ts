@@ -1039,6 +1039,24 @@ test("how see-through is remembered", async ({ page }) => {
   await expect(slider).toHaveValue("15");
 });
 
+test("two quick clicks of a row's eye or fold leave the camera; a double click of its name brings it there", async ({
+  page,
+}) => {
+  await openSample(page);
+  await page.mouse.move(0, 0);
+  await steadySnap(page, "before");
+  const row = page.getByTestId("tree").locator('[data-key="n:50:IfcWall"]');
+  await row.locator(".eye").dblclick(); // hidden and shown again
+  await row.locator(".twisty").dblclick(); // opened and folded again
+  await page.mouse.move(0, 0);
+  await steadySnap(page, "after");
+  expect((await pixelDiff(page, "before", "after")).off).toBeLessThan(0.002);
+  await row.locator(".tree-label").dblclick();
+  await page.mouse.move(0, 0);
+  await steadySnap(page, "fitted");
+  expect((await pixelDiff(page, "before", "fitted")).off).toBeGreaterThan(0.05);
+});
+
 test("the tree by model: each model by its file, its classes and elements, and its eye hides it", async ({ page }) => {
   await openSample(page);
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("add").click()]);

@@ -12,8 +12,8 @@
 // See-through elements (`setSeeThrough`) are drawn faint and the ray passes them. Only a mesh that has some gets a
 // faint twin, so the normal view costs nothing: the twin shares the mesh's geometry – a merged mesh's indexes are put
 // solid ones first, then the faint ones, and each of the two draws its share; an instanced mesh's twin has matrices of
-// its own; a tile's twin finds its parts in the colour table. The faint ones are drawn first and leave no depth, so
-// however many of them are in front, the solid elements stay clear.
+// its own; a tile's twin finds its parts in the colour table. The faint ones are drawn after the solid ones, as glass
+// is, and leave no depth: what is behind one shows through it as much as the slider says, solid or not.
 //
 // Repeated geometry (IFClite gives a batch's repeated elements once, with each occurrence's place) is drawn instanced:
 // a template is uploaded once – found again by its contents when a later batch brings it too – and one instanced mesh
@@ -1209,10 +1209,15 @@ export class Viewer {
     g.ghost = null;
   }
 
-  /** How a transparency is drawn; FAINT: blended, but among the opaque ones (a `renderOrder` puts it before them). */
+  /**
+   * How a transparency is drawn. FAINT: blended over what is behind it, solid elements too (drawn after them, else the
+   * slider would change the faint ones against the background only); both faces in one pass, as the solid ones.
+   */
   private look(alpha: number) {
     if (alpha === FAINT)
       return {
+        transparent: true,
+        forceSinglePass: true,
         opacity: this.faintOpacity,
         blending: THREE.CustomBlending,
         blendSrcAlpha: THREE.OneFactor,
@@ -1843,7 +1848,6 @@ export class Viewer {
     const mixed = solid > 0 && faint > 0;
     if (faint && !c.ghost) {
       c.ghost = new THREE.Mesh(geom, this.material(FAINT));
-      c.ghost.renderOrder = -1;
       c.ghost.frustumCulled = c.mesh.frustumCulled;
       this.section.group.add(c.ghost);
     } else if (!faint && c.ghost) {
@@ -1877,7 +1881,6 @@ export class Viewer {
     else if (!g.ghost) {
       g.ghost = new THREE.InstancedMesh(g.template.geom, this.instMaterial(FAINT), mesh.instanceMatrix.count);
       g.ghost.instanceColor = mesh.instanceColor;
-      g.ghost.renderOrder = -1;
       this.section.group.add(g.ghost);
     }
     for (const p of g.parts) this.writeInstance(p);
@@ -1909,7 +1912,6 @@ export class Viewer {
         ghost.scale.copy(m.scale);
         ghost.userData.table = t.table;
         ghost.frustumCulled = m.frustumCulled;
-        ghost.renderOrder = -1;
         this.section.group.add(ghost);
         return ghost;
       });
