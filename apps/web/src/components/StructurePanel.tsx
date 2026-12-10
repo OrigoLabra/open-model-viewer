@@ -29,7 +29,7 @@ import { marker } from "../selection.ts";
 import { session } from "../session.ts";
 import { OPACITY, setUi, type TreeMode, useUi } from "../store.ts";
 import { buildTree, flatten, type NoMode, noMode, type TNode, type TRow, treePick } from "../tree.ts";
-import { noTextRange } from "./drag.ts";
+import { noTextRange, onRowButton } from "./drag.ts";
 import { PanelSearch, PanelSwitch } from "./PanelTop.tsx";
 
 const ROW = 26;
@@ -233,7 +233,7 @@ const TreeRow = memo(function TreeRow({
       aria-selected={selected}
       style={{ top, paddingLeft: 4 + depth * 14 }}
       data-key={node.key}
-      onDoubleClick={() => session.fit(node.ids())}
+      onDoubleClick={(e) => onRowButton(e) || session.fit(node.ids())}
     >
       {node.kids ? (
         <button

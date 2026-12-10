@@ -25,7 +25,7 @@ import { marker } from "../selection.ts";
 import { type SessionRow, session } from "../session.ts";
 import { useUi } from "../store.ts";
 import { AggMark, HeaderMenu } from "./ColumnMenus.tsx";
-import { noTextRange } from "./drag.ts";
+import { noTextRange, onRowButton } from "./drag.ts";
 import { type Anchor, Menu } from "./Menu.tsx";
 import { VisibleCount } from "./StatusBar.tsx";
 
@@ -370,7 +370,7 @@ const GroupLine = memo(function GroupLine({
       aria-expanded={!folded}
       style={{ top, gridTemplateColumns: grid }}
       onClick={onSelect}
-      onDoubleClick={() => session.fit(session.withCopies(g.rows.map((r) => r.id)))}
+      onDoubleClick={(e) => onRowButton(e) || session.fit(session.withCopies(g.rows.map((r) => r.id)))}
       data-path={g.path}
     >
       <div role="cell" className="td" style={{ gridColumn: `1 / ${lead + 1}`, paddingLeft: 6 + g.depth * 18 }}>
