@@ -11,15 +11,15 @@
 {{/PRERELEASE}}
 ## Suomeksi
 
-- Käytä työpöytäsovellusta komentoriviltä, esimerkiksi tekoälyagentin tai skriptin kanssa: mallin yleiskuva, määrät, ominaisuudet ja vienti Exceliin tai CSV:ksi. [Ohje]({{WEB_URL}}/fi/docs/guide/cli)
-- Läpinäkyvyyden liukusäädin himmentää nyt myös läpinäkyvän osan takana olevat osat, ei vain taustaa.
-- Kamera pysyy paikallaan, kun rakennepuun silmää tai nuolta klikkaa nopeasti kahdesti.
+- Claude ja komentorivi saavat nyt kaikki osan ominaisuudet, myös sen järjestelmän (esimerkiksi FI_Järjestelmä: 04 Järjestelmätyyppi). Aiemmin vastaus katkesi 40 ominaisuuden jälkeen, ja järjestelmän tiedot ovat viimeisinä.
+- Järjestelmän tyyppi on sen Järjestelmätyyppi, ei koskaan NOTDEFINED. Kun mallissa ei ole tyyppiä (kuten monissa MagiCAD-vienneissä), Järjestelmän tyyppi -sarakkeessa näkyy järjestelmän nimi pelkän koodin (esim. LSI001) sijaan.
+- Rakennepuun haku löytää osan sen GlobalId:llä.
 
 ## In English
 
-- Use the desktop app from the command line, for example with an AI agent or a script: a model's overview, quantities, properties and export to Excel or CSV. [Guide]({{WEB_URL}}/docs/guide/cli)
-- The transparency slider now also fades what is behind a see-through part, not only the background.
-- The camera stays put when a structure tree row's eye or arrow is clicked twice quickly.
+- Claude and the command line now get all of an element's properties, its system's too (for example FI_Järjestelmä: 04 Järjestelmätyyppi). The answer used to stop after 40 properties, and a system's come last.
+- A system's type is its Järjestelmätyyppi (system type), never NOTDEFINED. Where the model gives none (as in many MagiCAD exports), the System type column shows the system's name instead of only its code (such as LSI001).
+- The structure tree's search finds an element by its GlobalId.
 
 ## Lataa
 
