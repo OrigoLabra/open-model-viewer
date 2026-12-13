@@ -3,6 +3,14 @@
 Changes to the Open Model Viewer app. Web and desktop are one product and share the version
 ([docs/JULKAISUT.md](docs/JULKAISUT.md)). The library packages keep their own changelogs in `packages/*/CHANGELOG.md`.
 
+## 0.3.1 (2026-12-13)
+
+### Fixes
+
+- Claude and the command line get all of an element's properties, its system's too (FI_Järjestelmä: "04 Järjestelmätyyppi = Tuloilma"). They were cut off after 40, and a system's sets come last. A long answer now names the sets it leaves out.
+- A system's type is its FI_Järjestelmä "Järjestelmätyyppi", never NOTDEFINED. A system without one (as in many MagiCAD exports, whose system name is only its code, e.g. LSI001) gets its FI_Järjestelmä name ("06 Järjestelmän nimi") in the System type column instead of its code.
+- The structure tree's search finds an element by its GlobalId.
+
 ## 0.3.0 (2026-12-10)
 
 ### Use it from the command line (desktop app)
