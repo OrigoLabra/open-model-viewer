@@ -386,6 +386,34 @@ describe("properties", () => {
     const counts = [...text.split("FireRating = ")[1].matchAll(/\((\d+)\)/g)].map((m) => Number(m[1]));
     expect(counts.reduce((a, b) => a + b, 0)).toBe(18);
   });
+  it("says which sets a long answer leaves out", async () => {
+    const m = session.index as NonNullable<typeof session.index>;
+    const wall = of("IfcWall")[0];
+    const props = (n: number, name: string) =>
+      Array.from({ length: n }, (_, i) => ({ name: `${name} ${i}`, value: i }));
+    const sets = vi.spyOn(m, "allSets").mockImplementation(() => [
+      { name: "Pset_Big", kind: "pset", fromType: false, props: props(130, "P") },
+      {
+        name: "FI_Järjestelmä",
+        kind: "pset",
+        fromType: false,
+        fromGroup: true,
+        props: [{ name: "04 Järjestelmätyyppi", value: "Tuloilma" }],
+      },
+    ]);
+    try {
+      session.select({ ids: [wall] });
+      const text = await ask("properties", { scope: "selected" });
+      expect(text.split("\n").at(-1)).toBe(
+        "… 11 more properties, of Pset_Big (10), FI_Järjestelmä (1): narrow with search.",
+      );
+      expect(await ask("properties", { scope: "selected", search: ["tuloilma"] })).toContain(
+        "FI_Järjestelmä: 04 Järjestelmätyyppi = Tuloilma",
+      );
+    } finally {
+      sets.mockRestore();
+    }
+  });
 });
 
 describe("the model's texts are data", () => {

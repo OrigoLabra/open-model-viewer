@@ -104,7 +104,7 @@
     },
     "grouping": "Grouping",
     "search": "Search the tree",
-    "searchHint": "Search by name, type or class",
+    "searchHint": "Search by name, type, class or GlobalId",
     "allModels": "All models",
     "noStorey": "(no storey)",
     "noType": "(no type)",

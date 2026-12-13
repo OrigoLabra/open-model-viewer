@@ -284,7 +284,7 @@ describe("systems and groups", () => {
   it("of a test model, whose groups have a loop", () => {
     expect(belongs(m, DUCT).filter(([name]) => /^(System|Group)/.test(String(name)))).toEqual([
       ["System", "Kaikki > Ilmanvaihto > TK01 (Tulo)"],
-      ["System · Type", "VENTILATION"],
+      ["System · Type", "Tuloilma"],
       ["System", "Poisto (PK01)"],
       ["Group", "Ryhmä 1"],
       ["Group · Code", "Kuvaus"],

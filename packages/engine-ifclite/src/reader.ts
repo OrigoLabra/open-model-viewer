@@ -180,6 +180,9 @@ export const MEASURE: Record<string, string> = {
 /** Texts are texts, even one that looks like an enumeration (".A."). */
 const TEXT_TYPES: ReadonlySet<string> = new Set(["IFCLABEL", "IFCTEXT", "IFCIDENTIFIER"]);
 const SYSTEM_TYPE_PROPS = ["järjestelmätyyppi", "systemtype", "system type"];
+/** FI_Järjestelmä's name of a system ("06 Järjestelmän nimi"): its type where the model gives no other, before an IFC
+ *  name that is often only its code (LSI001). */
+const SYSTEM_NAME_PROPS = ["järjestelmän nimi"];
 /** What a direct attribute holds, by its declared type: a reference (left out), a yes/no, a measure. */
 type AttrKind = { ref: boolean; select: boolean; bool: boolean; measure?: string };
 
@@ -872,11 +875,10 @@ export class IfcLiteReader {
     // a Map's loop goes on to what is added meanwhile: those above
     for (const g of this.groupIndex.keys()) {
       const l = this.line(g);
-      const type = text(l?.PredefinedType);
       out.push({
         name: text(l?.Name),
         code: text(l?.LongName) || text(l?.Description),
-        type: /^(NOTDEFINED|USERDEFINED)?$/.test(type) ? text(l?.ObjectType) : type,
+        type: this.declaredType(g),
         in: (this.groupsOf.get(g) ?? []).map((a) => this.groupAt(a)),
       });
     }
@@ -893,7 +895,7 @@ export class IfcLiteReader {
       props: [
         { name: "Name", value: join((g) => this.name(g)) },
         { name: "Code", value: join((g) => val(this.line(g)?.LongName) ?? val(this.line(g)?.Description)) },
-        { name: "Type", value: join((g) => val(this.line(g)?.PredefinedType) ?? val(this.line(g)?.ObjectType)) },
+        { name: "Type", value: join((g) => this.declaredType(g) || null) },
         { name: "IFC class", value: join((g) => this.className(g)) },
         // the systems and groups each is in in turn, nearest first
         {
@@ -911,28 +913,42 @@ export class IfcLiteReader {
     };
   }
 
-  /** The type of a system: FI_Järjestelmä's "Järjestelmätyyppi" (Tuloilma …), else its PredefinedType or
-   *  ObjectType, else its name without a code in brackets. */
-  private systemType(g: number): string {
-    let t = this.systemTypeCache.get(g);
-    if (t != null) return t;
+  /** A system's FI_Järjestelmä "Järjestelmätyyppi" (Tuloilma …), or with `names` another of its properties; or "". */
+  private fiSystemType(g: number, names = SYSTEM_TYPE_PROPS): string {
     const bare = (n: string) =>
       n
         .replace(/^\d+\s+/, "")
         .trim()
         .toLowerCase(); // "04 Järjestelmätyyppi"
     for (const d of this.defs.get(g) ?? []) {
-      const p = this.readSet(d.id)?.props.find((x) => SYSTEM_TYPE_PROPS.includes(bare(x.name)));
-      if (p?.value != null && p.value !== "") {
-        t = String(p.value);
-        break;
-      }
+      const p = this.readSet(d.id)?.props.find((x) => names.includes(bare(x.name)));
+      if (p?.value != null && p.value !== "") return String(p.value);
     }
+    return "";
+  }
+
+  /** A system's or group's type as the model says it: a system's FI_Järjestelmä "Järjestelmätyyppi", else its
+   *  PredefinedType where that says something (not NOTDEFINED or USERDEFINED), else its ObjectType; or "". */
+  private declaredType(g: number): string {
+    const t = this.isSystem(g) ? this.fiSystemType(g) : "";
+    if (t) return t;
+    const l = this.line(g);
+    const pre = text(l?.PredefinedType);
+    return /^(NOTDEFINED|USERDEFINED)?$/.test(pre) ? text(l?.ObjectType) : pre;
+  }
+
+  /** The type of a system: FI_Järjestelmä's "Järjestelmätyyppi" (Tuloilma …), else its PredefinedType or
+   *  ObjectType, else its FI_Järjestelmä name ("06 Järjestelmän nimi"), else its name; without a code in brackets. */
+  private systemType(g: number): string {
+    let t = this.systemTypeCache.get(g);
+    if (t != null) return t;
+    t = this.fiSystemType(g);
     if (!t) {
       const l = this.line(g);
       const pre = val(l?.PredefinedType) as string | null;
       t =
         (pre && !/^(NOTDEFINED|USERDEFINED)$/.test(pre) ? pre : text(l?.ObjectType)) ||
+        this.fiSystemType(g, SYSTEM_NAME_PROPS).replace(/\s*\([^)]*\)\s*$/, "") ||
         this.name(g).replace(/\s*\([^)]*\)\s*$/, "") ||
         `#${g}`;
     }

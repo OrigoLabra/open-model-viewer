@@ -189,14 +189,23 @@ const typeName = (m: ModelIndex, id: number) => {
   return e?.typeName || e?.objectType || "";
 };
 
+/** A GlobalId as IFC writes it: 22 characters of its own base 64. */
+const GUID = /^[0-9A-Za-z_$]{22}$/;
+
 function query(m: ModelIndex, text: string): Query {
   const re = new RegExp(text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), "iu");
   const test = (s: string) => re.test(s);
   const type = (id: number) => typeName(m, id);
+  // a GlobalId pasted in finds its element, letter case as it is (in a GlobalId "a" and "A" are not the same)
+  const guid = GUID.test(text) ? text : null;
+  const isGuid = (id: number) => guid != null && m.get(id)?.attrs.find((a) => a.name === "GlobalId")?.value === guid;
   return {
     test,
-    element: (id) => test(m.name(id)) || test(type(id)),
-    why: (id) => (test(m.name(id)) ? undefined : type(id)),
+    element: (id) => test(m.name(id)) || test(type(id)) || isGuid(id),
+    why: (id) => {
+      if (test(m.name(id))) return undefined;
+      return guid != null && !test(type(id)) && isGuid(id) ? guid : type(id);
+    },
   };
 }
 

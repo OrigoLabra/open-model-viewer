@@ -85,7 +85,7 @@
     {
       "name": "properties",
       "title": "Properties",
-      "description": "The model's properties and their values for some elements: fire rating, material, U-value. With scope \"selected\" for \"this wall\".",
+      "description": "The model's properties and their values for some elements: fire rating, material, U-value. Also those of the element's type and of the systems and groups it is in (FI_Järjestelmä: system type, supply air …). With scope \"selected\" for \"this wall\". A long answer ends with the sets it leaves out: ask again with search for those.",
       "properties": {
         "search": {
           "type": "array",

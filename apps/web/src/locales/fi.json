@@ -104,7 +104,7 @@
     },
     "grouping": "Ryhmittely",
     "search": "Hae puusta",
-    "searchHint": "Hae nimellä, tyypillä tai luokalla",
+    "searchHint": "Hae nimellä, tyypillä, luokalla tai GUIDilla",
     "allModels": "Kaikki mallit",
     "noStorey": "(ei kerrosta)",
     "noType": "(ei tyyppiä)",

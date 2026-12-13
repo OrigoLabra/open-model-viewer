@@ -281,6 +281,13 @@ describe("the search", () => {
     expect(find("storey", "no such")).toEqual([]);
   });
 
+  it("finds an element by its GlobalId, letter case as it is", () => {
+    expect(rows(find("spatial", "0YvctVUKr0kugbFTf53OB1"))).toEqual([...top, "        Walls", "          Wall 2"]);
+    const [storey] = under(find("storey", "0YvctVUKr0kugbFTf53OB1"));
+    expect(storey.kids?.()[0].kids?.()[0].sub).toBe("0YvctVUKr0kugbFTf53OB1");
+    expect(find("spatial", "0yvctvukr0kugbftf53ob1")).toEqual([]);
+  });
+
   it("takes the text as it is, also the marks of a regular expression", () => {
     expect(rows(find("storey", "1. k"))).toEqual([model, "  1. krs +"]);
     expect(find("storey", "1.k")).toEqual([]);
