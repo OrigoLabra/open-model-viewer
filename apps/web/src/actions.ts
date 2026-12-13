@@ -47,7 +47,8 @@ export type Action = (args: Args) => Promise<string>;
 export class Refused extends Error {}
 
 const MAX_GROUPS = 50;
-const MAX_PROPERTIES = 40;
+// an element of a Finnish building services model has some 70: its own, its type's, its system's and its groups'
+const MAX_PROPERTIES = 120;
 const MAX_VALUES = 8;
 const MAX_NAMES = 60;
 const MAX_TEXT = 160;
@@ -488,6 +489,8 @@ async function properties(a: Args, shell: Shell): Promise<string> {
   // the same set is many elements': its lines are made once
   const lines = new Map<object, [name: string, value: string][]>();
   const found = new Map<string, Map<string, number>>();
+  // the set each property is of, to say which sets a long answer leaves out
+  const setOf = new Map<string, string>();
   for (const r of rows) {
     const seen = new Set<string>();
     // an own value before the type's, the type's before the system's
@@ -509,7 +512,10 @@ async function properties(a: Args, shell: Shell): Promise<string> {
         if (seen.has(name)) continue;
         seen.add(name);
         let values = found.get(name);
-        if (!values) found.set(name, (values = new Map()));
+        if (!values) {
+          found.set(name, (values = new Map()));
+          setOf.set(name, setName(s));
+        }
         values.set(value, (values.get(value) ?? 0) + 1);
       }
     }
@@ -522,7 +528,16 @@ async function properties(a: Args, shell: Shell): Promise<string> {
     if (most.length > MAX_VALUES) shownValues.push(`… ${most.length} values`);
     out.push(`${line(name)} = ${shownValues.join(", ")}`);
   }
-  if (found.size > MAX_PROPERTIES) out.push(`… ${found.size - MAX_PROPERTIES} more properties: narrow with search.`);
+  if (found.size > MAX_PROPERTIES) {
+    // which sets are left out, so that one asked for by its name is not taken for missing
+    const left = new Map<string, number>();
+    for (const name of [...found.keys()].slice(MAX_PROPERTIES)) {
+      const set = setOf.get(name) ?? "";
+      left.set(set, (left.get(set) ?? 0) + 1);
+    }
+    const sets = list([...left].map(([set, n]) => `${line(set)} (${n})`));
+    out.push(`… ${found.size - MAX_PROPERTIES} more properties, of ${sets}: narrow with search.`);
+  }
   return out.join("\n");
 }
 

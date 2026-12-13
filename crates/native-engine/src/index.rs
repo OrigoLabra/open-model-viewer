@@ -61,7 +61,9 @@ use crate::model::{LAYERS, Model};
 /// 10: the systems and groups by themselves, with those they are in (`groups`).
 /// 11: the presentation layers an element is on.
 /// 12: every building element, also one the model places nowhere; nested elements under what they are nested in.
-pub const INDEX_FORMAT_VERSION: u32 = 12;
+/// 13: a system's or group's type: a system's FI_Järjestelmä "Järjestelmätyyppi", never NOTDEFINED or USERDEFINED;
+///     without one, a system's type is its FI_Järjestelmä name before its IFC name.
+pub const INDEX_FORMAT_VERSION: u32 = 13;
 /// The wire format's own version, which `expandIndex` (packages/core) reads.
 const WIRE_VERSION: u32 = 1;
 /// `SetKind` of packages/core, in the order the wire format numbers them.
@@ -308,6 +310,9 @@ fn measure_type(type_name: &str) -> Option<UnitType> {
 }
 
 const SYSTEM_TYPE_PROPS: &[&str] = &["järjestelmätyyppi", "systemtype", "system type"];
+/// FI_Järjestelmä's name of a system ("06 Järjestelmän nimi"): its type where the model gives no other, before an IFC
+/// name that is often only its code (LSI001). reader.ts `SYSTEM_NAME_PROPS`.
+const SYSTEM_NAME_PROPS: &[&str] = &["järjestelmän nimi"];
 
 /// The direct attributes of objects and types (IfcObjectDefinition and below) declared as a length, area or volume
 /// measure in IFC2X3, IFC4 or IFC4X3. reader.ts reads an attribute's declared type from IFClite's TS schema tables; the
@@ -1875,9 +1880,7 @@ impl<'a> Reader<'a> {
             let or = |a: String, b: &str| if a.is_empty() { text(get(l.as_ref(), b)) } else { a };
             let name = text(get(l.as_ref(), "Name"));
             let code = or(text(get(l.as_ref(), "LongName")), "Description");
-            let ty = text(get(l.as_ref(), "PredefinedType"));
-            let ty =
-                or(if matches!(ty.as_str(), "NOTDEFINED" | "USERDEFINED") { String::new() } else { ty }, "ObjectType");
+            let ty = self.declared_type(g);
             let up = self.groups_of.get(&g).map(Vec::as_slice).unwrap_or_default();
             let up = up.iter().map(|&a| at(a, &mut ids, &mut places)).collect();
             out.push(Group { name: self.s(&name), code: self.s(&code), ty: self.s(&ty), up });
@@ -1892,7 +1895,8 @@ impl<'a> Reader<'a> {
             let or = |a: V, b: V| if a == V::Null { b } else { a };
             cols[0].push(V::Str(self.name(g)));
             cols[1].push(or(val(get(l.as_ref(), "LongName"), true), val(get(l.as_ref(), "Description"), true)));
-            cols[2].push(or(val(get(l.as_ref(), "PredefinedType"), true), val(get(l.as_ref(), "ObjectType"), true)));
+            let ty = self.declared_type(g);
+            cols[2].push(if ty.is_empty() { V::Null } else { V::Str(ty) });
             cols[3].push(V::Str(self.class_text(g)));
             // the systems and groups it is in in turn, nearest first
             let names: Vec<String> =
@@ -1910,32 +1914,61 @@ impl<'a> Reader<'a> {
         Set { name, kind, from_type: false, from_group: false, up: 0, props: self.pool(props) }
     }
 
-    /// FI_Järjestelmä's "Järjestelmätyyppi" (Tuloilma …), else its PredefinedType or ObjectType, else its name
-    /// without a code in brackets.
-    fn system_type(&mut self, g: u32) -> String {
-        if let Some(t) = self.system_type_cache.get(&g) {
-            return t.clone();
-        }
-        let mut t = String::new();
+    /// A system's FI_Järjestelmä "Järjestelmätyyppi" (Tuloilma …), or "". reader.ts `fiSystemType`.
+    fn fi_system_type(&mut self, g: u32) -> String {
+        self.fi_system_prop(g, SYSTEM_TYPE_PROPS)
+    }
+
+    /// The first of these FI_Järjestelmä properties a system has a value of, or "".
+    fn fi_system_prop(&mut self, g: u32, names: &[&str]) -> String {
         for (d, _) in self.defs.get(&g).cloned().unwrap_or_default() {
             let Some(ps) = self.read_set(d) else { continue };
             let list = self.lists[ps.props as usize].clone();
             let hit = list.iter().find(|p| {
                 let name = &self.strings[p.name as usize];
-                SYSTEM_TYPE_PROPS.contains(&bare_prop_name(name).as_str())
+                names.contains(&bare_prop_name(name).as_str())
             });
             if let Some(p) = hit
                 && let Some(v) = self.out_text(p.value)
             {
-                t = v;
-                break;
+                return v;
             }
         }
+        String::new()
+    }
+
+    /// A system's or group's type as the model says it: a system's FI_Järjestelmä "Järjestelmätyyppi", else its
+    /// PredefinedType where that says something (not NOTDEFINED or USERDEFINED), else its ObjectType; or "".
+    /// reader.ts `declaredType`.
+    fn declared_type(&mut self, g: u32) -> String {
+        let t = if self.is_system(g) { self.fi_system_type(g) } else { String::new() };
+        if !t.is_empty() {
+            return t;
+        }
+        let l = self.line(g);
+        let pre = text(get(l.as_ref(), "PredefinedType"));
+        if matches!(pre.as_str(), "" | "NOTDEFINED" | "USERDEFINED") {
+            text(get(l.as_ref(), "ObjectType"))
+        } else {
+            pre
+        }
+    }
+
+    /// FI_Järjestelmä's "Järjestelmätyyppi" (Tuloilma …), else its PredefinedType or ObjectType, else its FI_Järjestelmä
+    /// name ("06 Järjestelmän nimi"), else its name; without a code in brackets.
+    fn system_type(&mut self, g: u32) -> String {
+        if let Some(t) = self.system_type_cache.get(&g) {
+            return t.clone();
+        }
+        let mut t = self.fi_system_type(g);
         if t.is_empty() {
             let l = self.line(g);
             let pre = val(get(l.as_ref(), "PredefinedType"), true);
             let pre_ok = pre.truthy() && !matches!(&pre, V::Str(s) if s == "NOTDEFINED" || s == "USERDEFINED");
             t = if pre_ok { pre.js_string() } else { text(get(l.as_ref(), "ObjectType")) };
+            if t.is_empty() {
+                t = strip_bracket_code(&self.fi_system_prop(g, SYSTEM_NAME_PROPS));
+            }
             if t.is_empty() {
                 t = strip_bracket_code(&self.name(g));
             }
