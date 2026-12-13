@@ -196,6 +196,14 @@ def unit_of(u):
     return f"{over}/{under[0]}" if under else over, one
 
 
+SYSTEM_TYPE_NAMES = ("järjestelmätyyppi", "systemtype", "system type")
+
+
+def strip_code(name):
+    """A name without a code in brackets at its end."""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", name or "")
+
+
 class Model:
     def __init__(self, name, path):
         self.label = name
@@ -542,7 +550,7 @@ class Model:
         rows = {
             "Name": col(self.name),
             "Code": col(lambda g: first(a(g, "LongName", None), g.Description)),
-            "Type": col(lambda g: first(a(g, "PredefinedType", None), g.ObjectType)),
+            "Type": col(self.declared_type),
             "IFC class": col(lambda g: g.is_a()),
             "Part of": col(lambda g: " › ".join(n for n in (self.name(x) for x, _ in self.above([g])) if n)),
         }
@@ -689,17 +697,38 @@ class Model:
                         return text(v)
         return ""
 
-    def system_type(self, g):
+    def system_prop(self, g, names):
+        """The first value of a property of the system's with one of these names, with or without a number before it."""
         for s in self.sets_of.get(g.id(), ()):
             p = self.pset(s)
             for n, (v, _) in (p[2] if p else {}).items():
                 bare = re.sub(r"^\d+\s+", "", n).strip().lower()
-                if bare in ("järjestelmätyyppi", "systemtype", "system type") and v not in (None, ""):
+                if bare in names and v not in (None, ""):
                     return text(v)
+        return ""
+
+    def declared_type(self, g):
+        """§4.1: the Type a system or group's set says: a system's Järjestelmätyyppi, else a PredefinedType that is not
+        NOTDEFINED or USERDEFINED, else ObjectType."""
+        t = self.system_prop(g, SYSTEM_TYPE_NAMES) if self.is_system(g) else ""
+        if t:
+            return t
+        pre = getattr(g, "PredefinedType", None)
+        return pre if pre and pre not in ("NOTDEFINED", "USERDEFINED") else g.ObjectType
+
+    def system_type(self, g):
+        t = self.system_prop(g, SYSTEM_TYPE_NAMES)
+        if t:
+            return t
         pre = getattr(g, "PredefinedType", None)
         if pre and pre not in ("NOTDEFINED", "USERDEFINED"):
             return pre
-        return g.ObjectType or re.sub(r"\s*\([^)]*\)\s*$", "", self.name(g)) or f"#{g.id()}"
+        return (
+            g.ObjectType
+            or strip_code(self.system_prop(g, ("järjestelmän nimi",)))
+            or strip_code(self.name(g))
+            or f"#{g.id()}"
+        )
 
     # ------------------------------------------------------------ layers (§6)
 

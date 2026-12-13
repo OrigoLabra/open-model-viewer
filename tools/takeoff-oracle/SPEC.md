@@ -95,7 +95,7 @@ object, which IFC gives to every occurrence that does not override them.
 | Type | first(a property `WallType`, `ObjectType`, the type object's name) |
 | System | the names of the systems (`IfcSystem` and below) it is assigned to, distinct, " / " between |
 | Layers | the names of the layers it is on (§6), " / " between |
-| System type | their types, distinct: first(a property of the system's called Järjestelmätyyppi / SystemType / System Type, with or without a number before it; `PredefinedType` unless NOTDEFINED or USERDEFINED; `ObjectType`; the name without a code in brackets) |
+| System type | their types, distinct: first(a property of the system's called Järjestelmätyyppi / SystemType / System Type, with or without a number before it; `PredefinedType` unless NOTDEFINED or USERDEFINED; `ObjectType`; a property of the system's called Järjestelmän nimi, with or without a number before it; the name; the last two without a code in brackets) |
 | Count | 1 |
 | Length, m | a length (not of doors and windows) called Length, Pituus |
 | Area, m² | an area called NetSideArea, NetArea, NetFloorArea, Area, GrossSideArea, GrossArea, GrossFloorArea, Pinta-ala, Ala |
@@ -124,6 +124,9 @@ unit counts (§2): a bare number called Pituus is not a length.
    first that has a value for the property: what the app says of the element itself (Attributes, Type, Material,
    Classification, System, Group, Relations), its own sets, its type's, those of its systems and groups; of each first
    the quantity sets, then the property sets (the order of the two in the file means nothing).
+   The Type of a system or group (in the System and Group sets): a system's property called Järjestelmätyyppi /
+   SystemType / System Type (as in System type, §3), else `PredefinedType` unless NOTDEFINED or USERDEFINED, else
+   `ObjectType`.
 2. The sets of one name of several systems (or groups) of an element are one: each property's distinct values joined
    with " / ". One value keeps its kind and unit.
 3. Sets of systems and groups further up (*parent group*) and of hosts (*via host*: what a covering covers, what a
