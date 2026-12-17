@@ -446,7 +446,22 @@ class Session {
     // repeated geometry and geometry tiles do not tell their class: the spaces among them are known only now
     const spaces = m.data.elements.filter((e) => e.cls === SPACE).map((e) => e.id);
     if (!ui().spaces) this.viewer?.setAside(spaces, true);
+    this.leaveOutUnknown(m);
     this.rebuild();
+  }
+
+  /**
+   * Leaves out of the view the model's geometry that no element of its index owns: an opening (a void, not anything
+   * built) drawn instanced, whose class the geometry does not tell, and anything else meshed that is no element. It
+   * would have no class, no storey and no properties: a translucent box that no switch could hide. A model without an
+   * index keeps all of its geometry.
+   */
+  private leaveOutUnknown(m: OpenModel): void {
+    const v = this.viewer;
+    if (!v || !m.data.elements.length) return;
+    const known = new Set(m.data.elements.map((e) => e.id));
+    known.add(m.data.tree.id);
+    v.leaveOut(v.ids().filter((id) => slotOf(id) === m.slot && !known.has(id)));
   }
 
   /** An open model's elements: those of its index and those in the view (a model without an index has only these). */

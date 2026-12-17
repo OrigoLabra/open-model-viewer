@@ -12,8 +12,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@ifc-lite/geometry": "9.1.0",
-    "@ifc-lite/parser": "11.4.0",
+    "@ifc-lite/geometry": "10.1.0",
+    "@ifc-lite/parser": "11.4.3",
     "@open-model-viewer/core": "workspace:^"
   }
 }

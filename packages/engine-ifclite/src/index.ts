@@ -7,6 +7,7 @@ export {
   type GeometryInstanced,
   type GeometryMesh,
   GeometryStreamer,
+  isVoidClass,
   type StreamOptions,
 } from "./geometry.ts";
 export { SIZE_LIMITS, type SizeVerdict, sizeVerdict } from "./limits.ts";

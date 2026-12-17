@@ -526,6 +526,13 @@ pub fn placed(kw: &str) -> bool {
         || (subtype(kw, &["IfcElement"]) && !subtype(kw, &["IfcFeatureElement", "IfcVirtualElement"]))
 }
 
+/// A class whose geometry is a void another element is cut by, not anything built: openings (IfcOpeningElement and
+/// its subtypes) and voiding features. IFClite meshes them as a translucent overlay; the view leaves them out, as the
+/// index does.
+pub fn void(kw: &str) -> bool {
+    subtype(kw, &["IfcFeatureElementSubtraction"])
+}
+
 /// Whether a class is one of these or below one, by the newest schema that has it (as IFClite's union of schemas in TS).
 fn subtype(kw: &str, of: &[&str]) -> bool {
     let info = |name: &str| {
@@ -2462,6 +2469,16 @@ fn write_node(out: &mut Vec<u8>, n: &Node) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn openings_and_voiding_features_are_voids_and_nothing_built_is() {
+        for kw in ["IfcOpeningElement", "IFCOPENINGSTANDARDCASE", "IfcVoidingFeature"] {
+            assert!(void(kw), "{kw}");
+        }
+        for kw in ["IfcWall", "IfcDoor", "IfcProjectionElement", "IfcSpace", "IfcBuildingElementProxy"] {
+            assert!(!void(kw), "{kw}");
+        }
+    }
 
     #[test]
     fn strips_a_trailing_code_like_the_regex() {

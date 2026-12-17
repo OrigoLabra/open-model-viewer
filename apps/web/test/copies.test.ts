@@ -58,6 +58,7 @@ function fakeViewer() {
     setAside: (ids: Iterable<number>, on: boolean) => mark(off.aside, ids, on),
     isAside: (id: number) => off.aside.has(id),
     isVisible: (id: number) => !Object.values(off).some((set) => set.has(id)),
+    leaveOut: () => {},
     ids: () => [...at.keys()],
     boxOf: (id: number) => at.get(id) ?? null,
     has: (id: number) => at.has(id),

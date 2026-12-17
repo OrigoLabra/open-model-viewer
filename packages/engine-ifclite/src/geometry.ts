@@ -7,7 +7,25 @@
 // Instancing is on: a batch's repeated geometry comes once (IFClite's "IFNS" shards), with each occurrence's place, and
 // the view draws it instanced. Shards are in IFC's frame (Z up, relative to the same offset as the meshes) and are
 // turned here into the meshes' frame (Y up). A small file (IFClite meshes it all at once) has no shards.
+//
+// Openings are left out: IFClite meshes each one as a translucent box (its overlay colour), yet an opening is a void
+// cut out of its host, not anything built, and the index has no row for it. Repeated geometry does not tell its
+// class, so an opening drawn instanced is left out by the app, which knows what the index has.
 import { decodeInstancedShard, GeometryProcessor, type MeshData } from "@ifc-lite/geometry";
+
+/** The classes of voids (IfcFeatureElementSubtraction and below, every schema), upper case. */
+const VOIDS = new Set([
+  "IFCFEATUREELEMENTSUBTRACTION",
+  "IFCOPENINGELEMENT",
+  "IFCOPENINGSTANDARDCASE",
+  "IFCVOIDINGFEATURE",
+  "IFCEDGEFEATURE",
+  "IFCCHAMFEREDGEFEATURE",
+  "IFCROUNDEDEDGEFEATURE",
+]);
+
+/** Whether a class is a void another element is cut by (an opening): drawn by no one. */
+export const isVoidClass = (type: string | undefined): boolean => !!type && VOIDS.has(type.toUpperCase());
 
 /** One mesh of an element, in metres, Y up: world position = origin + position. */
 export interface GeometryMesh {
@@ -96,7 +114,9 @@ export class GeometryStreamer {
         origin = [r.x, r.z, -r.y];
       } else if (ev.type === "batch") {
         if (total > 0) opts.onProgress?.(Math.min(1, ev.totalSoFar / total));
-        const meshes = ev.meshes as (MeshData & { origin?: [number, number, number] })[];
+        const meshes = (ev.meshes as (MeshData & { origin?: [number, number, number] })[]).filter(
+          (m) => !isVoidClass(m.ifcType),
+        );
         if (origin) for (const m of meshes) m.origin ??= origin;
         const instanced = (ev.instancedShards ?? []).flatMap(fromShard);
         if (meshes.length || instanced.length) yield { meshes, instanced };

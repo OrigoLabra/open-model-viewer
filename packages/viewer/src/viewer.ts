@@ -13,7 +13,9 @@
 // faint twin, so the normal view costs nothing: the twin shares the mesh's geometry – a merged mesh's indexes are put
 // solid ones first, then the faint ones, and each of the two draws its share; an instanced mesh's twin has matrices of
 // its own; a tile's twin finds its parts in the colour table. The faint ones are drawn after the solid ones, as glass
-// is, and leave no depth: what is behind one shows through it as much as the slider says, solid or not.
+// is: what is behind one shows through it as much as the slider says, solid or not. Each twin has a child that draws
+// only the faint ones' depth, before any of them is coloured, so a pixel blends only the nearest faint surface: the
+// look does not depend on which mesh happens to be drawn first (an outer wall's far side over its near one).
 //
 // Repeated geometry (IFClite gives a batch's repeated elements once, with each occurrence's place) is drawn instanced:
 // a template is uploaded once – found again by its contents when a later batch brings it too – and one instanced mesh
@@ -308,10 +310,17 @@ COLLAPSED[15] = 1;
 
 /** Why the option's `hiddenClasses` are set aside (`setAside`). */
 const CLASS = "class";
+/** Why geometry no element owns is set aside for good (`leaveOut`). */
+const OUT = "out";
 
 /** The see-through elements' material, in the place of a transparency. */
 const FAINT = -1;
+/** The see-through elements' depth only (the twins' children), in the place of a transparency. */
+const FAINT_DEPTH = -2;
 const FAINT_OPACITY = 0.1;
+/** Draw order of the see-through twins' depth and then of their colour: after every solid and glass-like mesh. */
+const DEPTH_ORDER = 1;
+const FAINT_ORDER = 2;
 /** A see-through part's alpha in its tile's colour table: the tiles' own material draws the ones above a half. */
 const TEXEL_FAINT = 64;
 
@@ -1052,7 +1061,7 @@ export class Viewer {
     // each tile's mesh draws with its own table
     entry.onObjectUpdate(({ object }) => object?.userData.table as THREE.DataTexture);
     const solid = entry.a.greaterThan(0.5);
-    const drawn = alpha === FAINT ? entry.a.greaterThan(0.1).and(solid.not()) : solid;
+    const drawn = alpha === FAINT || alpha === FAINT_DEPTH ? entry.a.greaterThan(0.1).and(solid.not()) : solid;
     mat.positionNode = select(drawn, p.xyz, vec3(0)) as unknown as THREE.Node<"vec3">;
     const linear = varying(sRGBTransferEOTF(entry.rgb), "v_tileColour");
     mat.colorNode = linear as unknown as THREE.Node<"vec3">;
@@ -1085,7 +1094,8 @@ export class Viewer {
           index.array = g.indices;
           index.needsUpdate = true;
         });
-        for (const m of [...t.meshes, ...t.ghosts]) m.frustumCulled = false;
+        for (const m of t.meshes) m.frustumCulled = false;
+        for (const m of t.ghosts) this.setCulled(m, false);
         t.loaded = true;
         t.waiting = false;
         this.drawTile(t);
@@ -1205,15 +1215,19 @@ export class Viewer {
   private dropGhost(g: InstGroup): void {
     if (!g.ghost) return;
     g.ghost.instanceColor = null;
+    (g.ghost.children[0] as THREE.InstancedMesh | undefined)?.dispose(); // its matrices are the twin's
     this.dropMesh(g.ghost);
     g.ghost = null;
   }
 
   /**
    * How a transparency is drawn. FAINT: blended over what is behind it, solid elements too (drawn after them, else the
-   * slider would change the faint ones against the background only); both faces in one pass, as the solid ones.
+   * slider would change the faint ones against the background only); both faces in one pass, as the solid ones. It
+   * leaves no depth: FAINT_DEPTH (drawn just before, nothing but depth) has, so only the nearest one passes the test.
    */
   private look(alpha: number) {
+    if (alpha === FAINT_DEPTH)
+      return { transparent: true, forceSinglePass: true, colorWrite: false, depthWrite: true, side: THREE.DoubleSide };
     if (alpha === FAINT)
       return {
         transparent: true,
@@ -1289,7 +1303,7 @@ export class Viewer {
       c.nor = null;
       c.col = null;
       c.mesh.frustumCulled = true;
-      if (c.ghost) c.ghost.frustumCulled = true;
+      if (c.ghost) this.setCulled(c.ghost, true);
       this.unreleased.delete(c);
     }
     for (const t of this.unreleasedTiles) {
@@ -1304,7 +1318,8 @@ export class Viewer {
         (m.geometry.getAttribute("normal") as THREE.BufferAttribute).array = NO_NORMALS;
         (m.geometry.index as THREE.BufferAttribute).array = NO_U16;
       }
-      for (const m of [...t.meshes, ...t.ghosts]) m.frustumCulled = true;
+      for (const m of t.meshes) m.frustumCulled = true;
+      for (const m of t.ghosts) this.setCulled(m, true);
       t.loaded = false;
       this.unreleasedTiles.delete(t);
     }
@@ -1325,7 +1340,7 @@ export class Viewer {
     nor.needsUpdate = true;
     col.needsUpdate = true;
     c.mesh.frustumCulled = false;
-    if (c.ghost) c.ghost.frustumCulled = false;
+    if (c.ghost) this.setCulled(c.ghost, false);
     this.unreleased.add(c);
   }
 
@@ -1705,14 +1720,25 @@ export class Viewer {
 
   // ---------- visibility ----------
 
-  /** Whether the element has geometry in the view. */
+  /** Whether the element has geometry in the view (geometry left out is not). */
   has(id: number): boolean {
-    return this.elements.has(id);
+    return this.elements.has(id) && !this.isAside(id, OUT);
   }
 
-  /** Every element with geometry. */
+  /** Every element with geometry (not what is left out). */
   ids(): number[] {
-    return [...this.elements.keys()];
+    const out = this.aside.get(OUT);
+    const all = [...this.elements.keys()];
+    return out?.size ? all.filter((id) => !out.has(id)) : all;
+  }
+
+  /**
+   * Leaves geometry out of the view for good: not drawn, not picked, and no longer the view's (`has`, `ids`), so
+   * nothing shows, counts or brings it back. For what has geometry yet is no element of the model (an opening drawn
+   * instanced, which does not tell its class). Its model's removal takes it away.
+   */
+  leaveOut(ids: Iterable<number>): void {
+    this.mark(this.asideFor(OUT), ids, true);
   }
 
   isVisible(id: number): boolean {
@@ -1835,6 +1861,23 @@ export class Viewer {
     this.touchedTiles.clear();
   }
 
+  /**
+   * A see-through twin with its depth (a child: it goes and is placed, shown and clipped with the twin), drawn before
+   * the colour of any twin, so each pixel blends only the nearest see-through surface.
+   */
+  private withDepth<M extends THREE.Mesh>(ghost: M, depth: M): M {
+    depth.renderOrder = DEPTH_ORDER;
+    ghost.renderOrder = FAINT_ORDER;
+    ghost.add(depth);
+    return ghost;
+  }
+
+  /** Whether a see-through twin, and its depth, are culled by the camera's view. */
+  private setCulled(ghost: THREE.Object3D, on: boolean): void {
+    ghost.frustumCulled = on;
+    for (const c of ghost.children) c.frustumCulled = on;
+  }
+
   /** What a merged mesh draws, and its twin of the see-through elements (drawn.ts); one with nothing to draw is left out. */
   private drawChunk(c: Chunk): void {
     const geom = c.mesh.geometry;
@@ -1847,8 +1890,11 @@ export class Viewer {
     geom.setDrawRange(0, solid + faint);
     const mixed = solid > 0 && faint > 0;
     if (faint && !c.ghost) {
-      c.ghost = new THREE.Mesh(geom, this.material(FAINT));
-      c.ghost.frustumCulled = c.mesh.frustumCulled;
+      c.ghost = this.withDepth(
+        new THREE.Mesh(geom, this.material(FAINT)),
+        new THREE.Mesh(geom, this.material(FAINT_DEPTH)),
+      );
+      this.setCulled(c.ghost, c.mesh.frustumCulled);
       this.section.group.add(c.ghost);
     } else if (!faint && c.ghost) {
       this.section.group.remove(c.ghost);
@@ -1862,7 +1908,11 @@ export class Viewer {
     }
     c.mesh.material = mixed ? [c.material] : c.material;
     if (c.ghost)
-      c.ghost.material = mixed ? ([undefined, this.material(FAINT)] as THREE.Material[]) : this.material(FAINT);
+      for (const [m, alpha] of [
+        [c.ghost, FAINT],
+        [c.ghost.children[0] as THREE.Mesh, FAINT_DEPTH],
+      ] as const)
+        m.material = mixed ? ([undefined, this.material(alpha)] as THREE.Material[]) : this.material(alpha);
     c.mesh.visible = solid > 0;
   }
 
@@ -1879,12 +1929,17 @@ export class Viewer {
     }
     if (!faint) this.dropGhost(g);
     else if (!g.ghost) {
-      g.ghost = new THREE.InstancedMesh(g.template.geom, this.instMaterial(FAINT), mesh.instanceMatrix.count);
-      g.ghost.instanceColor = mesh.instanceColor;
+      const n = mesh.instanceMatrix.count;
+      const ghost = new THREE.InstancedMesh(g.template.geom, this.instMaterial(FAINT), n);
+      const depth = new THREE.InstancedMesh(g.template.geom, this.instMaterial(FAINT_DEPTH), n);
+      depth.instanceMatrix = ghost.instanceMatrix; // the same occurrences, one copy
+      ghost.instanceColor = mesh.instanceColor;
+      g.ghost = this.withDepth(ghost, depth);
       this.section.group.add(g.ghost);
     }
     for (const p of g.parts) this.writeInstance(p);
-    for (const m of [mesh, g.ghost]) {
+    const depth = g.ghost?.children[0] as THREE.InstancedMesh | undefined;
+    for (const m of [mesh, g.ghost, depth]) {
       if (!m) continue;
       m.count = g.parts.length;
       m.boundingBox = g.box.clone();
@@ -1907,11 +1962,13 @@ export class Viewer {
       t.ghosts = [];
     } else if (!t.ghosts.length)
       t.ghosts = t.meshes.map((m) => {
-        const ghost = new THREE.Mesh(m.geometry, this.tileMaterial(FAINT));
+        const depth = new THREE.Mesh(m.geometry, this.tileMaterial(FAINT_DEPTH));
+        depth.userData.table = t.table;
+        const ghost = this.withDepth(new THREE.Mesh(m.geometry, this.tileMaterial(FAINT)), depth);
         ghost.position.copy(m.position);
         ghost.scale.copy(m.scale);
         ghost.userData.table = t.table;
-        ghost.frustumCulled = m.frustumCulled;
+        this.setCulled(ghost, m.frustumCulled);
         this.section.group.add(ghost);
         return ghost;
       });
