@@ -25,6 +25,8 @@ const [wall1, wall2] = of("IfcWall");
 const [pipe] = of("IfcPipeSegment");
 /** The sample's upper storey. */
 const UP = 52;
+/** An opening drawn instanced: geometry that does not tell its class, and no element of the index. */
+const OPENING = 99_999;
 const geometry = [space, wall1, wall2, pipe];
 /** A space of a later model, in slot `s`. */
 const inSlot = (s: number, id: number) => globalId(s, id);
@@ -34,6 +36,7 @@ function fakeViewer() {
   const hidden = new Set<number>();
   const aside = new Set<number>();
   const faint = new Set<number>();
+  const out = new Set<number>();
   const mark = (set: Set<number>) => (ids: Iterable<number>, on: boolean) => {
     for (const id of ids) if (all.has(id)) on ? set.add(id) : set.delete(id);
   };
@@ -44,13 +47,14 @@ function fakeViewer() {
     ofHiddenClasses: new Set<number>(),
     // the native engine's tiles do not tell the classes
     addTile: (slot: number) => {
-      for (const id of geometry.map((g) => inSlot(slot, g))) {
+      for (const id of [...geometry, OPENING].map((g) => inSlot(slot, g))) {
         all.add(id);
         if (v.seeThroughNew) faint.add(id);
       }
     },
     removeModel: (slot: number) => {
-      for (const id of geometry.map((g) => inSlot(slot, g))) for (const s of [all, hidden, aside, faint]) s.delete(id);
+      for (const id of [...geometry, OPENING].map((g) => inSlot(slot, g)))
+        for (const s of [all, hidden, aside, faint, out]) s.delete(id);
     },
     fit: async () => {},
     select: async () => {},
@@ -60,9 +64,13 @@ function fakeViewer() {
     isAside: (id: number) => aside.has(id),
     isSeeThrough: (id: number) => faint.has(id),
     isVisible: (id: number) => !hidden.has(id) && !v.isAside(id),
-    ids: () => [...all],
+    leaveOut: (ids: Iterable<number>) => {
+      for (const id of ids) if (all.has(id)) out.add(id);
+    },
+    left: (id: number) => out.has(id),
+    ids: () => [...all].filter((id) => !out.has(id)),
     boxOf: () => null,
-    has: (id: number) => all.has(id),
+    has: (id: number) => all.has(id) && !out.has(id),
     onPick: (_id: number | null, _add: boolean) => {},
     onVisibility: () => {},
     section: { planes: [] as object[], editing: false, onChange: () => {}, clear: vi.fn() },
@@ -102,6 +110,22 @@ describe("visibility", () => {
     v = fakeViewer();
     session.attach(v as unknown as Viewer);
     await open("a.ifc");
+  });
+
+  it("leaves out geometry that no element of the index owns, for good: an opening drawn instanced", async () => {
+    expect([v.has(OPENING), v.left(OPENING), v.ids().includes(OPENING)]).toEqual([false, true, false]);
+    session.showAll();
+    session.show([OPENING], true);
+    expect(v.has(OPENING)).toBe(false);
+    // a model added later: its own opening too, the first model's elements as they were
+    await open("b.ifc", true);
+    expect([v.left(inSlot(1, OPENING)), v.has(inSlot(1, wall1))]).toEqual([true, true]);
+  });
+
+  it("keeps all of a model's geometry when its index could not be read", async () => {
+    opened = { ...index, elements: [] };
+    await open("b.ifc", true);
+    expect(v.left(inSlot(1, OPENING))).toBe(false);
   });
 
   describe("spaces", () => {

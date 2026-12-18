@@ -34,6 +34,7 @@ function fakeViewer() {
     select: async () => {},
     setVisible: async () => {},
     setAside: () => {},
+    leaveOut: () => {},
     ids: () => [],
     has: () => false,
     isVisible: () => true,

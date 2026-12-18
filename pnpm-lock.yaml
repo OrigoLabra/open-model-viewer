@@ -30,14 +30,14 @@ importers:
   apps/bench:
     dependencies:
       '@ifc-lite/geometry':
-        specifier: ^9.1.0
-        version: 9.1.0
+        specifier: ^10.1.0
+        version: 10.1.0
       '@ifc-lite/parser':
-        specifier: ^11.4.0
-        version: 11.4.0
+        specifier: ^11.4.3
+        version: 11.4.3
       '@ifc-lite/renderer':
-        specifier: ^8.0.1
-        version: 8.0.1(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
+        specifier: ^9.0.0
+        version: 9.0.0(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@thatopen/fragments':
         specifier: 3.6.1
         version: 3.6.1(three@0.187.0)(web-ifc@0.0.81)
@@ -173,11 +173,11 @@ importers:
   packages/engine-ifclite:
     dependencies:
       '@ifc-lite/geometry':
-        specifier: 9.1.0
-        version: 9.1.0
+        specifier: 10.1.0
+        version: 10.1.0
       '@ifc-lite/parser':
-        specifier: 11.4.0
-        version: 11.4.0
+        specifier: 11.4.3
+        version: 11.4.3
       '@open-model-viewer/core':
         specifier: workspace:^
         version: link:../core
@@ -200,11 +200,11 @@ importers:
   packages/viewer:
     dependencies:
       '@ifc-lite/drawing-2d':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@ifc-lite/renderer':
-        specifier: 8.0.1
-        version: 8.0.1(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
+        specifier: 9.0.0
+        version: 9.0.0(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -640,8 +640,8 @@ packages:
   '@ifc-lite/data@7.2.0':
     resolution: {integrity: sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q==}
 
-  '@ifc-lite/drawing-2d@5.3.1':
-    resolution: {integrity: sha512-rIRfiF56VASTrT7WbiyvbiYtGaUeMzcQ956EjbU2KxmbcImcBHfprI6UDSrmznPI1LYywOBWx+j4Vq/5t0Lltg==}
+  '@ifc-lite/drawing-2d@6.0.0':
+    resolution: {integrity: sha512-F7+uftluH7+fjluG94P6dG6n8qvMFjvjvrO6FVJNdEpKz4hISrAnrD2h43QqvG3oQVhiqS6NHoujasZ7MGa/Ng==}
 
   '@ifc-lite/encoding@2.5.0':
     resolution: {integrity: sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw==}
@@ -650,20 +650,20 @@ packages:
     resolution: {integrity: sha512-SYAueXITWIXcJLqAfeYXvJ+A6HMPgByZt7y/DpZRw1lgOETUfkLFbaYa99vOLLO3VXK2lr31U4RH4ID+SoiiCg==}
     engines: {node: '>=18.0.0'}
 
-  '@ifc-lite/geometry@9.1.0':
-    resolution: {integrity: sha512-oTLbYNFfvkeM+siG1ugY0+UhpZdIzTuwL3MfyPITkIwtVLXvYoSHsXE/GLOZAfKRlHak0gn9tpGfkbWwSksPjQ==}
+  '@ifc-lite/geometry@10.1.0':
+    resolution: {integrity: sha512-IoHib1tR6T8/LP05fegpS6TAq6AWEJkHyCaXG4+KKX9vyXVilHoHjHuq1Y782YMyfKVJnP5pmvJTsNVnT0GayA==}
 
-  '@ifc-lite/ifcx@4.7.2':
-    resolution: {integrity: sha512-WOG5rxFfNoFmA931WOY39XIIfepU2Nrf9JEh74qIHqEpGjErE+oDLxGqLv1li8HdgrnY1LohinPYamAsLJZweg==}
+  '@ifc-lite/ifcx@4.8.1':
+    resolution: {integrity: sha512-XqVhlk3Qz7GYxJmygQmclBrJYPvAwN7z08fNAi+5+r5X5Jb6QvsbDfAAUe6qRAGh+ZWoOAPN/3VLbyjUWoLKWA==}
 
   '@ifc-lite/load-trace@0.4.0':
     resolution: {integrity: sha512-Y5THw7nMWTzpb/VwDgtYqg4VaR78fvd5qr6UurAEh+PkFgtH4C/KLHyMlRZ5lyrTMLC7X7VYyDhOeva6CO+K/A==}
 
-  '@ifc-lite/mutations@4.2.1':
-    resolution: {integrity: sha512-DIKYxIFLn9J5zzxct6n52KY9YMIpHxx8Wv5AvceGC8MJ6bld0T0G+Tk1JebRoV86Hz/PLKocT4QB5VP46KGy1g==}
+  '@ifc-lite/mutations@4.2.3':
+    resolution: {integrity: sha512-rNw4Ig57F0u/mjwx+KzubjHnBV6AyNr87Vu3oLbcZIVsFU+/ZHm2TEZg4pq5QI2dtxH/uPr4H2zfEgBMazrJWQ==}
 
-  '@ifc-lite/parser@11.4.0':
-    resolution: {integrity: sha512-5MapKEDxALa3N4KscEUQ2A7aNlqXLOU1p4C+xBhGQEu88TuAXi5IP7oFKaNMXlH3+5Iud8zBxHeQs3YZbI7K2Q==}
+  '@ifc-lite/parser@11.4.3':
+    resolution: {integrity: sha512-jYgtO8xxkpWRvd0H84Nks7kE1EkyEqOSzznETzZUpj5S6oq3qIGa8Xljs5H9rLGoRdiUvO1iwIXMtT4W6zBy3Q==}
 
   '@ifc-lite/pointcloud@0.16.0':
     resolution: {integrity: sha512-fkOQ2YJWqbb71XHe2/hYeNNfQx6rzwlHn6323j9nCTpjqHcWPNCK5ZzVWRlKvS4cBFM0Lb/DPUoeUcoZXaoSVQ==}
@@ -671,17 +671,17 @@ packages:
   '@ifc-lite/regex-guard@0.3.0':
     resolution: {integrity: sha512-YbnbFjWfLzorpSJ071uwpOidCjshiKzPmT5ATKI48tpxcOffiX0mUOTHOMx+EktIG3ELxGh7VD5qZJPpAFoiGQ==}
 
-  '@ifc-lite/renderer@8.0.1':
-    resolution: {integrity: sha512-lnZA99R9TRkjj7mPP7R9tyJQuuoA4axKwQjwY4H7TwCfDys1XDe3ZpshhrvMbc+nhpKkc4e5XXUATN7y2UJwfQ==}
+  '@ifc-lite/renderer@9.0.0':
+    resolution: {integrity: sha512-fF+328VEIxeO93GkYfdvGbuHrHyMg2bCaw81d2RSiBj1CML2A7vgmia2e4w2JC9dwvSj5haj6dXPK/qpFiVcZg==}
 
-  '@ifc-lite/spatial@1.16.1':
-    resolution: {integrity: sha512-h/SPNiO01y10JTz/DA7X8LyfOeB0T0U9ldhaUhm8/CbxloI9H8gGL5lMJKeclPZuQRsRMYkQCaU3nvSDlyivZw==}
+  '@ifc-lite/spatial@1.16.2':
+    resolution: {integrity: sha512-TTyyusGlKPcTTkS08EXSKPQRVsz+vj8dq/4x4oEfI6T96aGM7wIvLsCmZOi0S5xqywyXMh1Gmgc6RGCmWi10yg==}
 
   '@ifc-lite/wasm-lifecycle@0.3.0':
     resolution: {integrity: sha512-+ct/FwFMwdDqB/AU5xZ3xxqkpApBEcpzrltqF6PgNvUgf1mdNHqdhhByJ5/5lj73HaO9Tug/fUMeAFNp6XHu+g==}
 
-  '@ifc-lite/wasm@14.3.0':
-    resolution: {integrity: sha512-4SEA1RDw9TrYONyNhLXXqH9wu0C9EQ9lRP1ncS+0Rt56JAILuUvct/cTiDBxAwIwc+ko4NYjOcVEx2acgJ13eQ==}
+  '@ifc-lite/wasm@16.0.0':
+    resolution: {integrity: sha512-jDqsKL8vVYgHxlnlOey7nkrPJA5vvhoP14X3hGPMgMguD4csGubYMkOL8ld7OTtiT2HQcw5XUpvpZHPhU/3wfg==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -2655,10 +2655,10 @@ snapshots:
     dependencies:
       '@ifc-lite/encoding': 2.5.0
 
-  '@ifc-lite/drawing-2d@5.3.1':
+  '@ifc-lite/drawing-2d@6.0.0':
     dependencies:
       '@ifc-lite/data': 7.2.0
-      '@ifc-lite/geometry': 9.1.0
+      '@ifc-lite/geometry': 10.1.0
 
   '@ifc-lite/encoding@2.5.0': {}
 
@@ -2669,37 +2669,37 @@ snapshots:
       proj4: 2.23.0(geotiff@3.0.5)
       wkt-parser: 1.9.0
 
-  '@ifc-lite/geometry@9.1.0':
+  '@ifc-lite/geometry@10.1.0':
     dependencies:
       '@ifc-lite/data': 7.2.0
       '@ifc-lite/load-trace': 0.4.0
-      '@ifc-lite/wasm': 14.3.0
+      '@ifc-lite/wasm': 16.0.0
       '@ifc-lite/wasm-lifecycle': 0.3.0
     optionalDependencies:
       '@tauri-apps/api': 2.13.0
 
-  '@ifc-lite/ifcx@4.7.2':
+  '@ifc-lite/ifcx@4.8.1':
     dependencies:
       '@ifc-lite/data': 7.2.0
-      '@ifc-lite/mutations': 4.2.1
+      '@ifc-lite/mutations': 4.2.3
       '@ifc-lite/pointcloud': 0.16.0
       '@noble/hashes': 2.4.0
 
   '@ifc-lite/load-trace@0.4.0': {}
 
-  '@ifc-lite/mutations@4.2.1':
+  '@ifc-lite/mutations@4.2.3':
     dependencies:
       '@ifc-lite/data': 7.2.0
       '@ifc-lite/regex-guard': 0.3.0
       '@noble/hashes': 2.4.0
 
-  '@ifc-lite/parser@11.4.0':
+  '@ifc-lite/parser@11.4.3':
     dependencies:
       '@ifc-lite/data': 7.2.0
       '@ifc-lite/encoding': 2.5.0
-      '@ifc-lite/ifcx': 4.7.2
+      '@ifc-lite/ifcx': 4.8.1
       '@ifc-lite/load-trace': 0.4.0
-      '@ifc-lite/wasm': 14.3.0
+      '@ifc-lite/wasm': 16.0.0
       '@ifc-lite/wasm-lifecycle': 0.3.0
       decimal.js: 10.6.0
       fflate: 0.8.3
@@ -2713,26 +2713,26 @@ snapshots:
 
   '@ifc-lite/regex-guard@0.3.0': {}
 
-  '@ifc-lite/renderer@8.0.1(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))':
+  '@ifc-lite/renderer@9.0.0(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))':
     dependencies:
       '@ifc-lite/data': 7.2.0
-      '@ifc-lite/geometry': 9.1.0
+      '@ifc-lite/geometry': 10.1.0
       '@ifc-lite/load-trace': 0.4.0
-      '@ifc-lite/spatial': 1.16.1
+      '@ifc-lite/spatial': 1.16.2
       '@luma.gl/core': 9.4.2
       '@luma.gl/splats': 9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
       '@luma.gl/webgpu': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
     transitivePeerDependencies:
       - '@luma.gl/shadertools'
 
-  '@ifc-lite/spatial@1.16.1':
+  '@ifc-lite/spatial@1.16.2':
     dependencies:
       '@ifc-lite/data': 7.2.0
-      '@ifc-lite/geometry': 9.1.0
+      '@ifc-lite/geometry': 10.1.0
 
   '@ifc-lite/wasm-lifecycle@0.3.0': {}
 
-  '@ifc-lite/wasm@14.3.0': {}
+  '@ifc-lite/wasm@16.0.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

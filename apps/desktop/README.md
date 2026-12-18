@@ -264,7 +264,7 @@ could keep, so the geometry goes to disk and the page takes it a piece at a time
 - **Properties** of one element come from IFClite's own decoders (`PropertyDecoder`, `decode_quantity_set`) on demand: the first
   request scans the file once for record positions (bulk geometry records left out) and the relations; quantities
   are converted to m, m², m³ with the project's units.
-- **Pinned:** `ifc-lite-core` and `ifc-lite-processing` `=31.3.0` (MPL-2.0). Bump them together with
+- **Pinned:** `ifc-lite-core` and `ifc-lite-processing` `=33.0.0` (MPL-2.0). Bump them together with
   `@ifc-lite/geometry` and run `cargo test`; the frame and sample tests fail if IFClite's output moved.
 
 In TypeScript (`@open-model-viewer/desktop-bridge`):

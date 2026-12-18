@@ -8,6 +8,7 @@
 //! meshing down instead of filling memory. The page reads finished
 //! tiles from disk at its own pace (IFClite's pull protocol), so it can never be flooded either.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -121,6 +122,8 @@ struct CacheSink<'a> {
     start: Instant,
     first_chunk_ms: Option<u64>,
     origin_shift: [f64; 3],
+    /// Whether a class is a void (`crate::index::void`), by its name as IFClite gives it.
+    voids: HashMap<String, bool>,
 }
 
 impl CacheSink<'_> {
@@ -150,6 +153,10 @@ impl ProcessingSink for CacheSink<'_> {
         self.status.total_meshes.store(total as u64, Ordering::Release);
         self.first_chunk_ms.get_or_insert_with(|| self.start.elapsed().as_millis() as u64);
         for m in meshes {
+            // an opening is a void, not a surface: no tile draws it (the index has no row for it either)
+            if *self.voids.entry(m.ifc_type.clone()).or_insert_with(|| crate::index::void(&m.ifc_type)) {
+                continue;
+            }
             let Some(mesh) = bake(m) else { continue };
             self.meshes += 1;
             self.vertices += (mesh.positions.len() / 3) as u64;
@@ -250,6 +257,7 @@ fn run(
             start,
             first_chunk_ms: None,
             origin_shift: [0.0; 3],
+            voids: HashMap::new(),
         };
         let request = ProcessingRequest::default()
             .batching(Batching::new(budget.chunk.min(64), budget.chunk))

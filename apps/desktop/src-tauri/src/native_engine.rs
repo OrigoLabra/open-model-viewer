@@ -506,7 +506,7 @@ mod tests {
         let json = serde_json::to_value(super::native_engine_status()).unwrap();
         assert_eq!(json["available"], true);
         assert_eq!(json["engine"], "ifc-lite");
-        assert_eq!(json["version"], "31.3.0");
+        assert_eq!(json["version"], "33.0.0");
         // the machine's memory: known on macOS and Linux
         assert!(cfg!(windows) || json["memory"].as_u64().is_some_and(|m| m > (256 << 20)));
     }

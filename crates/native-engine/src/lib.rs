@@ -21,4 +21,4 @@ pub mod stream;
 pub mod tiles;
 
 /// The IFClite crates this engine is built on.
-pub const IFCLITE_VERSION: &str = "31.3.0";
+pub const IFCLITE_VERSION: &str = "33.0.0";
